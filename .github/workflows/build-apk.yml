@@ -81,14 +81,25 @@ jobs:
 
       - name: Show APK signing certificate
         run: |
-          DEBUG_KEYSTORE="$HOME/.android/debug.keystore"
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
 
-          if [ -f "$DEBUG_KEYSTORE" ]; then
-            echo "===== DEBUG KEYSTORE FINGERPRINTS ====="
-            keytool -list -v               -keystore "$DEBUG_KEYSTORE"               -alias androiddebugkey               -storepass android               -keypass android               | grep -E "SHA1:|SHA256:|Alias name:"
-          else
-            echo "DEBUG KEYSTORE NOT FOUND"
+          echo "===== APK FILE ====="
+          ls -lh "$APK"
+
+          echo
+          echo "===== FIND APKSIGNER ====="
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
+
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner not found"
+            exit 1
           fi
+
+          echo "Using: $APKSIGNER"
+
+          echo
+          echo "===== APK SIGNING CERTIFICATE ====="
+          "$APKSIGNER" verify --print-certs "$APK"
 
       - name: Show generated APK
         run: |
