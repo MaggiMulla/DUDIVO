@@ -1,9 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+
+if (keystorePropertiesFile.exists()) {
+    FileInputStream(keystorePropertiesFile).use {
+        keystoreProperties.load(it)
+    }
 }
 
 android {
@@ -24,16 +36,38 @@ android {
     compileSdk = 36
     ndkVersion = "28.2.13676358"
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("dudivoStable") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
     buildTypes {
+        debug {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig = signingConfigs.getByName("dudivoStable")
+            }
+        }
+
         release {
-            // Temporary debug signing keeps local Termux release builds usable.
-            // Replace this with a real release keystore before Play Store release.
-            signingConfig = signingConfigs.getByName("debug")
+            // Use stable DUDIVO signing when key.properties exists.
+            // Otherwise local Termux builds continue using debug signing.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("dudivoStable")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+
             isMinifyEnabled = false
             isShrinkResources = false
         }

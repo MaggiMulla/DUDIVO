@@ -38,6 +38,39 @@ jobs:
           echo "===== MEMORY ====="
           free -h
 
+      - name: Restore stable DUDIVO signing keystore
+        env:
+          DUDIVO_DEBUG_KEYSTORE_BASE64: ${{ secrets.DUDIVO_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          echo "===== RESTORING DUDIVO KEYSTORE ====="
+
+          if [ -z "$DUDIVO_DEBUG_KEYSTORE_BASE64" ]; then
+            echo "ERROR: DUDIVO_DEBUG_KEYSTORE_BASE64 secret is missing"
+            exit 1
+          fi
+
+          echo "$DUDIVO_DEBUG_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-debug.keystore
+
+          cat > android/key.properties <<'EOF'
+          storePassword=dudivo_debug_2026
+          keyPassword=dudivo_debug_2026
+          keyAlias=dudivo
+          storeFile=dudivo-debug.keystore
+          EOF
+
+          chmod 600 android/app/dudivo-debug.keystore android/key.properties
+
+          echo "===== KEYSTORE FILE ====="
+          ls -lh android/app/dudivo-debug.keystore
+
+          echo
+          echo "===== KEYSTORE CERTIFICATE ====="
+          keytool -list -v \
+            -keystore android/app/dudivo-debug.keystore \
+            -alias dudivo \
+            -storepass dudivo_debug_2026 \
+            | grep -E "SHA1:|SHA256:|Alias name:"
+
       - name: Configure Gradle for GitHub Actions
         run: |
           # Remove Termux-specific configuration.
