@@ -54,10 +54,10 @@ jobs:
 
           echo "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-debug.keystore
 
-          cat > android/key.properties <<'EOF'
-          storePassword=dudivo_debug_2026
-          keyPassword=dudivo_debug_2026
-          keyAlias=dudivo
+          cat > android/key.properties <<EOF
+          storePassword=$DUDIVO_KEYSTORE_PASSWORD
+          keyPassword=$DUDIVO_KEY_PASSWORD
+          keyAlias=$DUDIVO_KEY_ALIAS
           storeFile=dudivo-debug.keystore
           EOF
 
