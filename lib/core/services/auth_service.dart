@@ -52,10 +52,7 @@ class AuthService {
   }
 
   Future<UserCredential> addAccountWithGoogle() async {
-    await GoogleSignIn.instance.initialize(
-      serverClientId:
-          '703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com',
-    );
+    await GoogleSignIn.instance.initialize();
 
     final googleUser =
         await GoogleSignIn.instance.authenticate();
@@ -278,10 +275,7 @@ class AuthService {
   }
 
   Future<UserCredential> signInWithGoogle() async {
-    await GoogleSignIn.instance.initialize(
-      serverClientId:
-          '703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com',
-    );
+    await GoogleSignIn.instance.initialize();
 
     final googleUser =
         await GoogleSignIn.instance.authenticate();
@@ -376,10 +370,7 @@ class AuthService {
       throw StateError('No signed-in user.');
     }
 
-    await GoogleSignIn.instance.initialize(
-      serverClientId:
-          '703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com',
-    );
+    await GoogleSignIn.instance.initialize();
 
     final googleUser =
         await GoogleSignIn.instance.authenticate();
@@ -636,10 +627,7 @@ class AuthService {
       throw StateError('No signed-in user.');
     }
 
-    await GoogleSignIn.instance.initialize(
-      serverClientId:
-          '703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com',
-    );
+    await GoogleSignIn.instance.initialize();
 
     final googleUser =
         await GoogleSignIn.instance.authenticate();
