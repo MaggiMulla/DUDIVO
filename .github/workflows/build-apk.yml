@@ -38,11 +38,25 @@ jobs:
           echo "===== MEMORY ====="
           free -h
 
-      - name: Remove Termux-only Gradle configuration
+      - name: Configure Gradle for GitHub Actions
         run: |
-          if [ -f android/gradle.properties ]; then
-            sed -i '/android\.aapt2FromMavenOverride=/d' android/gradle.properties
-          fi
+          # Remove Termux-specific configuration.
+          sed -i '/android\.aapt2FromMavenOverride=/d' android/gradle.properties
+          sed -i '/^org\.gradle\.jvmargs=/d' android/gradle.properties
+          sed -i '/^org\.gradle\.workers\.max=/d' android/gradle.properties
+          sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
+          sed -i '/^org\.gradle\.daemon=/d' android/gradle.properties
+
+          # GitHub runners have sufficient memory.
+          cat >> android/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          org.gradle.workers.max=2
+          org.gradle.parallel=false
+          org.gradle.daemon=false
+          EOF
+
+          echo "===== CI GRADLE CONFIGURATION ====="
+          cat android/gradle.properties
 
       - name: Show Android toolchain configuration
         run: |
