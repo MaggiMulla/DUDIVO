@@ -40,16 +40,19 @@ jobs:
 
       - name: Restore stable DUDIVO signing keystore
         env:
-          DUDIVO_DEBUG_KEYSTORE_BASE64: ${{ secrets.DUDIVO_DEBUG_KEYSTORE_BASE64 }}
+          DUDIVO_KEYSTORE_BASE64: ${{ secrets.DUDIVO_KEYSTORE_BASE64 }}
+          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
+          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
+          DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
         run: |
           echo "===== RESTORING DUDIVO KEYSTORE ====="
 
-          if [ -z "$DUDIVO_DEBUG_KEYSTORE_BASE64" ]; then
-            echo "ERROR: DUDIVO_DEBUG_KEYSTORE_BASE64 secret is missing"
+          if [ -z "$DUDIVO_KEYSTORE_BASE64" ]; then
+            echo "ERROR: DUDIVO_KEYSTORE_BASE64 secret is missing"
             exit 1
           fi
 
-          echo "$DUDIVO_DEBUG_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-debug.keystore
+          echo "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-debug.keystore
 
           cat > android/key.properties <<'EOF'
           storePassword=dudivo_debug_2026
@@ -67,8 +70,8 @@ jobs:
           echo "===== KEYSTORE CERTIFICATE ====="
           keytool -list -v \
             -keystore android/app/dudivo-debug.keystore \
-            -alias dudivo \
-            -storepass dudivo_debug_2026 \
+            -alias "$DUDIVO_KEY_ALIAS" \
+            -storepass "$DUDIVO_KEYSTORE_PASSWORD" \
             | grep -E "SHA1:|SHA256:|Alias name:"
 
       - name: Configure Gradle for GitHub Actions
