@@ -1,0 +1,56 @@
+name: Build DUDIVO Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-apk:
+    name: Analyze and Build APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Show environment
+        run: |
+          flutter --version
+          java -version
+
+      - name: Remove Termux-only Gradle configuration
+        run: |
+          if [ -f android/gradle.properties ]; then
+            sed -i '/android\.aapt2FromMavenOverride=/d' android/gradle.properties
+            sed -i '/android\.ndkVersion=/d' android/gradle.properties
+          fi
+
+      - name: Get Flutter dependencies
+        run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DUDIVO-debug-APK
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
