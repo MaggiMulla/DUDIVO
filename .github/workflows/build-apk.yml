@@ -10,42 +10,64 @@ jobs:
   build-apk:
     name: Analyze and Build APK
     runs-on: ubuntu-latest
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Show environment
         run: |
           flutter --version
           java -version
+          echo "===== DISK ====="
+          df -h
+          echo "===== MEMORY ====="
+          free -h
 
       - name: Remove Termux-only Gradle configuration
         run: |
           if [ -f android/gradle.properties ]; then
             sed -i '/android\.aapt2FromMavenOverride=/d' android/gradle.properties
-            sed -i '/android\.ndkVersion=/d' android/gradle.properties
           fi
 
+      - name: Show Android toolchain configuration
+        run: |
+          echo "===== SETTINGS ====="
+          cat android/settings.gradle.kts
+
+          echo "===== GRADLE WRAPPER ====="
+          cat android/gradle/wrapper/gradle-wrapper.properties
+
+          echo "===== GRADLE PROPERTIES ====="
+          cat android/gradle.properties
+
       - name: Get Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --verbose
 
       - name: Analyze project
         run: flutter analyze
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build debug APK with detailed logs
+        run: |
+          flutter build apk --debug --verbose
+
+      - name: Show generated APK
+        run: |
+          ls -lh build/app/outputs/flutter-apk/ || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
