@@ -1,0 +1,132 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "call_signals": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        "$signalId": {
+          ".write": "auth != null && ((!newData.exists() && auth.uid === $userId) || (newData.exists() && newData.child('toUserId').val() === $userId && newData.child('fromUserId').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['callId', 'fromUserId', 'toUserId', 'type', 'createdAt']) && newData.child('fromUserId').val() === auth.uid && newData.child('toUserId').val() === $userId"
+        }
+      }
+    },
+    "messages": {
+      "$conversationId": {
+        "$messageId": {
+          ".read": "auth != null && (data.child('senderId').val() === auth.uid || data.child('toUserId').val() === auth.uid)",
+          ".write": "auth != null && !data.exists() && newData.child('senderId').val() === auth.uid",
+          ".validate": "newData.hasChildren(['senderId', 'toUserId', 'text', 'createdAt']) && newData.child('senderId').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length > 0"
+        }
+      }
+    },
+    "users": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId",
+        "sessions": {
+          "$deviceId": {
+            ".read": "auth != null && auth.uid == $userId",
+            ".write": "auth != null && auth.uid == $userId",
+            ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $userId"
+          }
+        },
+        "security_events": {
+          "$eventId": {
+            ".read": "auth != null && (auth.uid == $userId || (root.child('users').child(auth.uid).child('role').val() == 'moderator') || (root.child('users').child(auth.uid).child('role').val() == 'admin'))",
+            ".write": "auth != null && auth.uid == $userId",
+            ".validate": "newData.exists()"
+          }
+        }
+      }
+    },
+    "reports": {
+      ".indexOn": [
+        "reporterId",
+        "reportedUserId",
+        "createdAt"
+      ],
+      "$reportId": {
+        ".read": "auth != null && (data.child('reporterId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))",
+        ".write": "auth != null && (( !data.exists() && newData.child('reporterId').val() == auth.uid && newData.child('reportedUserId').val() != null && newData.child('reportedUserId').val() != auth.uid) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
+        ".validate": "newData.hasChildren(['reporterId', 'reportedUserId', 'reason', 'createdAt']) && newData.child('reporterId').isString() && newData.child('reportedUserId').isString() && newData.child('reason').isString() && newData.child('createdAt').val() != null"
+      }
+    },
+    "moderator_actions": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+      "$actionId": {
+        ".validate": "newData.hasChildren(['moderatorId', 'action', 'createdAt']) && newData.child('moderatorId').val() == auth.uid"
+      }
+    },
+    "permanent_bans": {
+      "$id": {
+        ".read": "auth != null && (auth.uid == $id || root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+        ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $id"
+      }
+    },
+    "temporary_bans": {
+      "$id": {
+        ".read": "auth != null && (auth.uid == $id || root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+        ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $id"
+      }
+    },
+    "ban_appeals": {
+      ".indexOn": [
+        "userId",
+        "appellantId",
+        "createdAt",
+        "status"
+      ],
+      "$appealId": {
+        ".read": "auth != null && (data.child('userId').val() == auth.uid || data.child('appellantId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))",
+        ".write": "auth != null && ((!data.exists() && (newData.child('userId').val() == auth.uid || newData.child('appellantId').val() == auth.uid)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
+        ".validate": "newData.hasChildren(['createdAt']) && (newData.child('userId').val() == auth.uid || newData.child('appellantId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))"
+      }
+    },
+    "sessions": {
+      ".read": "auth != null && (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin') || data.child('userId').val() == auth.uid)",
+      ".write": "auth != null && ((!data.exists() && newData.child('userId').val() == auth.uid) || (data.exists() && data.child('userId').val() == auth.uid && newData.child('userId').val() == auth.uid) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
+      "$sessionId": {
+        ".validate": "newData.hasChildren(['userId']) && newData.child('userId').isString()"
+      }
+    },
+    "voice_rooms": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "blocks": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    "presence": {
+      "$userId": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid == $userId",
+        ".validate": "newData.hasChildren(['userId', 'online']) && newData.child('userId').val() == $userId && newData.child('online').isBoolean()"
+      }
+    },
+    "notifications": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    "friends": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId"
+      }
+    },
+    "friend_requests": {
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null"
+      }
+    }
+  }
+}

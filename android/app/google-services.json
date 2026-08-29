@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "703709820446",
+    "project_id": "dudivo",
+    "storage_bucket": "dudivo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:703709820446:android:feb631881cfb6d3351200f",
+        "android_client_info": {
+          "package_name": "com.dudivo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJv9_iWWvLPzE-qKQliYe2PzSViTQZp0A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

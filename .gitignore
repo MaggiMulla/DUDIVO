@@ -1,0 +1,67 @@
+# Flutter / Dart
+.flutter-plugins-dependencies
+.dart_tool/
+.packages
+.pub/
+build/
+
+# Android / Gradle generated files
+android/.gradle/
+android/app/build/
+android/local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Logs
+*.log
+
+# Native temporary files
+[CXX]*
+[CXX1429]
+
+# DUDIVO local backups
+.dudivo_backups/
+.dudivo_batch_backup_*/
+.dudivo_patch_backup_*/
+lib.backup_*/
+*.backup
+*.bak
+
+# Local APK archives
+*.apk
+
+# Temporary backup files
+*.before-*
+*.phase*-backup*
+*.batch*-backup*
+*.broken.backup*
+*.dudivo_backup_*
+
+# Local recovery/archive folders
+dudivo_apk_archive/
+
+# Exact local temporary filename
+/[CXX1429]
+# Local Firebase rule backups
+firebase_database_rules.before_*
+firebase_database_rules.json.phase_*
+
+# Exact local/generated files
+/account_setup_page.dart
+# Firebase rules backup variants
+/firebase_database_rules.before_*
+/firebase_database_rules.json.phase_*
+
+# Correct literal/temp ignore patterns
+/[[]CXX1429[]]
+/firebase_database_rules.phase_*
+
+# Local accidental/backup files
+/android/gradle.propertie
+/android/app/*.dudivo-backup-*
+/lib/**/*.sharedprefs-backup
+/lib/**/*_backup.dart
+/lib/**/*.phase_*_backup_*
+/lib/**/*.broken_backup
