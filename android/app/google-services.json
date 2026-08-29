@@ -1,6 +1,7 @@
 {
   "project_info": {
     "project_number": "703709820446",
+    "firebase_url": "https://dudivo-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "dudivo",
     "storage_bucket": "dudivo.firebasestorage.app"
   },
@@ -12,7 +13,28 @@
           "package_name": "com.dudivo.app"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "703709820446-0hvhobseh2tnl04dh66s1q7o36oisms3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dudivo.app",
+            "certificate_hash": "bb24b59a725d65a079f143f9dea484d7eee54f25"
+          }
+        },
+        {
+          "client_id": "703709820446-3j0i1coihvbjlp4d5c5r0rb9g02r3cen.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dudivo.app",
+            "certificate_hash": "e3f6bd896e2c37c6aadf2a50d07fe9da8b2f0524"
+          }
+        },
+        {
+          "client_id": "703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDJv9_iWWvLPzE-qKQliYe2PzSViTQZp0A"
@@ -20,7 +42,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
