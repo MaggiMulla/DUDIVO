@@ -105,6 +105,12 @@ class _HomePageState extends State<HomePage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
           children: [
+            _CirclesHomeStrip(
+              onOpenCircles: _openRooms,
+            ),
+
+            const SizedBox(height: 24),
+
             Text(
               'Hey, $name 👋',
               style: Theme.of(
@@ -255,8 +261,8 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 28),
 
             _SectionHeader(
-              title: 'Your conversations',
-              action: 'Messages',
+              title: 'Your chats',
+              action: 'Chats',
               onTap: widget.onMessages,
             ),
             const SizedBox(height: 12),
@@ -272,6 +278,197 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+class _CirclesHomeStrip extends StatelessWidget {
+  final VoidCallback onOpenCircles;
+
+  const _CirclesHomeStrip({
+    required this.onOpenCircles,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    final circles = [
+      (
+        'Late Night',
+        'Open conversations',
+        Icons.nightlight_round,
+        12,
+      ),
+      (
+        'Chill Room',
+        'Just hanging out',
+        Icons.waves_rounded,
+        8,
+      ),
+      (
+        'Deep Talk',
+        'Real conversations',
+        Icons.favorite_outline_rounded,
+        5,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Circles',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: onOpenCircles,
+              icon: const Icon(
+                Icons.arrow_forward_rounded,
+                size: 18,
+              ),
+              label: const Text('Explore'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: circles.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Material(
+                  color: scheme.primary,
+                  borderRadius: BorderRadius.circular(22),
+                  child: InkWell(
+                    onTap: onOpenCircles,
+                    borderRadius: BorderRadius.circular(22),
+                    child: SizedBox(
+                      width: 112,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.add_circle_outline_rounded,
+                              color: Colors.white,
+                              size: 27,
+                            ),
+                            const Spacer(),
+                            const Text(
+                              'Explore\nCircles',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }
+
+              final circle = circles[index - 1];
+
+              return Material(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  onTap: onOpenCircles,
+                  borderRadius: BorderRadius.circular(22),
+                  child: SizedBox(
+                    width: 185,
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: scheme.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  circle.$3,
+                                  color: scheme.primary,
+                                  size: 21,
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: scheme.primary
+                                      .withValues(alpha: .10),
+                                  borderRadius:
+                                      BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '${circle.$4} here',
+                                  style: TextStyle(
+                                    color: scheme.primary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            circle.$1,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            circle.$2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurface
+                                  .withValues(alpha: .58),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }
@@ -365,14 +562,18 @@ class _TalkNowCard extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.graphic_eq_rounded, color: scheme.primary),
-                    const SizedBox(width: 8),
                     Text(
-                      'Find someone',
+                      'Connect',
                       style: TextStyle(
                         color: scheme.primary,
                         fontWeight: FontWeight.w900,
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      color: scheme.primary,
+                      size: 20,
                     ),
                   ],
                 ),

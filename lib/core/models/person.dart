@@ -10,6 +10,7 @@ class Person {
   // Used by the Call Carousel.
   final String language;
   final bool availableForCalls;
+  final double rating;
 
   const Person({
     required this.id,
@@ -21,6 +22,7 @@ class Person {
     required this.interests,
     this.language = 'English',
     this.availableForCalls = true,
+    this.rating = 4.8,
   });
 
   Person copyWith({
@@ -32,6 +34,7 @@ class Person {
     List<String>? interests,
     String? language,
     bool? availableForCalls,
+    double? rating,
   }) {
     return Person(
       id: id,
@@ -44,6 +47,7 @@ class Person {
       language: language ?? this.language,
       availableForCalls:
           availableForCalls ?? this.availableForCalls,
+      rating: rating ?? this.rating,
     );
   }
 }

@@ -4,26 +4,32 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 ///
 /// Signaling is intentionally kept outside this service.
 class VoiceCallService {
-  VoiceCallService({
-    List<Map<String, dynamic>>? iceServers,
-  }) : _iceServers = iceServers ?? const [
-          <String, dynamic>{
-            'urls': <String>[
-              'stun:stun.l.google.com:19302',
-            ],
-          },
-        ];
+  VoiceCallService({List<Map<String, dynamic>>? iceServers})
+    : _iceServers =
+          iceServers ??
+          const <Map<String, dynamic>>[
+            <String, dynamic>{
+              'urls': <String>[
+                'stun:stun.l.google.com:19302',
+                'stun:stun1.l.google.com:19302',
+                'stun:stun2.l.google.com:19302',
+                'stun:stun3.l.google.com:19302',
+                'stun:stun4.l.google.com:19302',
+              ],
+            },
+          ];
 
   final List<Map<String, dynamic>> _iceServers;
 
   RTCPeerConnection? _peerConnection;
   MediaStream? _localStream;
   MediaStream? _remoteStream;
+  String? _remoteStreamId;
 
-  final List<RTCIceCandidate> _pendingRemoteCandidates =
-      <RTCIceCandidate>[];
+  final List<RTCIceCandidate> _pendingRemoteCandidates = <RTCIceCandidate>[];
 
   bool _remoteDescriptionSet = false;
+  bool _localAudioTracksAdded = false;
 
   /// Called whenever WebRTC discovers a local ICE candidate.
   void Function(RTCIceCandidate candidate)? onLocalIceCandidate;
@@ -34,14 +40,11 @@ class VoiceCallService {
   /// Called whenever the WebRTC peer connection changes state.
   void Function(RTCPeerConnectionState state)? onConnectionStateChanged;
 
-  bool get hasLocalAudio =>
-      _localStream != null;
+  bool get hasLocalAudio => _localStream != null;
 
-  bool get hasPeerConnection =>
-      _peerConnection != null;
+  bool get hasPeerConnection => _peerConnection != null;
 
-  bool get hasRemoteAudio =>
-      _remoteStream != null;
+  bool get hasRemoteAudio => _remoteStream != null;
 
   bool get isMicrophoneMuted {
     final stream = _localStream;
@@ -72,14 +75,11 @@ class VoiceCallService {
     await setMicrophoneMuted(!isMicrophoneMuted);
   }
 
-  MediaStream? get localStream =>
-      _localStream;
+  MediaStream? get localStream => _localStream;
 
-  MediaStream? get remoteStream =>
-      _remoteStream;
+  MediaStream? get remoteStream => _remoteStream;
 
-  RTCPeerConnection? get peerConnection =>
-      _peerConnection;
+  RTCPeerConnection? get peerConnection => _peerConnection;
 
   Future<MediaStream> startLocalAudio() async {
     if (_localStream != null) {
@@ -104,10 +104,11 @@ class VoiceCallService {
     final configuration = <String, dynamic>{
       'sdpSemantics': 'unified-plan',
       'iceServers': _iceServers,
+      'iceTransportPolicy': 'all',
+      'iceCandidatePoolSize': 10,
     };
 
-    final connection =
-        await createPeerConnection(configuration);
+    final connection = await createPeerConnection(configuration);
 
     connection.onIceCandidate = (candidate) {
       onLocalIceCandidate?.call(candidate);
@@ -117,14 +118,48 @@ class VoiceCallService {
       onConnectionStateChanged?.call(state);
     };
 
-    connection.onTrack = (event) {
-      if (event.streams.isNotEmpty) {
-        final stream = event.streams.first;
+    connection.onIceConnectionState = (state) {
+      switch (state) {
+        case RTCIceConnectionState.RTCIceConnectionStateConnected:
+        case RTCIceConnectionState.RTCIceConnectionStateCompleted:
+          onConnectionStateChanged?.call(
+            RTCPeerConnectionState.RTCPeerConnectionStateConnected,
+          );
+          break;
 
-        _remoteStream = stream;
+        case RTCIceConnectionState.RTCIceConnectionStateFailed:
+          onConnectionStateChanged?.call(
+            RTCPeerConnectionState.RTCPeerConnectionStateFailed,
+          );
+          break;
 
-        onRemoteStream?.call(stream);
+        case RTCIceConnectionState.RTCIceConnectionStateClosed:
+          onConnectionStateChanged?.call(
+            RTCPeerConnectionState.RTCPeerConnectionStateClosed,
+          );
+          break;
+
+        default:
+          break;
       }
+    };
+
+    connection.onTrack = (event) {
+      if (event.streams.isEmpty) {
+        return;
+      }
+
+      final stream = event.streams.first;
+
+      // WebRTC can fire onTrack more than once for the same stream.
+      // Do not repeatedly notify the UI with an identical remote stream.
+      if (_remoteStreamId == stream.id && identical(_remoteStream, stream)) {
+        return;
+      }
+
+      _remoteStream = stream;
+      _remoteStreamId = stream.id;
+      onRemoteStream?.call(stream);
     };
 
     _peerConnection = connection;
@@ -136,8 +171,14 @@ class VoiceCallService {
     final stream = await startLocalAudio();
     final connection = await openPeerConnection();
 
-    for (final track in stream.getAudioTracks()) {
-      await connection.addTrack(track);
+    // prepareLocalCall() may be called more than once during the
+    // offer/answer lifecycle. Never add the same local tracks twice.
+    if (!_localAudioTracksAdded) {
+      for (final track in stream.getAudioTracks()) {
+        await connection.addTrack(track);
+      }
+
+      _localAudioTracksAdded = true;
     }
 
     return connection;
@@ -156,9 +197,7 @@ class VoiceCallService {
     return offer;
   }
 
-  Future<void> setRemoteAnswer(
-    RTCSessionDescription answer,
-  ) async {
+  Future<void> setRemoteAnswer(RTCSessionDescription answer) async {
     final connection = _peerConnection;
 
     if (connection == null) {
@@ -178,6 +217,9 @@ class VoiceCallService {
     final connection = await prepareLocalCall();
 
     await connection.setRemoteDescription(offer);
+    _remoteDescriptionSet = true;
+
+    await _flushPendingRemoteCandidates();
 
     final answer = await connection.createAnswer({
       'offerToReceiveAudio': 1,
@@ -189,9 +231,7 @@ class VoiceCallService {
     return answer;
   }
 
-  Future<void> addRemoteCandidate(
-    RTCIceCandidate candidate,
-  ) async {
+  Future<void> addRemoteCandidate(RTCIceCandidate candidate) async {
     final connection = _peerConnection;
 
     if (connection == null) {
@@ -218,9 +258,7 @@ class VoiceCallService {
       return;
     }
 
-    final pending = List<RTCIceCandidate>.from(
-      _pendingRemoteCandidates,
-    );
+    final pending = List<RTCIceCandidate>.from(_pendingRemoteCandidates);
 
     _pendingRemoteCandidates.clear();
 
@@ -231,16 +269,34 @@ class VoiceCallService {
 
   Future<void> endCall() async {
     final connection = _peerConnection;
+
+    // Detach all local state first so repeated cleanup calls cannot reuse
+    // a half-closed peer connection or stale media stream.
     _peerConnection = null;
-
-    if (connection != null) {
-      await connection.close();
-      await connection.dispose();
-    }
-
     _remoteStream = null;
+    _remoteDescriptionSet = false;
+    _localAudioTracksAdded = false;
+    _pendingRemoteCandidates.clear();
 
-    await stopLocalAudio();
+    try {
+      if (connection != null) {
+        try {
+          await connection.close();
+        } catch (_) {
+          // Continue cleanup even if the native peer connection is already
+          // closed or the platform reports a close failure.
+        }
+
+        try {
+          await connection.dispose();
+        } catch (_) {
+          // Native resources are best-effort at this point. Local media
+          // cleanup below must still always happen.
+        }
+      }
+    } finally {
+      await stopLocalAudio();
+    }
   }
 
   Future<void> stopLocalAudio() async {
@@ -252,10 +308,18 @@ class VoiceCallService {
     }
 
     for (final track in stream.getTracks()) {
-      await track.stop();
+      try {
+        await track.stop();
+      } catch (_) {
+        // Continue stopping the remaining tracks.
+      }
     }
 
-    await stream.dispose();
+    try {
+      await stream.dispose();
+    } catch (_) {
+      // The stream may already have been disposed by the platform.
+    }
   }
 
   Future<void> dispose() async {

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
 import '../../core/models/call_request.dart';
+import '../../core/services/call_request_service.dart';
 import '../../core/models/person.dart';
 import '../call/voice_call_page.dart';
 
@@ -12,119 +14,48 @@ class MatchPage extends StatefulWidget {
   State<MatchPage> createState() => _MatchPageState();
 }
 
-class _MatchPageState extends State<MatchPage>
-    with SingleTickerProviderStateMixin {
+class _MatchPageState extends State<MatchPage> {
   final AppRepository repository = AppRepository.instance;
 
-  String? selectedLanguage;
-  final Set<String> selectedInterests = <String>{};
-
-  bool _matching = false;
-  late final AnimationController _pulseController;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  List<Person> get availablePeople {
-    var people = repository.getPeople().where((person) {
+  List<Person> get _allAvailablePeople {
+    return repository.getPeople().where((person) {
       return person.id != AppRepository.currentUserId &&
           person.availableForCalls;
     }).toList();
-
-    if (selectedLanguage != null) {
-      people = people.where((person) {
-        return person.language.toLowerCase() ==
-            selectedLanguage!.toLowerCase();
-      }).toList();
-    }
-
-    if (selectedInterests.isNotEmpty) {
-      people = people.where((person) {
-        return person.interests.any(selectedInterests.contains);
-      }).toList();
-    }
-
-    return people;
   }
 
-  List<String> get languages {
-    final result = repository
-        .getPeople()
-        .map((person) => person.language.trim())
-        .where((language) => language.isNotEmpty)
-        .toSet()
+  List<Person> get _connectedPeople {
+    final conversations = repository.getConversations();
+
+    final dmIds = conversations
+        .where(
+          (conversation) =>
+              conversation.id != 'conversation-dudie' &&
+              conversation.personId.trim().isNotEmpty,
+        )
+        .map((conversation) => conversation.personId)
+        .toSet();
+
+    final echoIds = <String>{};
+
+    for (final echo in repository.echoes) {
+      if (echo.fromUserId == AppRepository.currentUserId) {
+        echoIds.add(echo.toUserId);
+      }
+
+      if (echo.toUserId == AppRepository.currentUserId) {
+        echoIds.add(echo.fromUserId);
+      }
+    }
+
+    final connectedIds = <String>{...dmIds, ...echoIds};
+
+    return _allAvailablePeople
+        .where((person) => connectedIds.contains(person.id))
         .toList();
-
-    result.sort();
-    return result;
   }
 
-  List<String> get interests {
-    final result = repository
-        .getPeople()
-        .expand((person) => person.interests)
-        .map((interest) => interest.trim())
-        .where((interest) => interest.isNotEmpty)
-        .toSet()
-        .toList();
-
-    result.sort();
-    return result;
-  }
-
-  bool get hasFilters =>
-      selectedLanguage != null || selectedInterests.isNotEmpty;
-
-  Future<void> startTalkNow() async {
-    if (_matching) return;
-
-    setState(() {
-      _matching = true;
-    });
-
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-
-    if (!mounted) return;
-
-    final people = availablePeople;
-
-    setState(() {
-      _matching = false;
-    });
-
-    if (people.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Nobody is available right now. Try again later or change your filters.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      return;
-    }
-
-    final person = people.first;
-
-    await sendCallRequest(person);
-  }
-
-  Future<void> sendCallRequest(Person person) async {
+  Future<void> _sendCallRequest(Person person) async {
     try {
       final existing = repository.callRequests.where((request) {
         return request.fromUserId == AppRepository.currentUserId &&
@@ -149,20 +80,27 @@ class _MatchPageState extends State<MatchPage>
         return;
       }
 
-      await repository.sendCallRequest(person);
+      // AppRepository creates the local cache entry and publishes exactly
+      // once to Firebase. Firebase is the cross-device source of truth.
+      final request = await repository.sendCallRequest(person);
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Call request sent to ${person.name}.',
-            ),
-            behavior: SnackBarBehavior.floating,
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VoiceCallPage(
+            callId: request.id,
+            localUserId: AppRepository.currentUserId,
+            remoteUserId: person.id,
+            remoteName: person.name,
+            outgoing: true,
+            waitForAcceptance: true,
           ),
-        );
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {});
     } catch (error) {
       if (!mounted) return;
 
@@ -170,17 +108,214 @@ class _MatchPageState extends State<MatchPage>
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              'Unable to send the call request: $error',
-            ),
+            content: Text('Unable to send the call request: $error'),
             behavior: SnackBarBehavior.floating,
           ),
         );
     }
   }
 
+  void _openCallRequests() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const CallRequestsPage()))
+        .then((_) {
+          if (mounted) {
+            setState(() {});
+          }
+        });
+  }
+
+  void _openConnectBrowser() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => ConnectBrowserPage(
+              people: _allAvailablePeople,
+              onRequestCall: _sendCallRequest,
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            setState(() {});
+          }
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final people = _connectedPeople;
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'Calls',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Call requests',
+            onPressed: _openCallRequests,
+            icon: Badge(
+              isLabelVisible: repository.incomingCallRequests.isNotEmpty,
+              label: Text(repository.incomingCallRequests.length.toString()),
+              child: const Icon(Icons.call_received_rounded),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          _CallsConnectCard(
+            availableCount: _allAvailablePeople.length,
+            onTap: _openConnectBrowser,
+          ),
+          const SizedBox(height: 28),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'People you can talk to',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                ),
+              ),
+              if (people.isNotEmpty)
+                Text(
+                  '${people.length} connected',
+                  style: TextStyle(
+                    color: scheme.onSurface.withValues(alpha: .58),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'People from your conversations and Echo connections.',
+            style: TextStyle(color: scheme.onSurface.withValues(alpha: .58)),
+          ),
+          const SizedBox(height: 14),
+          if (people.isEmpty)
+            _CallsEmptyState(onConnect: _openConnectBrowser)
+          else
+            ...people.map(
+              (person) => _CallsPersonTile(
+                person: person,
+                onCall: () => _sendCallRequest(person),
+              ),
+            ),
+          const SizedBox(height: 28),
+          _CallsTipCard(onTap: _openConnectBrowser),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================
+// CONNECT BROWSER
+// ============================================================
+
+class ConnectBrowserPage extends StatefulWidget {
+  final List<Person> people;
+  final Future<void> Function(Person person) onRequestCall;
+
+  const ConnectBrowserPage({
+    super.key,
+    required this.people,
+    required this.onRequestCall,
+  });
+
+  @override
+  State<ConnectBrowserPage> createState() => _ConnectBrowserPageState();
+}
+
+class _ConnectBrowserPageState extends State<ConnectBrowserPage> {
+  late final PageController _pageController;
+
+  String? selectedLanguage;
+  final Set<String> selectedInterests = <String>{};
+
+  int currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _pageController = PageController(viewportFraction: .91);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  List<Person> get filteredPeople {
+    var people = List<Person>.from(widget.people);
+
+    if (selectedLanguage != null) {
+      people = people.where((person) {
+        return person.language.toLowerCase() == selectedLanguage!.toLowerCase();
+      }).toList();
+    }
+
+    if (selectedInterests.isNotEmpty) {
+      people = people.where((person) {
+        return person.interests.any(selectedInterests.contains);
+      }).toList();
+    }
+
+    return people;
+  }
+
+  List<String> get languages {
+    final values = widget.people
+        .map((person) => person.language.trim())
+        .where((language) => language.isNotEmpty)
+        .toSet()
+        .toList();
+
+    values.sort();
+
+    return values;
+  }
+
+  List<String> get interests {
+    final values = widget.people
+        .expand((person) => person.interests)
+        .map((interest) => interest.trim())
+        .where((interest) => interest.isNotEmpty)
+        .toSet()
+        .toList();
+
+    values.sort();
+
+    return values;
+  }
+
+  bool get hasFilters {
+    return selectedLanguage != null || selectedInterests.isNotEmpty;
+  }
+
+  void clearFilters() {
+    setState(() {
+      selectedLanguage = null;
+      selectedInterests.clear();
+      currentIndex = 0;
+    });
+
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(0);
+    }
+  }
+
   Future<void> showFilters() async {
     String? temporaryLanguage = selectedLanguage;
+
     final temporaryInterests = <String>{...selectedInterests};
 
     await showModalBottomSheet<void>(
@@ -201,10 +336,10 @@ class _MatchPageState extends State<MatchPage>
                         children: [
                           const Expanded(
                             child: Text(
-                              'Talk preferences',
+                              'Connect preferences',
                               style: TextStyle(
                                 fontSize: 22,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -220,16 +355,13 @@ class _MatchPageState extends State<MatchPage>
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text(
-                        'Filters are optional. Leave them empty to meet anyone.',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                      const Text(
+                        'Filters are optional. Browse everyone or narrow down who you want to meet.',
                       ),
                       const SizedBox(height: 24),
                       const Text(
                         'Language',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
@@ -259,38 +391,28 @@ class _MatchPageState extends State<MatchPage>
                       const SizedBox(height: 24),
                       const Text(
                         'Interests',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 10),
-                      if (interests.isEmpty)
-                        const Text('No interests available yet.')
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: interests.map(
-                            (interest) {
-                              final selected =
-                                  temporaryInterests.contains(interest);
-
-                              return FilterChip(
-                                label: Text(interest),
-                                selected: selected,
-                                onSelected: (value) {
-                                  setSheetState(() {
-                                    if (value) {
-                                      temporaryInterests.add(interest);
-                                    } else {
-                                      temporaryInterests.remove(interest);
-                                    }
-                                  });
-                                },
-                              );
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: interests.map((interest) {
+                          return FilterChip(
+                            label: Text(interest),
+                            selected: temporaryInterests.contains(interest),
+                            onSelected: (selected) {
+                              setSheetState(() {
+                                if (selected) {
+                                  temporaryInterests.add(interest);
+                                } else {
+                                  temporaryInterests.remove(interest);
+                                }
+                              });
                             },
-                          ).toList(),
-                        ),
+                          );
+                        }).toList(),
+                      ),
                       const SizedBox(height: 30),
                       SizedBox(
                         width: double.infinity,
@@ -299,12 +421,21 @@ class _MatchPageState extends State<MatchPage>
                           onPressed: () {
                             setState(() {
                               selectedLanguage = temporaryLanguage;
+
                               selectedInterests
                                 ..clear()
                                 ..addAll(temporaryInterests);
+
+                              currentIndex = 0;
                             });
 
                             Navigator.pop(sheetContext);
+
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (_pageController.hasClients) {
+                                _pageController.jumpToPage(0);
+                              }
+                            });
                           },
                           child: const Text('Apply preferences'),
                         ),
@@ -320,297 +451,259 @@ class _MatchPageState extends State<MatchPage>
     );
   }
 
-  void clearFilters() {
-    setState(() {
-      selectedLanguage = null;
-      selectedInterests.clear();
-    });
-  }
-
-  void openCallRequests() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CallRequestsPage(),
-      ),
-    ).then((_) {
-      if (mounted) setState(() {});
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final people = availablePeople;
-    final theme = Theme.of(context);
+    final people = filteredPeople;
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Talk',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          'Connect',
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
-            tooltip: 'Call requests',
-            onPressed: openCallRequests,
-            icon: Badge(
-              isLabelVisible:
-                  repository.incomingCallRequests.isNotEmpty,
-              label: Text(
-                repository.incomingCallRequests.length.toString(),
-              ),
-              child: const Icon(Icons.call_received_rounded),
-            ),
-          ),
-          IconButton(
-            tooltip: 'Talk preferences',
+            tooltip: 'Preferences',
             onPressed: showFilters,
             icon: Badge(
               isLabelVisible: hasFilters,
               child: const Icon(Icons.tune_rounded),
             ),
           ),
+          const SizedBox(width: 6),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          _TalkHero(
-            matching: _matching,
-            pulseAnimation: _pulseController,
-            hasFilters: hasFilters,
-            onTalkNow: startTalkNow,
-          ),
-          const SizedBox(height: 24),
-          if (hasFilters)
-            _ActiveFilters(
-              language: selectedLanguage,
-              interests: selectedInterests.toList(),
-              onClear: clearFilters,
+      body: people.isEmpty
+          ? _ConnectEmptyState(filtered: hasFilters, onClear: clearFilters)
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          hasFilters
+                              ? 'Matches for your preferences'
+                              : 'Discover someone new',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${currentIndex + 1}/${people.length}',
+                        style: TextStyle(
+                          color: scheme.onSurface.withValues(alpha: .58),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: people.length,
+                    onPageChanged: (index) {
+                      setState(() {
+                        currentIndex = index;
+                      });
+                    },
+                    itemBuilder: (context, index) {
+                      final person = people[index];
+
+                      return _ConnectPersonCard(
+                        person: person,
+                        onCall: () async {
+                          await widget.onRequestCall(person);
+
+                          if (mounted) {
+                            setState(() {});
+                          }
+                        },
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
+                  child: Text(
+                    'Swipe to explore more people',
+                    style: TextStyle(
+                      color: scheme.onSurface.withValues(alpha: .52),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          const SizedBox(height: 20),
-          Row(
+    );
+  }
+}
+
+// ============================================================
+// MAIN CALLS UI
+// ============================================================
+
+class _CallsConnectCard extends StatelessWidget {
+  final int availableCount;
+  final VoidCallback onTap;
+
+  const _CallsConnectCard({required this.availableCount, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.primary,
+      borderRadius: BorderRadius.circular(28),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(28),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
-                child: Text(
-                  'People you can talk to',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
+              Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.mic_rounded,
+                      color: Colors.white,
+                      size: 29,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (availableCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        '$availableCount available',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              const Text(
+                'Find your next conversation',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                'Browse people and connect through voice.',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .82),
+                  fontSize: 15,
+                ),
+              ),
+              const SizedBox(height: 22),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: scheme.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 13,
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Connect',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      SizedBox(width: 8),
+                      Icon(Icons.arrow_forward_rounded),
+                    ],
                   ),
                 ),
               ),
-              if (people.isNotEmpty)
-                Text(
-                  '${people.length} available',
-                  style: theme.textTheme.bodyMedium,
-                ),
             ],
           ),
-          const SizedBox(height: 12),
-          if (people.isEmpty)
-            _NoPeopleCard(
-              filtered: hasFilters,
-              onFilters: showFilters,
-              onClear: clearFilters,
-            )
-          else
-            ...people.take(6).map(
-              (person) => _PersonTalkTile(
-                person: person,
-                onCall: () => sendCallRequest(person),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TalkHero extends StatelessWidget {
-  final bool matching;
-  final bool hasFilters;
-  final Animation<double> pulseAnimation;
-  final VoidCallback onTalkNow;
-
-  const _TalkHero({
-    required this.matching,
-    required this.hasFilters,
-    required this.pulseAnimation,
-    required this.onTalkNow,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            theme.colorScheme.primaryContainer,
-            theme.colorScheme.secondaryContainer,
-          ],
-        ),
-      ),
-      child: Column(
-        children: [
-          AnimatedBuilder(
-            animation: pulseAnimation,
-            builder: (context, child) {
-              final scale = matching
-                  ? 1 + (pulseAnimation.value * .08)
-                  : 1.0;
-
-              return Transform.scale(
-                scale: scale,
-                child: child,
-              );
-            },
-            child: Container(
-              width: 94,
-              height: 94,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.surface,
-              ),
-              child: Icon(
-                matching
-                    ? Icons.graphic_eq_rounded
-                    : Icons.mic_rounded,
-                size: 46,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            matching ? 'Finding someone...' : 'Talk to someone new',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            matching
-                ? 'DUDIE is looking for a conversation partner.'
-                : hasFilters
-                    ? 'Your preferences are active. Tap Connect to find a match.'
-                    : 'Meet someone, start a conversation, and make a new connection.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 22),
-          SizedBox(
-            width: double.infinity,
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: matching ? null : onTalkNow,
-              icon: Icon(
-                matching
-                    ? Icons.hourglass_top_rounded
-                    : Icons.call_rounded,
-              ),
-              label: Text(
-                matching ? 'Finding a match' : 'Connect',
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'You can change filters anytime',
-            style: theme.textTheme.bodySmall,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveFilters extends StatelessWidget {
-  final String? language;
-  final List<String> interests;
-  final VoidCallback onClear;
-
-  const _ActiveFilters({
-    required this.language,
-    required this.interests,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final values = <String>[
-      ?language,
-      ...interests,
-    ];
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-        child: Row(
-          children: [
-            const Icon(Icons.filter_alt_outlined),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: values
-                    .map(
-                      (value) => Chip(
-                        label: Text(value),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Clear filters',
-              onPressed: onClear,
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ],
         ),
       ),
     );
   }
 }
 
-class _PersonTalkTile extends StatelessWidget {
+class _CallsPersonTile extends StatelessWidget {
   final Person person;
   final VoidCallback onCall;
 
-  const _PersonTalkTile({
-    required this.person,
-    required this.onCall,
-  });
+  const _CallsPersonTile({required this.person, required this.onCall});
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 28,
-              child: Text(
-                person.name.isEmpty
-                    ? '?'
-                    : person.name.substring(0, 1).toUpperCase(),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
+            Stack(
+              children: [
+                CircleAvatar(
+                  radius: 29,
+                  child: Text(
+                    person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-              ),
+                Positioned(
+                  right: 0,
+                  bottom: 1,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: person.availableForCalls
+                          ? Colors.green
+                          : Colors.grey,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Theme.of(context).cardColor,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(width: 13),
             Expanded(
@@ -618,22 +711,44 @@ class _PersonTalkTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    person.name,
+                    person.name.isEmpty ? 'Someone' : person.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w700,
                       fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Text(
-                    '${person.status} • ${person.language}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: Colors.amber.shade700,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        person.rating.toStringAsFixed(1),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          person.status,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurface.withValues(alpha: .55),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   if (person.interests.isNotEmpty) ...[
                     const SizedBox(height: 5),
                     Text(
-                      person.interests.take(3).join(' • '),
+                      person.interests.take(2).join(' • '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
@@ -655,57 +770,272 @@ class _PersonTalkTile extends StatelessWidget {
   }
 }
 
-class _NoPeopleCard extends StatelessWidget {
-  final bool filtered;
-  final VoidCallback onFilters;
-  final VoidCallback onClear;
+class _CallsEmptyState extends StatelessWidget {
+  final VoidCallback onConnect;
 
-  const _NoPeopleCard({
-    required this.filtered,
-    required this.onFilters,
-    required this.onClear,
-  });
+  const _CallsEmptyState({required this.onConnect});
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(28),
         child: Column(
           children: [
-            const Icon(
-              Icons.people_outline_rounded,
-              size: 52,
-            ),
+            const Icon(Icons.forum_outlined, size: 54),
             const SizedBox(height: 14),
+            const Text(
+              'No connected people yet',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'People you message or connect with through Echo will appear here.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+              onPressed: onConnect,
+              icon: const Icon(Icons.person_search_rounded),
+              label: const Text('Explore people'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CallsTipCard extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _CallsTipCard({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.secondaryContainer.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              CircleAvatar(
+                backgroundColor: scheme.secondaryContainer,
+                child: Icon(
+                  Icons.explore_rounded,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Want to meet someone new?',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    SizedBox(height: 3),
+                    Text('Browse available people and start a new connection.'),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================
+// CONNECT BROWSER CARDS
+// ============================================================
+
+class _ConnectPersonCard extends StatelessWidget {
+  final Person person;
+  final Future<void> Function() onCall;
+
+  const _ConnectPersonCard({required this.person, required this.onCall});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+      child: Card(
+        elevation: 1,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 58,
+                    child: Text(
+                      person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 2,
+                    bottom: 3,
+                    child: Container(
+                      width: 21,
+                      height: 21,
+                      decoration: BoxDecoration(
+                        color: person.availableForCalls
+                            ? Colors.green
+                            : Colors.grey,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Theme.of(context).cardColor,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              Text(
+                person.name.isEmpty ? 'Someone interesting' : person.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 27,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.star_rounded,
+                    color: Colors.amber.shade700,
+                    size: 21,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    person.rating.toStringAsFixed(1),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    person.language,
+                    style: TextStyle(
+                      color: scheme.onSurface.withValues(alpha: .62),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Text(
+                person.bio.isEmpty
+                    ? 'Ready for an interesting conversation.'
+                    : person.bio,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 22),
+              if (person.interests.isNotEmpty)
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: person.interests
+                      .take(5)
+                      .map((interest) => Chip(label: Text(interest)))
+                      .toList(),
+                ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    await onCall();
+                  },
+                  icon: const Icon(Icons.call_rounded),
+                  label: const Text('Request a call'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                person.availableForCalls
+                    ? 'Available for voice conversations'
+                    : 'Currently unavailable',
+                style: TextStyle(
+                  color: person.availableForCalls
+                      ? Colors.green
+                      : scheme.onSurface.withValues(alpha: .55),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectEmptyState extends StatelessWidget {
+  final bool filtered;
+  final VoidCallback onClear;
+
+  const _ConnectEmptyState({required this.filtered, required this.onClear});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.people_outline_rounded, size: 60),
+            const SizedBox(height: 16),
             Text(
               filtered
-                  ? 'No one matches your preferences'
+                  ? 'No people match your preferences'
                   : 'Nobody is available right now',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
               textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
             Text(
               filtered
-                  ? 'Try removing a filter and search again.'
-                  : 'Check back soon or adjust your preferences.',
+                  ? 'Try removing some filters.'
+                  : 'Check back again later.',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 18),
-            if (filtered)
+            if (filtered) ...[
+              const SizedBox(height: 18),
               OutlinedButton(
                 onPressed: onClear,
                 child: const Text('Clear filters'),
-              )
-            else
-              OutlinedButton(
-                onPressed: onFilters,
-                child: const Text('Choose preferences'),
               ),
+            ],
           ],
         ),
       ),
@@ -723,58 +1053,170 @@ class CallRequestsPage extends StatefulWidget {
 class _CallRequestsPageState extends State<CallRequestsPage> {
   final AppRepository repository = AppRepository.instance;
 
-  Future<void> respond(
-    CallRequest request,
-    bool accept,
-  ) async {
-    if (!accept) {
-      await repository.declineCallRequest(request.id);
+  StreamSubscription<List<CallRequest>>? _requestsSubscription;
+  List<CallRequest> _requests = const <CallRequest>[];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _requestsSubscription = CallRequestService.instance
+        .incomingRequests(AppRepository.currentUserId)
+        .listen(
+          (requests) {
+            if (!mounted) return;
+
+            setState(() {
+              _requests = requests;
+              _loading = false;
+            });
+          },
+          onError: (_) {
+            if (!mounted) return;
+
+            setState(() {
+              _loading = false;
+            });
+          },
+        );
+  }
+
+  @override
+  void dispose() {
+    _requestsSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<void> respond(CallRequest request, bool accept) async {
+    try {
+      if (!accept) {
+        final declined = await CallRequestService.instance.decline(request.id);
+
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                declined
+                    ? 'Call request declined.'
+                    : 'This call request was already handled.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+
+        return;
+      }
+
+      // Re-read before transitioning because another listener/device may
+      // have already handled the request while this screen was open.
+      final latest = await CallRequestService.instance.getRequest(request.id);
+
+      if (latest == null ||
+          latest.status != CallRequestStatus.pending ||
+          latest.toUserId != AppRepository.currentUserId) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('This call request is no longer available.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+
+        return;
+      }
+
+      final accepted = await CallRequestService.instance.accept(request.id);
+
+      if (!accepted) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('This call request was already handled.'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+
+        return;
+      }
 
       if (!mounted) return;
-      setState(() {});
-      return;
-    }
 
-    await repository.acceptCallRequest(request.id);
-
-    if (!mounted) return;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VoiceCallPage(
-          callId: request.id,
-          localUserId: AppRepository.currentUserId,
-          remoteUserId: request.fromUserId,
-          remoteName: request.fromName,
-          outgoing: false,
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VoiceCallPage(
+            callId: request.id,
+            localUserId: AppRepository.currentUserId,
+            remoteUserId: request.fromUserId,
+            remoteName: request.fromName,
+            outgoing: false,
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (!mounted) return;
 
-    if (!mounted) return;
-    setState(() {});
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Unable to respond to the call request: $error'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final requests = repository.incomingCallRequests;
+    final requests = _requests;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Call Requests'),
+        title: const Text(
+          'Call requests',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
-      body: requests.isEmpty
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : requests.isEmpty
           ? const Center(
               child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Text(
-                  'No pending call requests.',
-                  textAlign: TextAlign.center,
+                padding: EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.call_received_outlined, size: 58),
+                    SizedBox(height: 16),
+                    Text(
+                      'No call requests',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'When someone wants to talk with you, '
+                      'their request will appear here.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                 ),
               ),
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               itemCount: requests.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
@@ -783,59 +1225,49 @@ class _CallRequestsPageState extends State<CallRequestsPage> {
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            const CircleAvatar(
-                              child: Icon(Icons.person_rounded),
+                        CircleAvatar(
+                          radius: 25,
+                          child: Text(
+                            request.fromName.isEmpty
+                                ? '?'
+                                : request.fromName[0].toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 18,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    request.fromName,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(request.fromUsername),
-                                ],
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'wants to start a voice conversation with you.',
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                request.fromName,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Would like to start a voice conversation',
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  respond(request, false);
-                                },
-                                child: const Text('Decline'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: FilledButton.icon(
-                                onPressed: () {
-                                  respond(request, true);
-                                },
-                                icon: const Icon(Icons.call_rounded),
-                                label: const Text('Accept'),
-                              ),
-                            ),
-                          ],
+                        IconButton(
+                          tooltip: 'Decline',
+                          onPressed: () => respond(request, false),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton.filled(
+                          tooltip: 'Accept',
+                          onPressed: () => respond(request, true),
+                          icon: const Icon(Icons.call_rounded),
                         ),
                       ],
                     ),

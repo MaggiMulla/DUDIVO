@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../services/app_constants.dart';
 import '../models/call_request.dart';
 import '../services/auth_service.dart';
+import '../services/call_request_service.dart';
 
 import '../models/account.dart';
 import '../models/conversation.dart';
@@ -288,10 +289,9 @@ class AppRepository {
     int? age,
     String? gender,
   }) async {
-    final authenticatedPhoneNumber =
-        phoneNumber.trim().isNotEmpty
-            ? phoneNumber.trim()
-            : (FirebaseAuth.instance.currentUser?.phoneNumber ?? '');
+    final authenticatedPhoneNumber = phoneNumber.trim().isNotEmpty
+        ? phoneNumber.trim()
+        : (FirebaseAuth.instance.currentUser?.phoneNumber ?? '');
 
     final account = Account(
       id: currentUserId,
@@ -474,6 +474,16 @@ class AppRepository {
       throw StateError('You must be logged in to send a call request.');
     }
 
+    if (person.id == AppRepository.currentUserId) {
+      throw StateError('You cannot call yourself.');
+    }
+
+    if (!person.availableForCalls) {
+      throw StateError(
+        '${person.name} is not available for voice calls right now.',
+      );
+    }
+
     final existing = callRequests.where((request) {
       return request.fromUserId == AppRepository.currentUserId &&
           request.toUserId == person.id &&
@@ -484,15 +494,17 @@ class AppRepository {
       return existing.first;
     }
 
+    final now = DateTime.now();
+
     final request = CallRequest(
-      id: '${AppRepository.currentUserId}_${person.id}_${DateTime.now().microsecondsSinceEpoch}',
+      id: '${AppRepository.currentUserId}_${person.id}_${now.microsecondsSinceEpoch}',
       fromUserId: AppRepository.currentUserId,
       fromName: account.name,
       fromUsername: account.username,
       toUserId: person.id,
       toName: person.name,
       toUsername: person.username,
-      createdAt: DateTime.now(),
+      createdAt: now,
       status: CallRequestStatus.pending,
     );
 
@@ -503,13 +515,28 @@ class AppRepository {
       updated.map((item) => item.toMap()).toList(),
     );
 
+    // Firebase is the cross-device source of truth.
+    // Hive remains a lightweight local cache.
+    await CallRequestService.instance.publish(request);
+
     return request;
   }
 
-  Future<void> updateCallRequestStatus(
+  Future<bool> updateCallRequestStatus(
     String requestId,
     CallRequestStatus status,
   ) async {
+    // Firebase is the source of truth for cross-device call transitions.
+    // Do not update the local cache until the atomic remote transition wins.
+    final updatedRemotely = await CallRequestService.instance.updateStatus(
+      requestId,
+      status,
+    );
+
+    if (!updatedRemotely) {
+      return false;
+    }
+
     final updated = callRequests.map((request) {
       if (request.id == requestId) {
         return request.copyWith(status: status);
@@ -522,14 +549,16 @@ class AppRepository {
       'callRequests',
       updated.map((item) => item.toMap()).toList(),
     );
+
+    return true;
   }
 
-  Future<void> acceptCallRequest(String requestId) async {
-    await updateCallRequestStatus(requestId, CallRequestStatus.accepted);
+  Future<bool> acceptCallRequest(String requestId) {
+    return updateCallRequestStatus(requestId, CallRequestStatus.accepted);
   }
 
-  Future<void> declineCallRequest(String requestId) async {
-    await updateCallRequestStatus(requestId, CallRequestStatus.declined);
+  Future<bool> declineCallRequest(String requestId) {
+    return updateCallRequestStatus(requestId, CallRequestStatus.declined);
   }
 
   List<Person> getPeople() => List.unmodifiable(_people);

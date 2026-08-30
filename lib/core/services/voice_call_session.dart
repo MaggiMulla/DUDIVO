@@ -1,16 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../models/call_signal.dart';
 import 'call_signaling_service.dart';
 import 'voice_call_service.dart';
 
-enum VoiceCallSessionState {
-  idle,
-  connecting,
-  connected,
-  ended,
-  failed,
-}
+enum VoiceCallSessionState { idle, connecting, connected, ended, failed }
 
 /// Coordinates WebRTC and signaling for one voice call.
 class VoiceCallSession {
@@ -20,10 +16,8 @@ class VoiceCallSession {
     required this.remoteUserId,
     CallSignalingService? signaling,
     VoiceCallService? voice,
-  })  : _signaling =
-            signaling ?? CallSignalingService.instance,
-        _voice =
-            voice ?? VoiceCallService();
+  }) : _signaling = signaling ?? CallSignalingService.instance,
+       _voice = voice ?? VoiceCallService();
 
   final String callId;
   final String localUserId;
@@ -32,28 +26,60 @@ class VoiceCallSession {
   final CallSignalingService _signaling;
   final VoiceCallService _voice;
 
-  VoiceCallSessionState _state =
-      VoiceCallSessionState.idle;
+  VoiceCallSessionState _state = VoiceCallSessionState.idle;
 
-  void Function(VoiceCallSessionState state)?
-      onStateChanged;
+  void Function(VoiceCallSessionState state)? onStateChanged;
 
-  VoiceCallSessionState get state =>
-      _state;
+  VoiceCallSessionState get state => _state;
 
-  VoiceCallService get voice =>
-      _voice;
+  VoiceCallService get voice => _voice;
 
   bool _subscribed = false;
   bool _ending = false;
   bool _endSignalSent = false;
+  bool _outgoingStarted = false;
+  bool _incomingStarted = false;
+  bool _offerHandled = false;
+  bool _answerHandled = false;
+
+  Timer? _connectionTimeout;
+  Timer? _disconnectRecoveryTimer;
+
   final List<CallSignal> _pendingIceCandidates = <CallSignal>[];
 
-  void _setState(
-    VoiceCallSessionState value,
-  ) {
+  // Firebase child events can arrive faster than asynchronous WebRTC operations
+  // complete. Serialize processing so offer/answer/ICE operations cannot race.
+  Future<void> _signalQueue = Future<void>.value();
+
+  // Firebase delivery is at-least-once from the application's perspective.
+  // Keep a short-lived identity set so duplicate ICE events are harmless.
+  final Set<String> _handledIceCandidateKeys = <String>{};
+
+  void _setState(VoiceCallSessionState value) {
     _state = value;
+
+    if (value == VoiceCallSessionState.connected ||
+        value == VoiceCallSessionState.ended ||
+        value == VoiceCallSessionState.failed) {
+      _connectionTimeout?.cancel();
+      _connectionTimeout = null;
+
+      _disconnectRecoveryTimer?.cancel();
+      _disconnectRecoveryTimer = null;
+    }
+
     onStateChanged?.call(value);
+  }
+
+  void _startConnectionTimeout() {
+    _connectionTimeout?.cancel();
+
+    _connectionTimeout = Timer(const Duration(seconds: 45), () {
+      if (_state == VoiceCallSessionState.connecting) {
+        _setState(VoiceCallSessionState.failed);
+        unawaited(endCall());
+      }
+    });
   }
 
   void _subscribe() {
@@ -61,10 +87,7 @@ class VoiceCallSession {
       return;
     }
 
-    _signaling.subscribe(
-      localUserId,
-      _handleSignal,
-    );
+    _signaling.subscribe(localUserId, _handleSignal);
 
     _subscribed = true;
   }
@@ -74,36 +97,33 @@ class VoiceCallSession {
       return;
     }
 
-    _signaling.unsubscribe(
-      localUserId,
-      _handleSignal,
-    );
+    _signaling.unsubscribe(localUserId, _handleSignal);
 
     _subscribed = false;
   }
 
   Future<void> startOutgoingCall() async {
-    if (_state != VoiceCallSessionState.idle) {
+    if (_state != VoiceCallSessionState.idle || _outgoingStarted || _ending) {
       return;
     }
 
+    _outgoingStarted = true;
+
     try {
-      _setState(
-        VoiceCallSessionState.connecting,
-      );
+      _setState(VoiceCallSessionState.connecting);
+
+      _startConnectionTimeout();
 
       _subscribe();
-    _voice.onConnectionStateChanged = _handleConnectionState;
+      _voice.onConnectionStateChanged = _handleConnectionState;
 
-      _voice.onLocalIceCandidate =
-          (candidate) {
-        _sendIceCandidate(candidate);
+      _voice.onLocalIceCandidate = (candidate) {
+        unawaited(_sendIceCandidate(candidate));
       };
 
       await _voice.prepareLocalCall();
 
-      final offer =
-          await _voice.createOffer();
+      final offer = await _voice.createOffer();
 
       await _signaling.send(
         CallSignal(
@@ -116,60 +136,91 @@ class VoiceCallSession {
         ),
       );
     } catch (_) {
-      _setState(
-        VoiceCallSessionState.failed,
-      );
+      _setState(VoiceCallSessionState.failed);
+      await _cleanupFailedStartup();
     }
   }
 
   Future<void> startIncomingCall() async {
-    if (_state != VoiceCallSessionState.idle) {
+    if (_state != VoiceCallSessionState.idle || _incomingStarted || _ending) {
       return;
     }
 
+    _incomingStarted = true;
+
     try {
       _setState(VoiceCallSessionState.connecting);
+      _startConnectionTimeout();
 
+      // onChildAdded delivers both existing signals and newly created
+      // signals exactly once after subscription.
       _subscribe();
-    _voice.onConnectionStateChanged = _handleConnectionState;
+
+      _voice.onConnectionStateChanged = _handleConnectionState;
 
       _voice.onLocalIceCandidate = (candidate) {
-        _sendIceCandidate(candidate);
+        unawaited(_sendIceCandidate(candidate));
       };
-
-      // The caller's offer may already be waiting in the
-      // in-memory signaling transport. Consume only signals
-      // belonging to this call.
-      final pending = _signaling.takePendingSignals(
-        localUserId,
-        callId: callId,
-        where: (signal) =>
-            signal.fromUserId == remoteUserId &&
-            signal.toUserId == localUserId &&
-            signal.type == CallSignalType.offer,
-      );
-
-      for (final signal in pending) {
-        await _handleSignal(signal);
-      }
     } catch (_) {
       _setState(VoiceCallSessionState.failed);
+      await _cleanupFailedStartup();
     }
   }
 
-  void _handleConnectionState(
-    RTCPeerConnectionState state,
-  ) {
+  Future<void> _cleanupFailedStartup() async {
+    _connectionTimeout?.cancel();
+    _connectionTimeout = null;
+    _disconnectRecoveryTimer?.cancel();
+    _disconnectRecoveryTimer = null;
+
+    _unsubscribe();
+    _pendingIceCandidates.clear();
+    _handledIceCandidateKeys.clear();
+
+    try {
+      await _voice.endCall();
+    } catch (_) {
+      // Failed startup cleanup is best-effort.
+    }
+  }
+
+  void _handleConnectionState(RTCPeerConnectionState state) {
+    if (_ending || _state == VoiceCallSessionState.ended) {
+      return;
+    }
+
     switch (state) {
       case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
+        _disconnectRecoveryTimer?.cancel();
+        _disconnectRecoveryTimer = null;
         _setState(VoiceCallSessionState.connected);
         break;
 
+      case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
+        _disconnectRecoveryTimer?.cancel();
+
+        _disconnectRecoveryTimer = Timer(const Duration(seconds: 12), () {
+          if (_ending || _state != VoiceCallSessionState.connected) {
+            return;
+          }
+
+          _setState(VoiceCallSessionState.failed);
+          unawaited(endCall());
+        });
+        break;
+
       case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
+        _disconnectRecoveryTimer?.cancel();
+        _disconnectRecoveryTimer = null;
+
         _setState(VoiceCallSessionState.failed);
+        unawaited(endCall());
         break;
 
       case RTCPeerConnectionState.RTCPeerConnectionStateClosed:
+        _disconnectRecoveryTimer?.cancel();
+        _disconnectRecoveryTimer = null;
+
         if (_state != VoiceCallSessionState.ended) {
           _setState(VoiceCallSessionState.ended);
         }
@@ -180,9 +231,26 @@ class VoiceCallSession {
     }
   }
 
-  Future<void> _handleSignal(
-    CallSignal signal,
-  ) async {
+  Future<void> _handleSignal(CallSignal signal) {
+    // Queue every incoming event behind the previous WebRTC operation.
+    // Without this, multiple ICE events or an answer arriving immediately after
+    // an offer can race peer-connection state changes.
+    _signalQueue = _signalQueue
+        .catchError((_) {
+          // A previous malformed event must never permanently poison the queue.
+        })
+        .then<void>((_) => _processSignal(signal));
+
+    return _signalQueue;
+  }
+
+  Future<void> _processSignal(CallSignal signal) async {
+    if (_ending ||
+        _state == VoiceCallSessionState.ended ||
+        _state == VoiceCallSessionState.failed) {
+      return;
+    }
+
     if (signal.callId != callId ||
         signal.fromUserId != remoteUserId ||
         signal.toUserId != localUserId) {
@@ -208,35 +276,35 @@ class VoiceCallSession {
           break;
       }
     } catch (_) {
-      _setState(
-        VoiceCallSessionState.failed,
-      );
+      if (!_ending && _state != VoiceCallSessionState.ended) {
+        _setState(VoiceCallSessionState.failed);
+        unawaited(endCall(sendSignal: false));
+      }
     }
   }
 
-  Future<void> _handleOffer(
-    CallSignal signal,
-  ) async {
+  Future<void> _handleOffer(CallSignal signal) async {
+    if (_offerHandled || _ending) {
+      return;
+    }
+
     final sdp = signal.sdp;
 
     if (sdp == null || sdp.isEmpty) {
       return;
     }
 
-    _voice.onLocalIceCandidate =
-        (candidate) {
-      _sendIceCandidate(candidate);
+    _offerHandled = true;
+
+    _voice.onLocalIceCandidate = (candidate) {
+      unawaited(_sendIceCandidate(candidate));
     };
 
     await _voice.prepareLocalCall();
     await _flushPendingIceCandidates();
 
-    final answer =
-        await _voice.acceptRemoteOffer(
-      RTCSessionDescription(
-        sdp,
-        'offer',
-      ),
+    final answer = await _voice.acceptRemoteOffer(
+      RTCSessionDescription(sdp, 'offer'),
     );
 
     await _signaling.send(
@@ -249,36 +317,47 @@ class VoiceCallSession {
         createdAt: DateTime.now(),
       ),
     );
-
   }
 
-  Future<void> _handleAnswer(
-    CallSignal signal,
-  ) async {
+  Future<void> _handleAnswer(CallSignal signal) async {
+    if (_answerHandled || _ending) {
+      return;
+    }
+
     final sdp = signal.sdp;
 
     if (sdp == null || sdp.isEmpty) {
       return;
     }
 
-    await _voice.setRemoteAnswer(
-      RTCSessionDescription(
-        sdp,
-        'answer',
-      ),
-    );
+    _answerHandled = true;
+
+    await _voice.setRemoteAnswer(RTCSessionDescription(sdp, 'answer'));
 
     await _flushPendingIceCandidates();
-
   }
 
-  Future<void> _handleIceCandidate(
-    CallSignal signal,
-  ) async {
+  Future<void> _handleIceCandidate(CallSignal signal) async {
+    if (_ending ||
+        _state == VoiceCallSessionState.ended ||
+        _state == VoiceCallSessionState.failed) {
+      return;
+    }
+
     final candidate = signal.candidate;
 
-    if (candidate == null ||
-        candidate.isEmpty) {
+    if (candidate == null || candidate.isEmpty) {
+      return;
+    }
+
+    final candidateKey = [
+      candidate,
+      signal.sdpMid ?? '',
+      signal.sdpMLineIndex?.toString() ?? '',
+    ].join('|');
+
+    // Ignore duplicate Firebase deliveries of the same ICE candidate.
+    if (!_handledIceCandidateKeys.add(candidateKey)) {
       return;
     }
 
@@ -288,17 +367,12 @@ class VoiceCallSession {
     }
 
     await _voice.addRemoteCandidate(
-      RTCIceCandidate(
-        candidate,
-        signal.sdpMid,
-        signal.sdpMLineIndex,
-      ),
+      RTCIceCandidate(candidate, signal.sdpMid, signal.sdpMLineIndex),
     );
   }
 
   Future<void> _flushPendingIceCandidates() async {
-    if (!_voice.hasPeerConnection ||
-        _pendingIceCandidates.isEmpty) {
+    if (!_voice.hasPeerConnection || _pendingIceCandidates.isEmpty) {
       return;
     }
 
@@ -313,71 +387,102 @@ class VoiceCallSession {
       }
 
       await _voice.addRemoteCandidate(
-        RTCIceCandidate(
-          candidate,
-          signal.sdpMid,
-          signal.sdpMLineIndex,
-        ),
+        RTCIceCandidate(candidate, signal.sdpMid, signal.sdpMLineIndex),
       );
     }
   }
 
-  Future<void> _sendIceCandidate(
-    RTCIceCandidate candidate,
-  ) async {
-    await _signaling.send(
-      CallSignal(
-        callId: callId,
-        fromUserId: localUserId,
-        toUserId: remoteUserId,
-        type: CallSignalType.iceCandidate,
-        candidate: candidate.candidate,
-        sdpMid: candidate.sdpMid,
-        sdpMLineIndex: candidate.sdpMLineIndex,
-        createdAt: DateTime.now(),
-      ),
-    );
+  Future<void> _sendIceCandidate(RTCIceCandidate candidate) async {
+    if (_ending ||
+        _state == VoiceCallSessionState.ended ||
+        _state == VoiceCallSessionState.failed) {
+      return;
+    }
+
+    final candidateValue = candidate.candidate;
+
+    if (candidateValue == null || candidateValue.isEmpty) {
+      return;
+    }
+
+    try {
+      await _signaling.send(
+        CallSignal(
+          callId: callId,
+          fromUserId: localUserId,
+          toUserId: remoteUserId,
+          type: CallSignalType.iceCandidate,
+          candidate: candidateValue,
+          sdpMid: candidate.sdpMid,
+          sdpMLineIndex: candidate.sdpMLineIndex,
+          createdAt: DateTime.now(),
+        ),
+      );
+    } catch (_) {
+      // ICE gathering can continue with additional candidates.
+      // The connection timeout will handle a genuinely unrecoverable
+      // signaling failure.
+    }
   }
 
-  Future<void> endCall({
-    bool sendSignal = true,
-  }) async {
+  Future<void> endCall({bool sendSignal = true}) async {
     if (_ending || _state == VoiceCallSessionState.ended) {
       return;
     }
 
     _ending = true;
+    _connectionTimeout?.cancel();
+    _connectionTimeout = null;
+    _disconnectRecoveryTimer?.cancel();
+    _disconnectRecoveryTimer = null;
+
+    // Stop processing any queued ICE/signaling work immediately.
+    _pendingIceCandidates.clear();
 
     try {
       if (sendSignal && !_endSignalSent) {
         _endSignalSent = true;
 
-        await _signaling.send(
-          CallSignal(
-            callId: callId,
-            fromUserId: localUserId,
-            toUserId: remoteUserId,
-            type: CallSignalType.end,
-            createdAt: DateTime.now(),
-          ),
-        );
+        try {
+          await _signaling.send(
+            CallSignal(
+              callId: callId,
+              fromUserId: localUserId,
+              toUserId: remoteUserId,
+              type: CallSignalType.end,
+              createdAt: DateTime.now(),
+            ),
+          );
+        } catch (_) {
+          // Local cleanup must still happen if the remote end signal
+          // cannot be delivered.
+        }
       }
 
       _unsubscribe();
       _pendingIceCandidates.clear();
+      _handledIceCandidateKeys.clear();
 
       await _voice.endCall();
-      await _signaling.clearCall(localUserId, callId);
 
-      _setState(
-        VoiceCallSessionState.ended,
-      );
+      try {
+        await _signaling.clearCall(localUserId, callId);
+      } catch (_) {
+        // Best-effort Firebase cleanup.
+      }
+
+      _setState(VoiceCallSessionState.ended);
     } finally {
       _ending = false;
     }
   }
 
   Future<void> dispose() async {
+    _connectionTimeout?.cancel();
+    _connectionTimeout = null;
+    _disconnectRecoveryTimer?.cancel();
+    _disconnectRecoveryTimer = null;
+
     if (_state != VoiceCallSessionState.ended) {
       await endCall(sendSignal: false);
       return;
@@ -385,6 +490,7 @@ class VoiceCallSession {
 
     _unsubscribe();
     _pendingIceCandidates.clear();
+    _handledIceCandidateKeys.clear();
     await _voice.dispose();
   }
 }

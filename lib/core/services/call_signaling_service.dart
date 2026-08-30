@@ -8,20 +8,16 @@ import '../models/call_signal.dart';
 ///
 /// Each user's incoming signals live under:
 ///
-///   /call_signals/`userId`/`signalId`
+///   /call_signals/{userId}/{signalId}
 ///
-/// The payload itself remains a CallSignal so the WebRTC/session
-/// layers do not need to know anything about Firebase.
+/// Signals are append-only while active. The receiver owns cleanup of
+/// their incoming branch after the call finishes.
 class CallSignalingService {
   CallSignalingService._();
 
-  static final CallSignalingService instance =
-      CallSignalingService._();
+  static final CallSignalingService instance = CallSignalingService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
-
-  final Map<String, List<CallSignal>> _pendingSignals =
-      <String, List<CallSignal>>{};
 
   final Map<String, List<void Function(CallSignal)>> _listeners =
       <String, List<void Function(CallSignal)>>{};
@@ -29,71 +25,93 @@ class CallSignalingService {
   final Map<String, StreamSubscription<DatabaseEvent>> _subscriptions =
       <String, StreamSubscription<DatabaseEvent>>{};
 
-  final Map<String, Set<String>> _deliveredSignalIds =
-      <String, Set<String>>{};
+  // Signaling events are short-lived transport messages. If a device was
+  // offline during a previous call, old events must not be replayed into a
+  // future session when onChildAdded attaches.
+  static const Duration _maxSignalAge = Duration(minutes: 2);
 
   DatabaseReference _userSignalsRef(String userId) {
     return _database.ref('call_signals/$userId');
   }
 
+  /// Sends one signaling event to the remote user's incoming queue.
   Future<void> send(CallSignal signal) async {
+    if (!_isValidSignal(signal)) {
+      throw ArgumentError('Cannot send an invalid call signaling event.');
+    }
+
+    if (signal.fromUserId == signal.toUserId) {
+      throw ArgumentError(
+        'A call signaling event cannot target the same user.',
+      );
+    }
+
     final ref = _userSignalsRef(signal.toUserId).push();
 
-    final payload = signal.toMap();
-
-    // Firebase Database maps integers/strings/null naturally.
-    await ref.set(payload);
+    await ref.set(signal.toMap());
   }
 
-  List<CallSignal> getPendingSignals(
-    String userId,
-  ) {
-    final signals = _pendingSignals[userId];
+  bool _isExpired(CallSignal signal) {
+    final age = DateTime.now().difference(signal.createdAt);
 
-    if (signals == null || signals.isEmpty) {
-      return const <CallSignal>[];
-    }
-
-    return List<CallSignal>.unmodifiable(signals);
+    return age > _maxSignalAge || age < const Duration(minutes: -1);
   }
 
-  List<CallSignal> takePendingSignals(
-    String userId, {
-    required String callId,
-    bool Function(CallSignal signal)? where,
-  }) {
-    final signals = _pendingSignals[userId];
-
-    if (signals == null || signals.isEmpty) {
-      return const <CallSignal>[];
+  Future<void> _removeSignal(DatabaseReference reference) async {
+    try {
+      await reference.remove();
+    } catch (_) {
+      // Signal delivery must never fail because cleanup was unsuccessful.
     }
+  }
 
-    final matching = <CallSignal>[];
+  Future<void> _clearExpiredSignals(String userId) async {
+    try {
+      final userRef = _userSignalsRef(userId);
+      final snapshot = await userRef.get();
+      final value = snapshot.value;
 
-    signals.removeWhere((signal) {
-      if (signal.callId != callId) {
-        return false;
+      if (value is! Map) {
+        return;
       }
 
-      if (where != null && !where(signal)) {
-        return false;
+      final updates = <String, Object?>{};
+
+      for (final entry in value.entries) {
+        final signalId = entry.key.toString();
+        final raw = entry.value;
+
+        if (raw is! Map) {
+          updates[signalId] = null;
+          continue;
+        }
+
+        try {
+          final signal = CallSignal.fromMap(Map<dynamic, dynamic>.from(raw));
+
+          if (!_isValidSignal(signal) || _isExpired(signal)) {
+            updates[signalId] = null;
+          }
+        } catch (_) {
+          updates[signalId] = null;
+        }
       }
 
-      matching.add(signal);
-      return true;
-    });
-
-    if (signals.isEmpty) {
-      _pendingSignals.remove(userId);
+      if (updates.isNotEmpty) {
+        await userRef.update(updates);
+      }
+    } catch (_) {
+      // Expired-signal cleanup is best-effort. The listener below still
+      // independently rejects stale events.
     }
-
-    return List<CallSignal>.unmodifiable(matching);
   }
 
-  void subscribe(
-    String userId,
-    void Function(CallSignal) listener,
-  ) {
+  /// Subscribes to incoming signals for [userId].
+  ///
+  /// `onChildAdded` is intentionally used instead of `onValue`.
+  /// Every signal is delivered exactly once per Firebase child event,
+  /// including signals that already exist when the listener attaches.
+  void subscribe(String userId, void Function(CallSignal) listener) {
     final listeners = _listeners.putIfAbsent(
       userId,
       () => <void Function(CallSignal)>[],
@@ -107,82 +125,80 @@ class CallSignalingService {
       return;
     }
 
-    final delivered = _deliveredSignalIds.putIfAbsent(
-      userId,
-      () => <String>{},
-    );
+    // Remove abandoned events from calls that ended while this device was
+    // offline. This is intentionally best-effort.
+    unawaited(_clearExpiredSignals(userId));
 
-    final ref = _userSignalsRef(userId);
-
-    final subscription = ref.onValue.listen(
+    final subscription = _userSignalsRef(userId).onChildAdded.listen(
       (event) {
-        final value = event.snapshot.value;
+        final raw = event.snapshot.value;
 
-        if (value is! Map) {
+        if (raw is! Map) {
           return;
         }
 
-        for (final entry in value.entries) {
-          final signalId = entry.key.toString();
+        try {
+          final signal = CallSignal.fromMap(Map<dynamic, dynamic>.from(raw));
 
-          if (delivered.contains(signalId)) {
-            continue;
+          if (!_isValidSignal(signal) || _isExpired(signal)) {
+            unawaited(_removeSignal(event.snapshot.ref));
+            return;
           }
 
-          final raw = entry.value;
+          final currentListeners = List<void Function(CallSignal)>.from(
+            _listeners[userId] ?? const <void Function(CallSignal)>[],
+          );
 
-          if (raw is! Map) {
-            continue;
-          }
-
-          try {
-            final signal = CallSignal.fromMap(
-              Map<dynamic, dynamic>.from(raw),
-            );
-
-            delivered.add(signalId);
-
-            _pendingSignals
-                .putIfAbsent(
-                  userId,
-                  () => <CallSignal>[],
-                )
-                .add(signal);
-
-            final currentListeners = _listeners[userId];
-
-            if (currentListeners == null) {
-              continue;
+          for (final callback in currentListeners) {
+            try {
+              callback(signal);
+            } catch (_) {
+              // One listener must never block another listener.
             }
-
-            for (final callback
-                in List<void Function(CallSignal)>.from(
-              currentListeners,
-            )) {
-              try {
-                callback(signal);
-              } catch (_) {
-                // One listener must not prevent delivery to others.
-              }
-            }
-          } catch (_) {
-            // Ignore malformed signaling records.
           }
+        } catch (_) {
+          // Ignore malformed signaling records.
         }
       },
       onError: (_) {
-        // The session will transition to failed/ended through
-        // its existing WebRTC lifecycle if signaling is lost.
+        // Individual sessions have their own connection timeout and
+        // lifecycle handling. Keeping the subscription alive allows
+        // Firebase to recover automatically where possible.
       },
     );
 
     _subscriptions[userId] = subscription;
   }
 
-  void unsubscribe(
-    String userId,
-    void Function(CallSignal) listener,
-  ) {
+  bool _isValidSignal(CallSignal signal) {
+    if (signal.callId.trim().isEmpty ||
+        signal.fromUserId.trim().isEmpty ||
+        signal.toUserId.trim().isEmpty) {
+      return false;
+    }
+
+    if (signal.fromUserId == signal.toUserId) {
+      return false;
+    }
+
+    switch (signal.type) {
+      case CallSignalType.offer:
+      case CallSignalType.answer:
+        return signal.sdp != null && signal.sdp!.trim().isNotEmpty;
+
+      case CallSignalType.iceCandidate:
+        return signal.candidate != null && signal.candidate!.trim().isNotEmpty;
+
+      case CallSignalType.end:
+        return true;
+    }
+  }
+
+  /// Removes one listener.
+  ///
+  /// The Firebase subscription remains alive while at least one local
+  /// consumer still needs signals for this user.
+  void unsubscribe(String userId, void Function(CallSignal) listener) {
     final listeners = _listeners[userId];
 
     if (listeners == null) {
@@ -198,59 +214,57 @@ class CallSignalingService {
     _listeners.remove(userId);
 
     final subscription = _subscriptions.remove(userId);
+
     if (subscription != null) {
       unawaited(subscription.cancel());
     }
-
-    _deliveredSignalIds.remove(userId);
-    _pendingSignals.remove(userId);
   }
 
-  /// Removes signaling records for [callId] belonging to [userId].
+  /// Removes signaling records for [callId] from [userId]'s incoming queue.
   ///
-  /// Firebase rules intentionally prevent reading the complete
-  /// `/call_signals` tree. Cleanup therefore operates only on the
-  /// authenticated user's own signaling branch.
-  Future<void> clearCall(
-    String userId,
-    String callId,
-  ) async {
+  /// Cleanup is intentionally scoped to one user's branch because Firebase
+  /// security rules prevent clients from reading the complete signal tree.
+  Future<void> clearCall(String userId, String callId) async {
     final userRef = _userSignalsRef(userId);
 
     final snapshot = await userRef.get();
     final value = snapshot.value;
 
-    if (value is Map) {
-      final updates = <String, Object?>{};
+    if (value is! Map) {
+      return;
+    }
 
-      for (final entry in value.entries) {
-        final signalId = entry.key.toString();
-        final raw = entry.value;
+    final updates = <String, Object?>{};
 
-        if (raw is! Map) {
-          continue;
-        }
+    for (final entry in value.entries) {
+      final signalId = entry.key.toString();
+      final raw = entry.value;
 
-        if (raw['callId']?.toString() == callId) {
-          updates[signalId] = null;
-        }
+      if (raw is! Map) {
+        continue;
       }
 
-      if (updates.isNotEmpty) {
-        await userRef.update(updates);
+      if (raw['callId']?.toString() == callId) {
+        updates[signalId] = null;
       }
     }
 
-    final pending = _pendingSignals[userId];
+    if (updates.isNotEmpty) {
+      await userRef.update(updates);
+    }
+  }
 
-    if (pending != null) {
-      pending.removeWhere(
-        (signal) => signal.callId == callId,
-      );
+  /// Stops every active local signaling subscription.
+  Future<void> dispose() async {
+    final subscriptions = List<StreamSubscription<DatabaseEvent>>.from(
+      _subscriptions.values,
+    );
 
-      if (pending.isEmpty) {
-        _pendingSignals.remove(userId);
-      }
+    _subscriptions.clear();
+    _listeners.clear();
+
+    for (final subscription in subscriptions) {
+      await subscription.cancel();
     }
   }
 }
