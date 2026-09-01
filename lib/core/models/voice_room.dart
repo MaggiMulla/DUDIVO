@@ -1,6 +1,15 @@
-enum VoiceRoomRole { owner, admin, callMod, speaker, listener }
+enum VoiceRoomRole {
+  owner,
+  admin,
+  callMod,
+  speaker,
+  listener,
+}
 
-enum VoiceRoomStatus { live, ended }
+enum VoiceRoomStatus {
+  live,
+  ended,
+}
 
 class VoiceRoom {
   final String id;
@@ -8,12 +17,18 @@ class VoiceRoom {
   final String description;
   final String hostId;
   final String hostName;
+
+  /// Optional legacy/category compatibility field.
+  /// Batch 5 UI does not require topics, but Firebase compatibility
+  /// keeps this field available for older/newer services.
   final String? topic;
+
   final bool isPrivate;
   final bool slowChatEnabled;
   final VoiceRoomStatus status;
   final DateTime createdAt;
 
+  /// Compatibility participant collections.
   final List<String> speakerIds;
   final List<String> listenerIds;
   final List<String> coHostIds;
@@ -38,14 +53,41 @@ class VoiceRoom {
     this.callModIds = const [],
   });
 
-  int get participantCount => speakerIds.length + listenerIds.length;
+  List<String> get adminIds =>
+      {...coHostIds, ...coOwnerIds}.toList(growable: false);
 
-  int get speakerCount =>
-      speakerIds.length + coHostIds.length + coOwnerIds.length + 1;
+  int get participantCount {
+    final ids = <String>{
+      hostId,
+      ...speakerIds,
+      ...listenerIds,
+      ...coHostIds,
+      ...coOwnerIds,
+      ...callModIds,
+    };
+    return ids.length;
+  }
 
-  int get listenerCount => listenerIds.length;
+  int get speakerCount {
+    final ids = <String>{
+      hostId,
+      ...speakerIds,
+      ...coHostIds,
+      ...coOwnerIds,
+    };
+    return ids.length;
+  }
 
-  List<String> get adminIds => {...coHostIds, ...coOwnerIds}.toList();
+  int get listenerCount {
+    return listenerIds
+        .where((id) =>
+            id != hostId &&
+            !speakerIds.contains(id) &&
+            !coHostIds.contains(id) &&
+            !coOwnerIds.contains(id))
+        .toSet()
+        .length;
+  }
 
   VoiceRoomRole roleFor(String userId) {
     if (userId == hostId) {
@@ -76,7 +118,7 @@ class VoiceRoom {
       case VoiceRoomRole.callMod:
         return 'Call Mod';
       case VoiceRoomRole.speaker:
-        return 'Speaker';
+        return 'Panel';
       case VoiceRoomRole.listener:
         return 'Listener';
     }
@@ -125,6 +167,7 @@ class VoiceRoom {
     bool? isPrivate,
     bool? slowChatEnabled,
     VoiceRoomStatus? status,
+    DateTime? createdAt,
     List<String>? speakerIds,
     List<String>? listenerIds,
     List<String>? coHostIds,
@@ -141,7 +184,7 @@ class VoiceRoom {
       isPrivate: isPrivate ?? this.isPrivate,
       slowChatEnabled: slowChatEnabled ?? this.slowChatEnabled,
       status: status ?? this.status,
-      createdAt: createdAt,
+      createdAt: createdAt ?? this.createdAt,
       speakerIds: speakerIds ?? this.speakerIds,
       listenerIds: listenerIds ?? this.listenerIds,
       coHostIds: coHostIds ?? this.coHostIds,
@@ -169,6 +212,7 @@ class VoiceRoomParticipant {
   });
 
   VoiceRoomParticipant copyWith({
+    String? name,
     VoiceRoomRole? role,
     bool? muted,
     bool? handRaised,
@@ -176,7 +220,7 @@ class VoiceRoomParticipant {
   }) {
     return VoiceRoomParticipant(
       userId: userId,
-      name: name,
+      name: name ?? this.name,
       role: role ?? this.role,
       muted: muted ?? this.muted,
       handRaised: handRaised ?? this.handRaised,
@@ -204,7 +248,9 @@ class VoiceRoomChatMessage {
     this.reactions = const {},
   });
 
-  VoiceRoomChatMessage copyWith({Map<String, List<String>>? reactions}) {
+  VoiceRoomChatMessage copyWith({
+    Map<String, List<String>>? reactions,
+  }) {
     return VoiceRoomChatMessage(
       id: id,
       roomId: roomId,

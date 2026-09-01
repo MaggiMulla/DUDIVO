@@ -16,6 +16,7 @@ class UserProfile {
   final bool online;
   final bool availableForCalls;
   final bool premium;
+  final bool founder;
   final int rating;
   final List<String> badges;
   final DateTime? createdAt;
@@ -51,6 +52,7 @@ class UserProfile {
     bool? isOnline,
     this.availableForCalls = true,
     this.premium = false,
+    this.founder = false,
     this.rating = 0,
     this.badges = const [],
     this.createdAt,
@@ -126,6 +128,7 @@ class UserProfile {
     bool? isOnline,
     bool? availableForCalls,
     bool? premium,
+    bool? founder,
     int? rating,
     List<String>? badges,
     DateTime? createdAt,
@@ -134,6 +137,7 @@ class UserProfile {
     // Legacy fields.
     String? profileCode,
     String? profileImagePath,
+    bool clearProfileImage = false,
     int? echoCount,
     DateTime? lastActive,
   }) {
@@ -145,10 +149,11 @@ class UserProfile {
       age: age ?? this.age,
       gender: gender ?? this.gender,
       location: location ?? this.location,
-      avatarUrl:
-          avatarUrl ??
-          profileImagePath ??
-          this.avatarUrl,
+      avatarUrl: clearProfileImage
+          ? null
+          : avatarUrl ??
+              profileImagePath ??
+              this.avatarUrl,
       languages: languages ?? this.languages,
       interests: interests ?? this.interests,
       online: online ?? isOnline ?? this.online,
@@ -156,6 +161,7 @@ class UserProfile {
       availableForCalls:
           availableForCalls ?? this.availableForCalls,
       premium: premium ?? this.premium,
+      founder: founder ?? this.founder,
       rating: rating ?? this.rating,
       badges: badges ?? this.badges,
       createdAt: createdAt ?? this.createdAt,
@@ -163,9 +169,10 @@ class UserProfile {
       profileCode:
           profileCode ??
           (this.profileCode.isEmpty ? null : this.profileCode),
-      profileImagePath:
-          profileImagePath ??
-          this.profileImagePath,
+      profileImagePath: clearProfileImage
+          ? null
+          : profileImagePath ??
+              this.profileImagePath,
       echoCount: echoCount ?? this.echoCount,
       lastActive: lastActive ?? this.lastActive,
     );
@@ -190,6 +197,7 @@ class UserProfile {
       'isOnline': isOnline,
       'availableForCalls': availableForCalls,
       'premium': premium,
+      'founder': founder,
       'rating': rating,
       'badges': badges,
       'echoCount': echoCount,
@@ -266,6 +274,7 @@ class UserProfile {
       availableForCalls:
           data['availableForCalls'] != false,
       premium: data['premium'] == true,
+      founder: data['founder'] == true,
       rating: integer(data['rating']) ?? 0,
       badges: strings(data['badges']),
       createdAt: date(data['createdAt']),

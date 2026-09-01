@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+
+import '../../core/models/circle_governance.dart';
+import '../../core/services/circle_governance_service.dart';
+
+class CircleManagementPage extends StatefulWidget {
+  final String roomId;
+  final String roomName;
+
+  final String actorId;
+  final String actorName;
+
+  const CircleManagementPage({
+    super.key,
+    required this.roomId,
+    required this.roomName,
+    required this.actorId,
+    required this.actorName,
+  });
+
+  @override
+  State<CircleManagementPage> createState() => _CircleManagementPageState();
+}
+
+class _CircleManagementPageState extends State<CircleManagementPage> {
+  final governance = CircleGovernanceService.instance;
+
+  bool get canManage => governance.canManagePermanentModeration(
+    roomId: widget.roomId,
+    userId: widget.actorId,
+  );
+
+  bool get isOwner =>
+      governance.isOwner(roomId: widget.roomId, userId: widget.actorId);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!canManage) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('CIRCLE MANAGEMENT')),
+        body: const Center(
+          child: Text('You do not have access to Circle Management.'),
+        ),
+      );
+    }
+
+    final revoked = governance.revokedUsers(widget.roomId);
+
+    final banned = governance.bannedUsers(widget.roomId);
+
+    final appeals = governance.appeals(roomId: widget.roomId);
+
+    final logs = governance.moderationLogs(roomId: widget.roomId);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('CIRCLE MANAGEMENT')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            widget.roomName,
+            style: Theme.of(
+              context,
+            ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 24),
+
+          _title(context, 'REVOKED'),
+          ...revoked.map(
+            (profile) => _moderationTile(context, profile, revoked: true),
+          ),
+          if (revoked.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No revoked users.'),
+            ),
+
+          const SizedBox(height: 24),
+          _title(context, 'BANNED'),
+          ...banned.map(
+            (profile) => _moderationTile(context, profile, banned: true),
+          ),
+          if (banned.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No banned users.'),
+            ),
+
+          const SizedBox(height: 24),
+          _title(context, 'APPEALS'),
+
+          ...appeals.map(
+            (appeal) => Card(
+              child: ListTile(
+                title: Text(appeal.userName),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(appeal.explanation),
+                    const SizedBox(height: 4),
+                    Text('Status: ${appeal.status.name.toUpperCase()}'),
+                  ],
+                ),
+                trailing: appeal.status == CircleAppealStatus.pending
+                    ? PopupMenuButton<CircleAppealStatus>(
+                        onSelected: (status) {
+                          governance.reviewAppeal(
+                            roomId: widget.roomId,
+                            appealId: appeal.id,
+                            actorId: widget.actorId,
+                            actorName: widget.actorName,
+                            status: status,
+                          );
+
+                          setState(() {});
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: CircleAppealStatus.reviewed,
+                            child: Text('Mark reviewed'),
+                          ),
+                          PopupMenuItem(
+                            value: CircleAppealStatus.accepted,
+                            child: Text('Accept'),
+                          ),
+                          PopupMenuItem(
+                            value: CircleAppealStatus.rejected,
+                            child: Text('Reject'),
+                          ),
+                        ],
+                      )
+                    : null,
+              ),
+            ),
+          ),
+
+          if (appeals.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No appeals.'),
+            ),
+
+          const SizedBox(height: 24),
+          _title(context, 'MODERATION LOGS'),
+
+          ...logs.map(
+            (record) => Card(
+              child: ListTile(
+                title: Text(
+                  '${record.userName} · ${record.action.name.toUpperCase()}',
+                ),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 6),
+                    Text('Reason: ${record.reason}'),
+                    Text(
+                      'By: ${record.performedByName} · '
+                      '${record.performedByAuthority.name}',
+                    ),
+                    Text('Time: ${_date(record.createdAt)}'),
+                  ],
+                ),
+                trailing: isOwner
+                    ? IconButton(
+                        tooltip: 'Delete log',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () {
+                          governance.deleteModerationLog(
+                            roomId: widget.roomId,
+                            actorId: widget.actorId,
+                            recordId: record.id,
+                          );
+                          setState(() {});
+                        },
+                      )
+                    : null,
+              ),
+            ),
+          ),
+
+          if (logs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No active moderation logs.'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _title(BuildContext context, String text) {
+    return Text(
+      text,
+      style: Theme.of(
+        context,
+      ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900),
+    );
+  }
+
+  Widget _moderationTile(
+    BuildContext context,
+    CircleModerationProfile profile, {
+    bool revoked = false,
+    bool banned = false,
+  }) {
+    final label = revoked ? 'REVOKED' : 'BANNED';
+
+    return Card(
+      child: ListTile(
+        title: Text(profile.userId),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label),
+            if ((profile.reason ?? '').isNotEmpty)
+              Text('Reason: ${profile.reason}'),
+            if ((profile.moderatedByName ?? '').isNotEmpty)
+              Text('By: ${profile.moderatedByName}'),
+          ],
+        ),
+        trailing: TextButton(
+          onPressed: () {
+            if (revoked) {
+              governance.unrevoke(
+                roomId: widget.roomId,
+                targetUserId: profile.userId,
+                targetUserName: profile.userId,
+                actorId: widget.actorId,
+                actorName: widget.actorName,
+              );
+            }
+
+            if (banned) {
+              governance.unban(
+                roomId: widget.roomId,
+                targetUserId: profile.userId,
+                targetUserName: profile.userId,
+                actorId: widget.actorId,
+                actorName: widget.actorName,
+              );
+            }
+
+            setState(() {});
+          },
+          child: Text(revoked ? 'UNREVOKE' : 'UNBAN'),
+        ),
+      ),
+    );
+  }
+
+  String _date(DateTime value) {
+    final dd = value.day.toString().padLeft(2, '0');
+    final mm = value.month.toString().padLeft(2, '0');
+    final yy = (value.year % 100).toString().padLeft(2, '0');
+
+    final hh = value.hour.toString().padLeft(2, '0');
+
+    final min = value.minute.toString().padLeft(2, '0');
+
+    return '$dd/$mm/$yy · $hh:$min';
+  }
+}

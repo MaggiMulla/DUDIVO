@@ -65,3 +65,12 @@ firebase_database_rules.json.phase_*
 /lib/**/*_backup.dart
 /lib/**/*.phase_*_backup_*
 /lib/**/*.broken_backup
+# Local recovery and patch backups
+.recovery_backups/
+*_backup.txt
+*.repair_backup.txt
+*.explicitly-belongs-fix-backup
+*.before_listener_repair
+*.circle-gravity-ui-backup
+*.circle-ui-redesign-compat-backup
+*.scheme-recovery-backup

@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
+import '../../core/services/pulse_service.dart';
 import '../../core/models/person.dart';
 import '../match/match_page.dart';
 import '../rooms/voice_rooms_page.dart';
@@ -27,6 +29,33 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final repository = AppRepository.instance;
+  final PulseService _pulse = PulseService.instance;
+
+  StreamSubscription<List<dynamic>>? _pulseSubscription;
+  int _pulseUnreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _pulseUnreadCount = _pulse.unreadCount;
+
+    _pulseSubscription = _pulse.stream.listen((_) {
+      if (!mounted) return;
+
+      setState(() {
+        _pulseUnreadCount = _pulse.unreadCount;
+      });
+    });
+
+    unawaited(_pulse.start());
+  }
+
+  @override
+  void dispose() {
+    _pulseSubscription?.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
@@ -91,10 +120,16 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -.5),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: widget.onNotifications,
-            icon: const Icon(Icons.notifications_none_rounded),
+          Badge(
+            isLabelVisible: _pulseUnreadCount > 0,
+            label: Text(
+              _pulseUnreadCount > 99 ? '99+' : _pulseUnreadCount.toString(),
+            ),
+            child: IconButton(
+              tooltip: 'Pulse',
+              onPressed: widget.onNotifications,
+              icon: const Icon(Icons.notifications_none_rounded),
+            ),
           ),
           const SizedBox(width: 6),
         ],
@@ -105,9 +140,7 @@ class _HomePageState extends State<HomePage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
           children: [
-            _CirclesHomeStrip(
-              onOpenCircles: _openRooms,
-            ),
+            _CirclesHomeStrip(onOpenCircles: _openRooms),
 
             const SizedBox(height: 24),
 
@@ -282,37 +315,19 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-
 class _CirclesHomeStrip extends StatelessWidget {
   final VoidCallback onOpenCircles;
 
-  const _CirclesHomeStrip({
-    required this.onOpenCircles,
-  });
+  const _CirclesHomeStrip({required this.onOpenCircles});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     final circles = [
-      (
-        'Late Night',
-        'Open conversations',
-        Icons.nightlight_round,
-        12,
-      ),
-      (
-        'Chill Room',
-        'Just hanging out',
-        Icons.waves_rounded,
-        8,
-      ),
-      (
-        'Deep Talk',
-        'Real conversations',
-        Icons.favorite_outline_rounded,
-        5,
-      ),
+      ('Late Night', 'Open conversations', Icons.nightlight_round, 12),
+      ('Chill Room', 'Just hanging out', Icons.waves_rounded, 8),
+      ('Deep Talk', 'Real conversations', Icons.favorite_outline_rounded, 5),
     ];
 
     return Column(
@@ -323,18 +338,12 @@ class _CirclesHomeStrip extends StatelessWidget {
             const Expanded(
               child: Text(
                 'Circles',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
               ),
             ),
             TextButton.icon(
               onPressed: onOpenCircles,
-              icon: const Icon(
-                Icons.arrow_forward_rounded,
-                size: 18,
-              ),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
               label: const Text('Explore'),
             ),
           ],
@@ -359,8 +368,7 @@ class _CirclesHomeStrip extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Icon(
                               Icons.add_circle_outline_rounded,
@@ -397,8 +405,7 @@ class _CirclesHomeStrip extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
@@ -422,10 +429,8 @@ class _CirclesHomeStrip extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: scheme.primary
-                                      .withValues(alpha: .10),
-                                  borderRadius:
-                                      BorderRadius.circular(20),
+                                  color: scheme.primary.withValues(alpha: .10),
+                                  borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
                                   '${circle.$4} here',
@@ -455,8 +460,7 @@ class _CirclesHomeStrip extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              color: scheme.onSurface
-                                  .withValues(alpha: .58),
+                              color: scheme.onSurface.withValues(alpha: .58),
                             ),
                           ),
                         ],

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
-import '../../core/models/friend_request.dart';
-import '../../core/services/friend_request_service.dart';
-import '../../core/services/friend_service.dart';
+import '../../core/models/echo_request.dart';
+import '../../core/services/echo_request_service.dart';
+import '../../core/services/echo_service.dart';
+import '../profile/profile_navigation.dart';
 
 class FriendsPage extends StatefulWidget {
   const FriendsPage({super.key});
@@ -21,6 +22,7 @@ class _FriendsPageState extends State<FriendsPage> {
         return person.name.isEmpty ? userId : person.name;
       }
     }
+
     return userId;
   }
 
@@ -30,36 +32,37 @@ class _FriendsPageState extends State<FriendsPage> {
         return person.username;
       }
     }
+
     return '';
   }
 
-  void _accept(FriendRequest request) {
-    final accepted = FriendRequestService.accept(request.id);
+  void _accept(EchoRequest request) {
+    final accepted = EchoRequestService.accept(request.id);
 
     if (accepted) {
-      FriendService.add(
-        currentUserId,
-        request.senderId,
-      );
+      setState(() {});
     }
+  }
 
+  void _decline(EchoRequest request) {
+    EchoRequestService.decline(request.id);
     setState(() {});
   }
 
-  void _decline(FriendRequest request) {
-    FriendRequestService.decline(request.id);
-    setState(() {});
+  Future<void> _openProfile(String userId) async {
+    await ProfileNavigation.open(context, userId);
   }
 
   @override
   Widget build(BuildContext context) {
-    final friendIds = FriendService.allFor(currentUserId);
-    final incoming = FriendRequestService.incoming(currentUserId);
+    final echoIds = EchoService.allFor(currentUserId);
+    final incoming = EchoRequestService.incoming(currentUserId);
+    final outgoing = EchoRequestService.outgoing(currentUserId);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Friends',
+          'Echoes',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -68,41 +71,37 @@ class _FriendsPageState extends State<FriendsPage> {
         children: [
           if (incoming.isNotEmpty) ...[
             const Text(
-              'Friend requests',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+              'Echo requests',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
+
             ...incoming.map(
               (request) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   leading: const CircleAvatar(
-                    child: Icon(Icons.person_add_alt_1_rounded),
+                    child: Icon(Icons.graphic_eq_rounded),
                   ),
                   title: Text(
                     _displayName(request.senderId),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     _username(request.senderId).isEmpty
-                        ? 'Wants to be your friend'
+                        ? 'Sent you an Echo Request'
                         : '@${_username(request.senderId)}',
                   ),
+                  onTap: () => _openProfile(request.senderId),
                   trailing: Wrap(
-                    spacing: 0,
                     children: [
                       IconButton(
-                        tooltip: 'Accept',
+                        tooltip: 'Accept Echo',
                         onPressed: () => _accept(request),
                         icon: const Icon(Icons.check_rounded),
                       ),
                       IconButton(
-                        tooltip: 'Decline',
+                        tooltip: 'Dismiss',
                         onPressed: () => _decline(request),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -111,48 +110,137 @@ class _FriendsPageState extends State<FriendsPage> {
                 ),
               ),
             ),
+
             const SizedBox(height: 20),
           ],
-          const Text(
-            'Friends',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
+
+          if (outgoing.isNotEmpty) ...[
+            const Text(
+              'Sent requests',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
+            const SizedBox(height: 10),
+
+            ...outgoing.map(
+              (request) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.hourglass_top_rounded),
+                  ),
+                  title: Text(
+                    _displayName(request.receiverId),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text('Echo Request pending'),
+                  onTap: () => _openProfile(request.receiverId),
+                  trailing: TextButton(
+                    onPressed: () {
+                      EchoRequestService.cancel(request.id);
+                      setState(() {});
+                    },
+                    child: const Text('Cancel'),
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+          ],
+
+          const Text(
+            'Your Echoes',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
+
           const SizedBox(height: 10),
-          if (friendIds.isEmpty)
+
+          if (echoIds.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
               child: Center(
-                child: Text('No friends yet'),
+                child: Column(
+                  children: [
+                    Icon(Icons.graphic_eq_rounded, size: 46),
+                    SizedBox(height: 12),
+                    Text(
+                      'No Echoes yet',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Connect with people and build your Echoes.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
               ),
             )
           else
-            ...friendIds.map(
+            ...echoIds.map(
               (userId) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   leading: const CircleAvatar(
-                    child: Icon(Icons.person),
+                    child: Icon(Icons.graphic_eq_rounded),
                   ),
                   title: Text(
                     _displayName(userId),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: _username(userId).isEmpty
-                      ? null
+                      ? const Text('Echo connected')
                       : Text('@${_username(userId)}'),
-                  trailing: const Icon(
-                    Icons.people_alt_outlined,
+                  trailing: IconButton(
+                    tooltip: 'Remove Echo',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onPressed: () => _showEchoOptions(userId),
                   ),
+                  onTap: () => _openProfile(userId),
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+
+  Future<void> _showEchoOptions(String userId) async {
+    final name = _displayName(userId);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Wrap(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.person_outline_rounded),
+                  title: const Text('View profile'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _openProfile(userId);
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.remove_circle_outline_rounded),
+                  title: Text('Remove $name'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+
+                    EchoService.remove(currentUserId, userId);
+
+                    setState(() {});
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

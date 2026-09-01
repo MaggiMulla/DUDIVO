@@ -81,6 +81,60 @@ class _DudivoBadgePainter extends CustomPainter {
       );
     }
 
+    if (style == 'founder') {
+      final founderRing = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = size.width * 0.060
+        ..shader = const LinearGradient(
+          colors: [
+            Color(0xFFFFC107),
+            Color(0xFFFF8F00),
+          ],
+        ).createShader(
+          Rect.fromCircle(
+            center: center,
+            radius: radius * 1.15,
+          ),
+        );
+
+      canvas.drawCircle(
+        center,
+        radius * 1.12,
+        founderRing,
+      );
+
+      final crown = Paint()
+        ..style = PaintingStyle.fill
+        ..color = const Color(0xFFFFD54F);
+
+      final crownPath = Path()
+        ..moveTo(
+          center.dx - radius * 0.50,
+          center.dy + radius * 0.12,
+        )
+        ..lineTo(
+          center.dx - radius * 0.42,
+          center.dy - radius * 0.42,
+        )
+        ..lineTo(
+          center.dx,
+          center.dy - radius * 0.08,
+        )
+        ..lineTo(
+          center.dx + radius * 0.42,
+          center.dy - radius * 0.42,
+        )
+        ..lineTo(
+          center.dx + radius * 0.50,
+          center.dy + radius * 0.12,
+        )
+        ..close();
+
+      canvas.drawPath(crownPath, crown);
+    }
+
+
+
     if (style == 'pulse') {
       final pulse = Paint()
         ..style = PaintingStyle.stroke

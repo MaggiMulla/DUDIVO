@@ -6,6 +6,7 @@ import 'block_service.dart';
 import 'friend_request_service.dart';
 import 'friend_service.dart';
 import 'notification_service.dart';
+import 'pulse_service.dart';
 import 'presence_service.dart';
 import 'privacy_service.dart';
 import 'session_service.dart';
@@ -55,6 +56,11 @@ class AppInitializer {
     _runBackground(
       'NotificationService.initializeCurrentUser',
       () => NotificationService.initializeCurrentUser(),
+    );
+
+    _runBackground(
+      'PulseService.start',
+      () => PulseService.instance.start(),
     );
 
     _runBackground(

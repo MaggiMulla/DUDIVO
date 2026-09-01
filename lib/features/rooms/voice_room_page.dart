@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../core/data/app_repository.dart';
+import '../../core/models/circle_membership.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
+
+import '../../core/models/circle_governance.dart';
+import '../../core/services/circle_governance_service.dart';
+import 'widgets/circle_user_action_sheet.dart';
 
 class VoiceRoomPage extends StatefulWidget {
   final String roomId;
@@ -21,11 +27,23 @@ class VoiceRoomPage extends StatefulWidget {
 
 class _VoiceRoomPageState extends State<VoiceRoomPage> {
   final service = VoiceRoomService.instance;
+  final governance = CircleGovernanceService.instance;
   final messageController = TextEditingController();
   final scrollController = ScrollController();
 
-  static const currentUserId = 'me';
+  String get currentUserId => AppRepository.currentUserId;
   static const currentUserName = 'You';
+
+  CircleAuthority authorityOf(String userId) =>
+      governance.authority(roomId: widget.roomId, userId: userId);
+
+  bool get canManageCircle => governance.canManagePermanentModeration(
+    roomId: widget.roomId,
+    userId: currentUserId,
+  );
+
+  bool get viewerIsOwner =>
+      governance.isOwner(roomId: widget.roomId, userId: currentUserId);
 
   bool chatOpen = true;
 
@@ -38,9 +56,48 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
   }
 
+  CircleGravityPrompt get circleGravity => service.circleGravityPrompt(
+    roomId: widget.roomId,
+    userId: currentUserId,
+    circleName: widget.title,
+  );
+
+  void claimYourPlace() {
+    final claimed = service.claimYourPlace(
+      roomId: widget.roomId,
+      userId: currentUserId,
+      userName: currentUserName,
+    );
+
+    if (!claimed || !mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('✨ Your place in ${widget.title} is now yours.')),
+    );
+
+    refresh();
+  }
+
   @override
   void initState() {
     super.initState();
+
+    if (!governance.canEnter(roomId: widget.roomId, userId: currentUserId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You cannot enter this Circle because you are banned.',
+            ),
+          ),
+        );
+
+        Navigator.of(context).maybePop();
+      });
+      return;
+    }
 
     service.joinAsListener(
       roomId: widget.roomId,
@@ -52,6 +109,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
   @override
   void dispose() {
     service.leave(roomId: widget.roomId, userId: currentUserId);
+    governance.clearSessionRoles(widget.roomId);
 
     messageController.dispose();
     scrollController.dispose();
@@ -122,6 +180,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final gravity = circleGravity;
     final people = service.participants(widget.roomId);
 
     final speakers = people
@@ -196,6 +255,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
             controller: scrollController,
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 210),
             children: [
+              if (gravity.eligible) ...[
+                _CircleGravityCard(prompt: gravity, onClaim: claimYourPlace),
+                const SizedBox(height: 16),
+              ],
               _RoomHeader(
                 title: widget.title,
                 speakerCount: speakers.length,
@@ -211,7 +274,38 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                   spacing: 12,
                   runSpacing: 14,
                   children: speakers
-                      .map((person) => _SpeakerAvatar(participant: person))
+                      .map(
+                        (person) => GestureDetector(
+                          onTap: () {
+                            showModalBottomSheet(
+                              context: context,
+                              showDragHandle: true,
+                              builder: (_) => CircleUserActionSheet(
+                                roomId: widget.roomId,
+                                roomName: widget.title,
+                                actorId: currentUserId,
+                                actorName: currentUserName,
+                                targetUserId: person.userId,
+                                targetUserName: person.name,
+                                targetOnPanel: true,
+                                onMoveToListeners: () {
+                                  if (governance.canSessionModerate(
+                                    roomId: widget.roomId,
+                                    userId: currentUserId,
+                                  )) {
+                                    service.moveToListener(
+                                      roomId: widget.roomId,
+                                      userId: person.userId,
+                                    );
+                                    refresh();
+                                  }
+                                },
+                              ),
+                            );
+                          },
+                          child: _SpeakerAvatar(participant: person),
+                        ),
+                      )
                       .toList(),
                 ),
               const SizedBox(height: 24),
@@ -236,6 +330,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                       .toList(),
                 ),
               const SizedBox(height: 26),
+
               Row(
                 children: [
                   const Expanded(
@@ -289,6 +384,173 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PeopleSheet extends StatelessWidget {
+  final List<dynamic> speakers;
+  final List<dynamic> listeners;
+  final bool canManage;
+  final ValueChanged<String> onApprove;
+  final ValueChanged<String> onRemove;
+
+  const _PeopleSheet({
+    required this.speakers,
+    required this.listeners,
+    required this.canManage,
+    required this.onApprove,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    Widget personTile(dynamic person, {required bool isSpeaker}) {
+      final userId = person.userId as String;
+      final name = person.name as String;
+
+      return ListTile(
+        leading: CircleAvatar(
+          child: Text(
+            name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?',
+          ),
+        ),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(
+          isSpeaker ? 'Speaking' : 'Listening',
+          style: theme.textTheme.bodySmall,
+        ),
+        trailing: canManage
+            ? PopupMenuButton<String>(
+                onSelected: (action) {
+                  if (action == 'approve') {
+                    onApprove(userId);
+                  } else if (action == 'remove') {
+                    onRemove(userId);
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (!isSpeaker)
+                    const PopupMenuItem(
+                      value: 'approve',
+                      child: Text('Approve to speak'),
+                    ),
+                  if (isSpeaker)
+                    const PopupMenuItem(
+                      value: 'remove',
+                      child: Text('Move to listeners'),
+                    ),
+                ],
+              )
+            : null,
+      );
+    }
+
+    return SafeArea(
+      child: DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.65,
+        minChildSize: 0.35,
+        maxChildSize: 0.9,
+        builder: (context, scrollController) {
+          return ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              Text(
+                'People in Circle',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              if (speakers.isNotEmpty) ...[
+                Text(
+                  'SPEAKING · ${speakers.length}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ...speakers.map(
+                  (person) => personTile(person, isSpeaker: true),
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              Text(
+                'LISTENING · ${listeners.length}',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              if (listeners.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: Text('No listeners yet.')),
+                )
+              else
+                ...listeners.map(
+                  (person) => personTile(person, isSpeaker: false),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CircleGravityCard extends StatelessWidget {
+  final CircleGravityPrompt prompt;
+  final VoidCallback onClaim;
+
+  const _CircleGravityCard({required this.prompt, required this.onClaim});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, color: scheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  prompt.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(prompt.message),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: onClaim,
+            icon: const Icon(Icons.favorite_rounded),
+            label: Text(prompt.actionLabel),
           ),
         ],
       ),
@@ -403,38 +665,6 @@ class _EmptyStage extends StatelessWidget {
       ),
     );
   }
-}
-
-String _joinedAgo(DateTime joinedAt) {
-  final now = DateTime.now();
-  final difference = now.difference(joinedAt);
-
-  if (difference.inMinutes < 1) {
-    return 'Joined just now';
-  }
-
-  if (difference.inMinutes < 60) {
-    final minutes = difference.inMinutes;
-    return 'Joined $minutes minute${minutes == 1 ? '' : 's'} ago';
-  }
-
-  if (difference.inHours < 24) {
-    final hours = difference.inHours;
-    return 'Joined $hours hour${hours == 1 ? '' : 's'} ago';
-  }
-
-  final today = DateTime(now.year, now.month, now.day);
-  final yesterday = today.subtract(const Duration(days: 1));
-
-  if (joinedAt.isAfter(yesterday)) {
-    return 'Joined yesterday';
-  }
-
-  final dd = joinedAt.day.toString().padLeft(2, '0');
-  final mm = joinedAt.month.toString().padLeft(2, '0');
-  final yy = (joinedAt.year % 100).toString().padLeft(2, '0');
-
-  return 'Joined $dd/$mm/$yy';
 }
 
 class _SpeakerAvatar extends StatelessWidget {
@@ -741,104 +971,4 @@ class _MessageComposer extends StatelessWidget {
   }
 }
 
-class _PeopleSheet extends StatelessWidget {
-  final List<VoiceRoomParticipant> speakers;
-  final List<VoiceRoomParticipant> listeners;
-  final bool canManage;
-  final ValueChanged<String> onApprove;
-  final ValueChanged<String> onRemove;
-
-  const _PeopleSheet({
-    required this.speakers,
-    required this.listeners,
-    required this.canManage,
-    required this.onApprove,
-    required this.onRemove,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'People in this Circle',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 18),
-
-          const Text('On stage', style: TextStyle(fontWeight: FontWeight.w800)),
-
-          ...speakers.map(
-            (person) => ListTile(
-              leading: CircleAvatar(
-                child: Text(
-                  person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-                ),
-              ),
-              title: Text(person.name),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    person.role == VoiceRoomRole.owner
-                        ? 'Owner'
-                        : person.role == VoiceRoomRole.admin
-                        ? 'Admin'
-                        : person.muted
-                        ? 'Muted'
-                        : 'Speaking',
-                  ),
-                  const SizedBox(height: 2),
-                  Text(_joinedAgo(person.joinedAt)),
-                ],
-              ),
-              trailing: canManage && person.role != VoiceRoomRole.owner
-                  ? IconButton(
-                      tooltip: 'Move to listeners',
-                      onPressed: () => onRemove(person.userId),
-                      icon: const Icon(Icons.mic_off_rounded),
-                    )
-                  : null,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          const Text(
-            'Listeners',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-
-          ...listeners.map(
-            (person) => ListTile(
-              leading: CircleAvatar(
-                child: Text(
-                  person.name.isEmpty ? '?' : person.name[0].toUpperCase(),
-                ),
-              ),
-              title: Text(person.name),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(person.handRaised ? 'Hand raised' : 'Listening'),
-                  const SizedBox(height: 2),
-                  Text(_joinedAgo(person.joinedAt)),
-                ],
-              ),
-              trailing: canManage && person.handRaised
-                  ? IconButton(
-                      tooltip: 'Invite to stage',
-                      onPressed: () => onApprove(person.userId),
-                      icon: const Icon(Icons.record_voice_over_rounded),
-                    )
-                  : null,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ignore: unused_element

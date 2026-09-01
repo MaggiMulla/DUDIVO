@@ -1,8 +1,7 @@
 enum VoiceRoomSpeakRequestStatus {
   pending,
   approved,
-  declined,
-  cancelled,
+  rejected,
 }
 
 class VoiceRoomSpeakRequest {
@@ -10,16 +9,16 @@ class VoiceRoomSpeakRequest {
   final String roomId;
   final String userId;
   final String userName;
-  final VoiceRoomSpeakRequestStatus status;
   final DateTime createdAt;
+  final VoiceRoomSpeakRequestStatus status;
 
   const VoiceRoomSpeakRequest({
     required this.id,
     required this.roomId,
     required this.userId,
     required this.userName,
-    this.status = VoiceRoomSpeakRequestStatus.pending,
     required this.createdAt,
+    this.status = VoiceRoomSpeakRequestStatus.pending,
   });
 
   VoiceRoomSpeakRequest copyWith({
@@ -30,8 +29,8 @@ class VoiceRoomSpeakRequest {
       roomId: roomId,
       userId: userId,
       userName: userName,
-      status: status ?? this.status,
       createdAt: createdAt,
+      status: status ?? this.status,
     );
   }
 }

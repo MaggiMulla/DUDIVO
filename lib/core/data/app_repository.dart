@@ -564,10 +564,6 @@ class AppRepository {
   List<Person> getPeople() => List.unmodifiable(_people);
 
   Person? findPersonByProfileCode(String profileCode) {
-    if (!_profileSettings.discoverable) {
-      return null;
-    }
-
     final code = profileCode.trim().toLowerCase();
 
     if (code.isEmpty) {
@@ -584,10 +580,6 @@ class AppRepository {
   }
 
   List<Person> searchPeople(String query) {
-    if (!_profileSettings.discoverable) {
-      return const [];
-    }
-
     final q = query.trim().toLowerCase();
 
     if (q.isEmpty) {
@@ -602,10 +594,6 @@ class AppRepository {
   }
 
   List<Person> get discoverUsers {
-    if (!_profileSettings.discoverable) {
-      return const [];
-    }
-
     return getPeople();
   }
 
