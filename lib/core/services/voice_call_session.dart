@@ -5,6 +5,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../models/call_signal.dart';
 import 'call_signaling_service.dart';
 import 'voice_call_service.dart';
+import 'safety_service.dart';
 
 enum VoiceCallSessionState { idle, connecting, connected, ended, failed }
 
@@ -107,6 +108,14 @@ class VoiceCallSession {
       return;
     }
 
+    if (!SafetyService.instance.canInteract(
+      firstUserId: localUserId,
+      secondUserId: remoteUserId,
+    )) {
+      _setState(VoiceCallSessionState.failed);
+      return;
+    }
+
     _outgoingStarted = true;
 
     try {
@@ -143,6 +152,14 @@ class VoiceCallSession {
 
   Future<void> startIncomingCall() async {
     if (_state != VoiceCallSessionState.idle || _incomingStarted || _ending) {
+      return;
+    }
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: localUserId,
+      secondUserId: remoteUserId,
+    )) {
+      _setState(VoiceCallSessionState.failed);
       return;
     }
 
@@ -254,6 +271,16 @@ class VoiceCallSession {
     if (signal.callId != callId ||
         signal.fromUserId != remoteUserId ||
         signal.toUserId != localUserId) {
+      return;
+    }
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: localUserId,
+      secondUserId: remoteUserId,
+    )) {
+      if (!_ending && _state != VoiceCallSessionState.ended) {
+        await endCall(sendSignal: false);
+      }
       return;
     }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/data/app_repository.dart';
 import '../../core/models/call_request.dart';
 import '../../core/services/call_request_service.dart';
+import '../../core/services/safety_service.dart';
 import '../../core/models/person.dart';
 import '../call/voice_call_page.dart';
 
@@ -56,6 +57,27 @@ class _MatchPageState extends State<MatchPage> {
   }
 
   Future<void> _sendCallRequest(Person person) async {
+    final localUserId = AppRepository.currentUserId;
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: localUserId,
+      secondUserId: person.id,
+    )) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You cannot request a call because one of these users has been blocked.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
     try {
       final existing = repository.callRequests.where((request) {
         return request.fromUserId == AppRepository.currentUserId &&

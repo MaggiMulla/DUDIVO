@@ -67,21 +67,37 @@ class _NotificationsPageState extends State<NotificationsPage> {
       unawaited(_pulse.markRead(item.id));
     }
 
-    if (item.roomId != null && item.roomId!.trim().isNotEmpty) {
+    final roomId = item.roomId?.trim();
+    final targetId = item.targetId?.trim();
+    final actorId = item.actorId?.trim();
+
+    // Explicit room/circle routing always has priority.
+    if (item.hasRoomDestination && roomId != null && roomId.isNotEmpty) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => VoiceRoomPage(title: 'Circle', roomId: item.roomId!),
+          builder: (_) => VoiceRoomPage(
+            title: item.data['roomTitle']?.toString().trim().isNotEmpty == true
+                ? item.data['roomTitle'].toString()
+                : 'Circle',
+            roomId: roomId,
+          ),
         ),
       );
       return;
     }
 
-    final actorId = item.actorId?.trim();
+    // Some activity events intentionally target a profile different from
+    // the actor, such as gifts, visitor activity, and recognition.
+    final profileId =
+        item.destination == 'profile' && targetId != null && targetId.isNotEmpty
+        ? targetId
+        : actorId;
 
-    if (actorId != null && actorId.isNotEmpty) {
+    if (profileId != null && profileId.isNotEmpty) {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => ProfilePage(editable: false, profileUserId: actorId),
+          builder: (_) =>
+              ProfilePage(editable: false, profileUserId: profileId),
         ),
       );
     }
@@ -227,6 +243,29 @@ class _PulseCard extends StatelessWidget {
     required this.onMarkRead,
   });
 
+  bool get _isGift =>
+      item.data['action']?.toString().trim().toLowerCase() == 'gift';
+
+  String? get _giftEmoji {
+    final value = item.data['giftEmoji']?.toString().trim();
+
+    if (value == null || value.isEmpty) {
+      return null;
+    }
+
+    return value;
+  }
+
+  String? get _giftName {
+    final value = item.data['giftName']?.toString().trim();
+
+    if (value == null || value.isEmpty) {
+      return null;
+    }
+
+    return value;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -260,7 +299,14 @@ class _PulseCard extends StatelessWidget {
                   color: style.color.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(15),
                 ),
-                child: Icon(style.icon, color: style.color),
+                child: _isGift && _giftEmoji != null
+                    ? Center(
+                        child: Text(
+                          _giftEmoji!,
+                          style: const TextStyle(fontSize: 24),
+                        ),
+                      )
+                    : Icon(style.icon, color: style.color),
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -303,6 +349,39 @@ class _PulseCard extends StatelessWidget {
                         height: 1.35,
                       ),
                     ),
+                    if (_isGift && _giftName != null) ...[
+                      const SizedBox(height: 9),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: style.color.withValues(alpha: .10),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_giftEmoji != null) ...[
+                              Text(
+                                _giftEmoji!,
+                                style: const TextStyle(fontSize: 15),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              _giftName!,
+                              style: TextStyle(
+                                color: style.color,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 9),
                     Row(
                       children: [
@@ -320,6 +399,10 @@ class _PulseCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (item.action.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          _PulseActionChip(action: item.action),
+                        ],
                         if (item.roomId != null) ...[
                           const SizedBox(width: 12),
                           Icon(
@@ -352,6 +435,37 @@ class _PulseCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PulseActionChip extends StatelessWidget {
+  final String action;
+
+  const _PulseActionChip({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = switch (action) {
+      'gift' => 'Gift',
+      'visit' => 'Visit',
+      'badge' => 'Badge',
+      'achievement' => 'Achievement',
+      'mention' => 'Mention',
+      'compliment' => 'Compliment',
+      'friend_request' => 'Friend',
+      'echo_request' => 'Echo',
+      'circle_invite' => 'Circle',
+      _ => action.replaceAll('_', ' '),
+    };
+
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }

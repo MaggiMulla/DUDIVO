@@ -1,19 +1,11 @@
 class SecurityService {
-
   static bool safeMode = true;
 
-
-  static void enable(){
-
+  static void enable() {
     safeMode = true;
-
   }
 
-
-  static void disable(){
-
+  static void disable() {
     safeMode = false;
-
   }
-
 }

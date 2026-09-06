@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+
 class ReportRecord {
   final String reporterId;
   final String reportedUserId;
@@ -15,7 +16,6 @@ class ReportRecord {
     required this.createdAt,
   });
 }
-
 
 class UserReport {
   final String id;
@@ -51,10 +51,7 @@ class UserReport {
     };
   }
 
-  factory UserReport.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory UserReport.fromMap(String id, Map<String, dynamic> map) {
     return UserReport(
       id: id,
       reporterId: map['reporterId']?.toString() ?? '',
@@ -62,19 +59,15 @@ class UserReport {
       reason: map['reason']?.toString() ?? '',
       description: map['description']?.toString(),
       status: map['status']?.toString() ?? 'pending',
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       updatedAt: map['updatedAt'] == null
           ? null
-          : DateTime.tryParse(
-              map['updatedAt']?.toString() ?? '',
-            ),
+          : DateTime.tryParse(map['updatedAt']?.toString() ?? ''),
     );
   }
 }
-
 
 class ModeratorAction {
   final String id;
@@ -107,10 +100,7 @@ class ModeratorAction {
     };
   }
 
-  factory ModeratorAction.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory ModeratorAction.fromMap(String id, Map<String, dynamic> map) {
     return ModeratorAction(
       id: id,
       moderatorId: map['moderatorId']?.toString() ?? '',
@@ -118,14 +108,12 @@ class ModeratorAction {
       reportId: map['reportId']?.toString(),
       action: map['action']?.toString() ?? '',
       reason: map['reason']?.toString(),
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
 }
-
 
 class TemporaryBan {
   final String id;
@@ -148,11 +136,9 @@ class TemporaryBan {
     required this.active,
   });
 
-  bool get isExpired =>
-      DateTime.now().toUtc().isAfter(expiresAt);
+  bool get isExpired => DateTime.now().toUtc().isAfter(expiresAt);
 
-  bool get isCurrentlyActive =>
-      active && !isExpired;
+  bool get isCurrentlyActive => active && !isExpired;
 
   Map<String, dynamic> toMap() {
     return {
@@ -167,29 +153,23 @@ class TemporaryBan {
     };
   }
 
-  factory TemporaryBan.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory TemporaryBan.fromMap(String id, Map<String, dynamic> map) {
     return TemporaryBan(
       id: id,
       userId: map['userId']?.toString() ?? '',
       moderatorId: map['moderatorId']?.toString() ?? '',
       reportId: map['reportId']?.toString(),
       reason: map['reason']?.toString(),
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      expiresAt: DateTime.tryParse(
-            map['expiresAt']?.toString() ?? '',
-          ) ??
+      expiresAt:
+          DateTime.tryParse(map['expiresAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       active: map['active'] == true,
     );
   }
 }
-
 
 class PermanentBan {
   final String id;
@@ -222,25 +202,20 @@ class PermanentBan {
     };
   }
 
-  factory PermanentBan.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory PermanentBan.fromMap(String id, Map<String, dynamic> map) {
     return PermanentBan(
       id: id,
       userId: map['userId']?.toString() ?? '',
       moderatorId: map['moderatorId']?.toString() ?? '',
       reportId: map['reportId']?.toString(),
       reason: map['reason']?.toString(),
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
       active: map['active'] == true,
     );
   }
 }
-
 
 class BanAppeal {
   final String id;
@@ -282,10 +257,7 @@ class BanAppeal {
     };
   }
 
-  factory BanAppeal.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory BanAppeal.fromMap(String id, Map<String, dynamic> map) {
     return BanAppeal(
       id: id,
       userId: map['userId']?.toString() ?? '',
@@ -295,17 +267,13 @@ class BanAppeal {
       status: map['status']?.toString() ?? 'pending',
       reviewedBy: map['reviewedBy']?.toString(),
       reviewNote: map['reviewNote']?.toString(),
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
-      reviewedAt: DateTime.tryParse(
-        map['reviewedAt']?.toString() ?? '',
-      ),
+      reviewedAt: DateTime.tryParse(map['reviewedAt']?.toString() ?? ''),
     );
   }
 }
-
 
 class BanHistoryEntry {
   final String id;
@@ -351,7 +319,6 @@ class BanHistoryEntry {
   }
 }
 
-
 class AuditLogEntry {
   final String id;
   final String action;
@@ -375,24 +342,18 @@ class AuditLogEntry {
     required this.createdAt,
   });
 
-  factory AuditLogEntry.fromMap(
-    String id,
-    Map<String, dynamic> map,
-  ) {
+  factory AuditLogEntry.fromMap(String id, Map<String, dynamic> map) {
     return AuditLogEntry(
       id: id,
       action: map['action']?.toString() ?? '',
-      actorId: map['moderatorId']?.toString() ??
-          map['actorId']?.toString(),
+      actorId: map['moderatorId']?.toString() ?? map['actorId']?.toString(),
       targetUserId: map['targetUserId']?.toString(),
       reportId: map['reportId']?.toString(),
       banId: map['banId']?.toString(),
       appealId: map['appealId']?.toString(),
-      reason: map['reason']?.toString() ??
-          map['reviewNote']?.toString(),
-      createdAt: DateTime.tryParse(
-            map['createdAt']?.toString() ?? '',
-          ) ??
+      reason: map['reason']?.toString() ?? map['reviewNote']?.toString(),
+      createdAt:
+          DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
@@ -413,29 +374,24 @@ class AuditLogEntry {
 }
 
 class ReportService {
-
   /// Returns audit entries associated with the current user.
   ///
   /// The trusted backend remains responsible for determining who may
   /// create, modify, or inspect moderation audit records.
-  static Future<List<AuditLogEntry>>
-      getCurrentUserAuditLogs() async {
+  static Future<List<AuditLogEntry>> getCurrentUserAuditLogs() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
       return const <AuditLogEntry>[];
     }
 
-    final snapshot =
-        await _database.ref('moderator_actions').get();
+    final snapshot = await _database.ref('moderator_actions').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       return const <AuditLogEntry>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final logs = <AuditLogEntry>[];
 
@@ -446,50 +402,34 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
       final actorId =
-          map['moderatorId']?.toString() ??
-          map['actorId']?.toString();
+          map['moderatorId']?.toString() ?? map['actorId']?.toString();
 
-      final targetUserId =
-          map['targetUserId']?.toString();
+      final targetUserId = map['targetUserId']?.toString();
 
       // Only expose records where the current user is directly
       // involved as the actor or moderation target.
-      if (actorId != user.uid &&
-          targetUserId != user.uid) {
+      if (actorId != user.uid && targetUserId != user.uid) {
         continue;
       }
 
-      logs.add(
-        AuditLogEntry.fromMap(
-          entry.key.toString(),
-          map,
-        ),
-      );
+      logs.add(AuditLogEntry.fromMap(entry.key.toString(), map));
     }
 
-    logs.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    logs.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return List<AuditLogEntry>.unmodifiable(logs);
   }
-
-
 
   /// Returns the complete ban history for the current user.
   ///
   /// This reads historical moderation records without deleting or
   /// rewriting them. Strong enforcement remains server-side.
-  static Future<List<BanHistoryEntry>>
-      getCurrentUserBanHistory() async {
+  static Future<List<BanHistoryEntry>> getCurrentUserBanHistory() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -507,11 +447,8 @@ class ReportService {
         .equalTo(user.uid)
         .get();
 
-    if (permanentSnapshot.exists &&
-        permanentSnapshot.value is Map) {
-      final raw = Map<Object?, Object?>.from(
-        permanentSnapshot.value as Map,
-      );
+    if (permanentSnapshot.exists && permanentSnapshot.value is Map) {
+      final raw = Map<Object?, Object?>.from(permanentSnapshot.value as Map);
 
       for (final entry in raw.entries) {
         if (entry.key == null || entry.value is! Map) {
@@ -520,23 +457,18 @@ class ReportService {
 
         final map = Map<String, dynamic>.from(
           (entry.value as Map).map(
-            (key, value) => MapEntry(
-              key.toString(),
-              value,
-            ),
+            (key, value) => MapEntry(key.toString(), value),
           ),
         );
 
-        final banUserId =
-            map['userId']?.toString() ?? '';
+        final banUserId = map['userId']?.toString() ?? '';
 
         if (banUserId != user.uid) {
           continue;
         }
 
-        final createdAt = DateTime.tryParse(
-              map['createdAt']?.toString() ?? '',
-            ) ??
+        final createdAt =
+            DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0);
 
         final active = map['active'] == true;
@@ -548,16 +480,11 @@ class ReportService {
             banType: 'permanent',
             status: active ? 'active' : 'revoked',
             reason: map['reason']?.toString(),
-            moderatorId:
-                map['moderatorId']?.toString(),
-            reportId:
-                map['reportId']?.toString(),
+            moderatorId: map['moderatorId']?.toString(),
+            reportId: map['reportId']?.toString(),
             createdAt: createdAt,
-            revokedAt: DateTime.tryParse(
-              map['revokedAt']?.toString() ?? '',
-            ),
-            revokedBy:
-                map['revokedBy']?.toString(),
+            revokedAt: DateTime.tryParse(map['revokedAt']?.toString() ?? ''),
+            revokedBy: map['revokedBy']?.toString(),
           ),
         );
       }
@@ -572,11 +499,8 @@ class ReportService {
         .equalTo(user.uid)
         .get();
 
-    if (temporarySnapshot.exists &&
-        temporarySnapshot.value is Map) {
-      final raw = Map<Object?, Object?>.from(
-        temporarySnapshot.value as Map,
-      );
+    if (temporarySnapshot.exists && temporarySnapshot.value is Map) {
+      final raw = Map<Object?, Object?>.from(temporarySnapshot.value as Map);
 
       final now = DateTime.now().toUtc();
 
@@ -587,39 +511,29 @@ class ReportService {
 
         final map = Map<String, dynamic>.from(
           (entry.value as Map).map(
-            (key, value) => MapEntry(
-              key.toString(),
-              value,
-            ),
+            (key, value) => MapEntry(key.toString(), value),
           ),
         );
 
-        final banUserId =
-            map['userId']?.toString() ?? '';
+        final banUserId = map['userId']?.toString() ?? '';
 
         if (banUserId != user.uid) {
           continue;
         }
 
-        final createdAt = DateTime.tryParse(
-              map['createdAt']?.toString() ?? '',
-            ) ??
+        final createdAt =
+            DateTime.tryParse(map['createdAt']?.toString() ?? '') ??
             DateTime.fromMillisecondsSinceEpoch(0);
 
-        final expiresAt = DateTime.tryParse(
-          map['expiresAt']?.toString() ?? '',
-        );
+        final expiresAt = DateTime.tryParse(map['expiresAt']?.toString() ?? '');
 
-        final revokedAt = DateTime.tryParse(
-          map['revokedAt']?.toString() ?? '',
-        );
+        final revokedAt = DateTime.tryParse(map['revokedAt']?.toString() ?? '');
 
         String status;
 
         if (revokedAt != null) {
           status = 'revoked';
-        } else if (expiresAt != null &&
-            !expiresAt.isAfter(now)) {
+        } else if (expiresAt != null && !expiresAt.isAfter(now)) {
           status = 'expired';
         } else {
           status = 'active';
@@ -632,28 +546,21 @@ class ReportService {
             banType: 'temporary',
             status: status,
             reason: map['reason']?.toString(),
-            moderatorId:
-                map['moderatorId']?.toString(),
-            reportId:
-                map['reportId']?.toString(),
+            moderatorId: map['moderatorId']?.toString(),
+            reportId: map['reportId']?.toString(),
             createdAt: createdAt,
             expiresAt: expiresAt,
             revokedAt: revokedAt,
-            revokedBy:
-                map['revokedBy']?.toString(),
+            revokedBy: map['revokedBy']?.toString(),
           ),
         );
       }
     }
 
-    result.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    result.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return List<BanHistoryEntry>.unmodifiable(result);
   }
-
-
 
   /// Submit an appeal against a temporary or permanent ban.
   ///
@@ -667,9 +574,7 @@ class ReportService {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      throw StateError(
-        'You must be signed in to submit a ban appeal.',
-      );
+      throw StateError('You must be signed in to submit a ban appeal.');
     }
 
     final normalizedBanId = banId.trim();
@@ -680,23 +585,16 @@ class ReportService {
       throw ArgumentError('Ban ID cannot be empty.');
     }
 
-    if (normalizedType != 'temporary' &&
-        normalizedType != 'permanent') {
-      throw ArgumentError(
-        'Ban type must be temporary or permanent.',
-      );
+    if (normalizedType != 'temporary' && normalizedType != 'permanent') {
+      throw ArgumentError('Ban type must be temporary or permanent.');
     }
 
     if (normalizedReason.isEmpty) {
-      throw ArgumentError(
-        'Appeal reason cannot be empty.',
-      );
+      throw ArgumentError('Appeal reason cannot be empty.');
     }
 
     if (normalizedReason.length > 4000) {
-      throw ArgumentError(
-        'Appeal reason cannot exceed 4000 characters.',
-      );
+      throw ArgumentError('Appeal reason cannot exceed 4000 characters.');
     }
 
     final existingSnapshot = await _database
@@ -705,11 +603,8 @@ class ReportService {
         .equalTo(user.uid)
         .get();
 
-    if (existingSnapshot.exists &&
-        existingSnapshot.value is Map) {
-      final raw = Map<Object?, Object?>.from(
-        existingSnapshot.value as Map,
-      );
+    if (existingSnapshot.exists && existingSnapshot.value is Map) {
+      final raw = Map<Object?, Object?>.from(existingSnapshot.value as Map);
 
       for (final entry in raw.entries) {
         if (entry.value is! Map) {
@@ -718,39 +613,28 @@ class ReportService {
 
         final map = Map<String, dynamic>.from(
           (entry.value as Map).map(
-            (key, value) => MapEntry(
-              key.toString(),
-              value,
-            ),
+            (key, value) => MapEntry(key.toString(), value),
           ),
         );
 
-        final existingBanId =
-            map['banId']?.toString() ?? '';
+        final existingBanId = map['banId']?.toString() ?? '';
 
-        final existingStatus =
-            map['status']?.toString() ?? '';
+        final existingStatus = map['status']?.toString() ?? '';
 
-        if (existingBanId == normalizedBanId &&
-            existingStatus == 'pending') {
-          throw StateError(
-            'A pending appeal already exists for this ban.',
-          );
+        if (existingBanId == normalizedBanId && existingStatus == 'pending') {
+          throw StateError('A pending appeal already exists for this ban.');
         }
       }
     }
 
     final now = DateTime.now().toUtc();
 
-    final appealRef =
-        _database.ref('ban_appeals').push();
+    final appealRef = _database.ref('ban_appeals').push();
 
     final appealId = appealRef.key;
 
     if (appealId == null || appealId.isEmpty) {
-      throw StateError(
-        'Could not create ban appeal ID.',
-      );
+      throw StateError('Could not create ban appeal ID.');
     }
 
     final appeal = BanAppeal(
@@ -769,8 +653,7 @@ class ReportService {
   }
 
   /// Return appeals submitted by the current user.
-  static Future<List<BanAppeal>>
-      getCurrentUserBanAppeals() async {
+  static Future<List<BanAppeal>> getCurrentUserBanAppeals() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -787,9 +670,7 @@ class ReportService {
       return const <BanAppeal>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final appeals = <BanAppeal>[];
 
@@ -800,26 +681,18 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
-      final appeal = BanAppeal.fromMap(
-        entry.key.toString(),
-        map,
-      );
+      final appeal = BanAppeal.fromMap(entry.key.toString(), map);
 
       if (appeal.userId == user.uid) {
         appeals.add(appeal);
       }
     }
 
-    appeals.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    appeals.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return appeals;
   }
@@ -836,41 +709,28 @@ class ReportService {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to review an appeal.',
-      );
+      throw StateError('You must be signed in to review an appeal.');
     }
 
     final normalizedAppealId = appealId.trim();
     final normalizedStatus = status.trim().toLowerCase();
     final normalizedNote = reviewNote?.trim();
 
-    const allowedStatuses = <String>{
-      'approved',
-      'rejected',
-    };
+    const allowedStatuses = <String>{'approved', 'rejected'};
 
     if (normalizedAppealId.isEmpty) {
-      throw ArgumentError(
-        'Appeal ID cannot be empty.',
-      );
+      throw ArgumentError('Appeal ID cannot be empty.');
     }
 
     if (!allowedStatuses.contains(normalizedStatus)) {
-      throw ArgumentError(
-        'Appeal status must be approved or rejected.',
-      );
+      throw ArgumentError('Appeal status must be approved or rejected.');
     }
 
-    if (normalizedNote != null &&
-        normalizedNote.length > 4000) {
-      throw ArgumentError(
-        'Review note cannot exceed 4000 characters.',
-      );
+    if (normalizedNote != null && normalizedNote.length > 4000) {
+      throw ArgumentError('Review note cannot exceed 4000 characters.');
     }
 
-    final appealRef =
-        _database.ref('ban_appeals/$normalizedAppealId');
+    final appealRef = _database.ref('ban_appeals/$normalizedAppealId');
 
     final snapshot = await appealRef.get();
 
@@ -880,20 +740,14 @@ class ReportService {
 
     final map = Map<String, dynamic>.from(
       (snapshot.value as Map).map(
-        (key, value) => MapEntry(
-          key.toString(),
-          value,
-        ),
+        (key, value) => MapEntry(key.toString(), value),
       ),
     );
 
-    final existingStatus =
-        map['status']?.toString() ?? '';
+    final existingStatus = map['status']?.toString() ?? '';
 
     if (existingStatus != 'pending') {
-      throw StateError(
-        'This ban appeal has already been reviewed.',
-      );
+      throw StateError('This ban appeal has already been reviewed.');
     }
 
     final now = DateTime.now().toUtc();
@@ -901,14 +755,11 @@ class ReportService {
     await appealRef.update({
       'status': normalizedStatus,
       'reviewedBy': moderator.uid,
-      'reviewNote': normalizedNote?.isEmpty == true
-          ? null
-          : normalizedNote,
+      'reviewNote': normalizedNote?.isEmpty == true ? null : normalizedNote,
       'reviewedAt': now.toIso8601String(),
     });
 
-    final actionRef =
-        _database.ref('moderator_actions').push();
+    final actionRef = _database.ref('moderator_actions').push();
 
     final actionId = actionRef.key;
 
@@ -916,21 +767,16 @@ class ReportService {
       await actionRef.set({
         'id': actionId,
         'moderatorId': moderator.uid,
-        'targetUserId':
-            map['userId']?.toString(),
+        'targetUserId': map['userId']?.toString(),
         'action': 'review_ban_appeal',
         'appealId': normalizedAppealId,
         'banId': map['banId']?.toString(),
         'decision': normalizedStatus,
-        'reviewNote': normalizedNote?.isEmpty == true
-            ? null
-            : normalizedNote,
+        'reviewNote': normalizedNote?.isEmpty == true ? null : normalizedNote,
         'createdAt': now.toIso8601String(),
       });
     }
   }
-
-
 
   /// Issue a permanent ban.
   ///
@@ -944,9 +790,7 @@ class ReportService {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to issue a permanent ban.',
-      );
+      throw StateError('You must be signed in to issue a permanent ban.');
     }
 
     final moderatorId = moderator.uid.trim();
@@ -968,8 +812,7 @@ class ReportService {
       );
     }
 
-    if (normalizedReason != null &&
-        normalizedReason.length > 2000) {
+    if (normalizedReason != null && normalizedReason.length > 2000) {
       throw ArgumentError(
         'Permanent ban reason cannot exceed 2000 characters.',
       );
@@ -988,12 +831,8 @@ class ReportService {
       id: banId,
       userId: targetId,
       moderatorId: moderatorId,
-      reportId: normalizedReportId?.isEmpty == true
-          ? null
-          : normalizedReportId,
-      reason: normalizedReason?.isEmpty == true
-          ? null
-          : normalizedReason,
+      reportId: normalizedReportId?.isEmpty == true ? null : normalizedReportId,
+      reason: normalizedReason?.isEmpty == true ? null : normalizedReason,
       createdAt: now,
       active: true,
     );
@@ -1001,8 +840,7 @@ class ReportService {
     await banRef.set(ban.toMap());
 
     // Record the moderation decision for auditing.
-    final actionRef =
-        _database.ref('moderator_actions').push();
+    final actionRef = _database.ref('moderator_actions').push();
 
     final actionId = actionRef.key;
 
@@ -1015,9 +853,7 @@ class ReportService {
             ? null
             : normalizedReportId,
         'action': 'permanent_ban',
-        'reason': normalizedReason?.isEmpty == true
-            ? null
-            : normalizedReason,
+        'reason': normalizedReason?.isEmpty == true ? null : normalizedReason,
         'banId': banId,
         'createdAt': now.toIso8601String(),
       });
@@ -1030,15 +866,11 @@ class ReportService {
   ///
   /// This records the reversal rather than deleting the ban record,
   /// preserving the moderation history.
-  static Future<void> revokePermanentBan(
-    String banId,
-  ) async {
+  static Future<void> revokePermanentBan(String banId) async {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to revoke a permanent ban.',
-      );
+      throw StateError('You must be signed in to revoke a permanent ban.');
     }
 
     final id = banId.trim();
@@ -1047,9 +879,7 @@ class ReportService {
       throw ArgumentError('Ban ID cannot be empty.');
     }
 
-    final snapshot = await _database
-        .ref('permanent_bans/$id')
-        .get();
+    final snapshot = await _database.ref('permanent_bans/$id').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       throw StateError('Permanent ban was not found.');
@@ -1057,34 +887,25 @@ class ReportService {
 
     final map = Map<String, dynamic>.from(
       (snapshot.value as Map).map(
-        (key, value) => MapEntry(
-          key.toString(),
-          value,
-        ),
+        (key, value) => MapEntry(key.toString(), value),
       ),
     );
 
-    final targetUserId =
-        map['userId']?.toString() ?? '';
+    final targetUserId = map['userId']?.toString() ?? '';
 
     if (targetUserId.isEmpty) {
-      throw StateError(
-        'Permanent ban has no target user.',
-      );
+      throw StateError('Permanent ban has no target user.');
     }
 
     final now = DateTime.now().toUtc();
 
-    await _database
-        .ref('permanent_bans/$id')
-        .update({
+    await _database.ref('permanent_bans/$id').update({
       'active': false,
       'revokedAt': now.toIso8601String(),
       'revokedBy': moderator.uid,
     });
 
-    final actionRef =
-        _database.ref('moderator_actions').push();
+    final actionRef = _database.ref('moderator_actions').push();
 
     final actionId = actionRef.key;
 
@@ -1101,8 +922,7 @@ class ReportService {
   }
 
   /// Returns active permanent bans belonging to the current user.
-  static Future<List<PermanentBan>>
-      getCurrentUserPermanentBans() async {
+  static Future<List<PermanentBan>> getCurrentUserPermanentBans() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -1119,9 +939,7 @@ class ReportService {
       return const <PermanentBan>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final bans = <PermanentBan>[];
 
@@ -1132,31 +950,21 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
-      final ban = PermanentBan.fromMap(
-        entry.key.toString(),
-        map,
-      );
+      final ban = PermanentBan.fromMap(entry.key.toString(), map);
 
       if (ban.userId == user.uid && ban.active) {
         bans.add(ban);
       }
     }
 
-    bans.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    bans.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return bans;
   }
-
-
 
   /// Issue a temporary ban.
   ///
@@ -1171,9 +979,7 @@ class ReportService {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to issue a temporary ban.',
-      );
+      throw StateError('You must be signed in to issue a temporary ban.');
     }
 
     final moderatorId = moderator.uid.trim();
@@ -1190,29 +996,20 @@ class ReportService {
     }
 
     if (targetId == moderatorId) {
-      throw ArgumentError(
-        'A moderator cannot ban their own account.',
-      );
+      throw ArgumentError('A moderator cannot ban their own account.');
     }
 
     if (duration <= Duration.zero) {
-      throw ArgumentError(
-        'Temporary ban duration must be greater than zero.',
-      );
+      throw ArgumentError('Temporary ban duration must be greater than zero.');
     }
 
     // Prevent accidentally creating an effectively permanent ban.
     if (duration > const Duration(days: 365)) {
-      throw ArgumentError(
-        'Temporary ban cannot exceed 365 days.',
-      );
+      throw ArgumentError('Temporary ban cannot exceed 365 days.');
     }
 
-    if (normalizedReason != null &&
-        normalizedReason.length > 2000) {
-      throw ArgumentError(
-        'Ban reason cannot exceed 2000 characters.',
-      );
+    if (normalizedReason != null && normalizedReason.length > 2000) {
+      throw ArgumentError('Ban reason cannot exceed 2000 characters.');
     }
 
     final now = DateTime.now().toUtc();
@@ -1229,12 +1026,8 @@ class ReportService {
       id: banId,
       userId: targetId,
       moderatorId: moderatorId,
-      reportId: normalizedReportId?.isEmpty == true
-          ? null
-          : normalizedReportId,
-      reason: normalizedReason?.isEmpty == true
-          ? null
-          : normalizedReason,
+      reportId: normalizedReportId?.isEmpty == true ? null : normalizedReportId,
+      reason: normalizedReason?.isEmpty == true ? null : normalizedReason,
       createdAt: now,
       expiresAt: expiresAt,
       active: true,
@@ -1243,8 +1036,7 @@ class ReportService {
     await banRef.set(ban.toMap());
 
     // Also create a moderation action record so the ban is auditable.
-    final actionRef =
-        _database.ref('moderator_actions').push();
+    final actionRef = _database.ref('moderator_actions').push();
 
     final actionId = actionRef.key;
 
@@ -1257,9 +1049,7 @@ class ReportService {
             ? null
             : normalizedReportId,
         'action': 'temporary_ban',
-        'reason': normalizedReason?.isEmpty == true
-            ? null
-            : normalizedReason,
+        'reason': normalizedReason?.isEmpty == true ? null : normalizedReason,
         'banId': banId,
         'durationSeconds': duration.inSeconds,
         'expiresAt': expiresAt.toIso8601String(),
@@ -1273,15 +1063,11 @@ class ReportService {
   /// End an active temporary ban before its scheduled expiry.
   ///
   /// Actual moderator authorization must be enforced server-side.
-  static Future<void> liftTemporaryBan(
-    String banId,
-  ) async {
+  static Future<void> liftTemporaryBan(String banId) async {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to lift a temporary ban.',
-      );
+      throw StateError('You must be signed in to lift a temporary ban.');
     }
 
     final id = banId.trim();
@@ -1290,9 +1076,7 @@ class ReportService {
       throw ArgumentError('Ban ID cannot be empty.');
     }
 
-    final snapshot = await _database
-        .ref('temporary_bans/$id')
-        .get();
+    final snapshot = await _database.ref('temporary_bans/$id').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       throw StateError('Temporary ban was not found.');
@@ -1300,15 +1084,11 @@ class ReportService {
 
     final map = Map<String, dynamic>.from(
       (snapshot.value as Map).map(
-        (key, value) => MapEntry(
-          key.toString(),
-          value,
-        ),
+        (key, value) => MapEntry(key.toString(), value),
       ),
     );
 
-    final targetUserId =
-        map['userId']?.toString() ?? '';
+    final targetUserId = map['userId']?.toString() ?? '';
 
     if (targetUserId.isEmpty) {
       throw StateError('Temporary ban has no target user.');
@@ -1316,16 +1096,13 @@ class ReportService {
 
     final now = DateTime.now().toUtc();
 
-    await _database
-        .ref('temporary_bans/$id')
-        .update({
+    await _database.ref('temporary_bans/$id').update({
       'active': false,
       'liftedAt': now.toIso8601String(),
       'liftedBy': moderator.uid,
     });
 
-    final actionRef =
-        _database.ref('moderator_actions').push();
+    final actionRef = _database.ref('moderator_actions').push();
 
     final actionId = actionRef.key;
 
@@ -1345,8 +1122,7 @@ class ReportService {
   ///
   /// This is useful for displaying account status. Server-side
   /// enforcement remains authoritative.
-  static Future<List<TemporaryBan>>
-      getCurrentUserTemporaryBans() async {
+  static Future<List<TemporaryBan>> getCurrentUserTemporaryBans() async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -1363,9 +1139,7 @@ class ReportService {
       return const <TemporaryBan>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final bans = <TemporaryBan>[];
 
@@ -1376,32 +1150,21 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
-      final ban = TemporaryBan.fromMap(
-        entry.key.toString(),
-        map,
-      );
+      final ban = TemporaryBan.fromMap(entry.key.toString(), map);
 
-      if (ban.userId == user.uid &&
-          ban.isCurrentlyActive) {
+      if (ban.userId == user.uid && ban.isCurrentlyActive) {
         bans.add(ban);
       }
     }
 
-    bans.sort(
-      (a, b) => a.expiresAt.compareTo(b.expiresAt),
-    );
+    bans.sort((a, b) => a.expiresAt.compareTo(b.expiresAt));
 
     return bans;
   }
-
-
 
   static const List<String> allowedModeratorActions = <String>[
     'dismiss_report',
@@ -1425,9 +1188,7 @@ class ReportService {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to perform moderator actions.',
-      );
+      throw StateError('You must be signed in to perform moderator actions.');
     }
 
     final moderatorId = moderator.uid.trim();
@@ -1453,8 +1214,7 @@ class ReportService {
       throw ArgumentError('Invalid moderator action.');
     }
 
-    if (normalizedReason != null &&
-        normalizedReason.length > 2000) {
+    if (normalizedReason != null && normalizedReason.length > 2000) {
       throw ArgumentError(
         'Moderator action reason cannot exceed 2000 characters.',
       );
@@ -1472,13 +1232,9 @@ class ReportService {
       id: actionId,
       moderatorId: moderatorId,
       targetUserId: targetId,
-      reportId: reportId?.trim().isEmpty == true
-          ? null
-          : reportId?.trim(),
+      reportId: reportId?.trim().isEmpty == true ? null : reportId?.trim(),
       action: normalizedAction,
-      reason: normalizedReason?.isEmpty == true
-          ? null
-          : normalizedReason,
+      reason: normalizedReason?.isEmpty == true ? null : normalizedReason,
       createdAt: DateTime.now().toUtc(),
     );
 
@@ -1497,9 +1253,7 @@ class ReportService {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
-      throw StateError(
-        'You must be signed in to update a report.',
-      );
+      throw StateError('You must be signed in to update a report.');
     }
 
     final id = reportId.trim();
@@ -1520,9 +1274,7 @@ class ReportService {
       throw ArgumentError('Invalid report status.');
     }
 
-    await _database
-        .ref('reports/$id')
-        .update({
+    await _database.ref('reports/$id').update({
       'status': normalizedStatus,
       'updatedAt': DateTime.now().toUtc().toIso8601String(),
       'reviewedBy': moderator.uid,
@@ -1530,8 +1282,7 @@ class ReportService {
   }
 
   /// Load moderator actions created by the current moderator.
-  static Future<List<ModeratorAction>>
-      getMyModeratorActions() async {
+  static Future<List<ModeratorAction>> getMyModeratorActions() async {
     final moderator = FirebaseAuth.instance.currentUser;
 
     if (moderator == null) {
@@ -1548,9 +1299,7 @@ class ReportService {
       return const <ModeratorAction>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final actions = <ModeratorAction>[];
 
@@ -1561,34 +1310,23 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
-      final action = ModeratorAction.fromMap(
-        entry.key.toString(),
-        map,
-      );
+      final action = ModeratorAction.fromMap(entry.key.toString(), map);
 
       if (action.moderatorId == moderator.uid) {
         actions.add(action);
       }
     }
 
-    actions.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    actions.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return actions;
   }
 
-
-
-  static final FirebaseDatabase _database =
-      FirebaseDatabase.instance;
+  static final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   static const List<String> allowedReasons = <String>[
     'spam',
@@ -1641,11 +1379,8 @@ class ReportService {
       throw ArgumentError('Invalid report reason.');
     }
 
-    if (normalizedDescription != null &&
-        normalizedDescription.length > 2000) {
-      throw ArgumentError(
-        'Report description cannot exceed 2000 characters.',
-      );
+    if (normalizedDescription != null && normalizedDescription.length > 2000) {
+      throw ArgumentError('Report description cannot exceed 2000 characters.');
     }
 
     final reportsRef = _database.ref('reports');
@@ -1692,9 +1427,7 @@ class ReportService {
       return const <UserReport>[];
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final reports = <UserReport>[];
 
@@ -1705,26 +1438,18 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
-      final report = UserReport.fromMap(
-        entry.key.toString(),
-        map,
-      );
+      final report = UserReport.fromMap(entry.key.toString(), map);
 
       if (report.reporterId == user.uid) {
         reports.add(report);
       }
     }
 
-    reports.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    reports.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return reports;
   }
@@ -1757,9 +1482,7 @@ class ReportService {
       return false;
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final normalizedReason = reason?.trim().toLowerCase();
 
@@ -1770,10 +1493,7 @@ class ReportService {
 
       final map = Map<String, dynamic>.from(
         (entry.value as Map).map(
-          (key, value) => MapEntry(
-            key.toString(),
-            value,
-          ),
+          (key, value) => MapEntry(key.toString(), value),
         ),
       );
 
@@ -1789,7 +1509,6 @@ class ReportService {
 
     return false;
   }
-
 
   static final List<ReportRecord> _reports = [];
 
@@ -1810,6 +1529,5 @@ class ReportService {
     );
   }
 
-  static List<ReportRecord> get reports =>
-      List.unmodifiable(_reports);
+  static List<ReportRecord> get reports => List.unmodifiable(_reports);
 }

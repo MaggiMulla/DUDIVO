@@ -38,21 +38,15 @@ class FalsePositiveSafeguardService {
       return null;
     }
 
-    final snapshot = await _database
-        .ref('$_path/${user.uid}')
-        .get();
+    final snapshot = await _database.ref('$_path/${user.uid}').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       return null;
     }
 
-    final raw = Map<dynamic, dynamic>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<dynamic, dynamic>.from(snapshot.value as Map);
 
-    return FalsePositiveSafeguardResult.fromMap(
-      Map<String, dynamic>.from(raw),
-    );
+    return FalsePositiveSafeguardResult.fromMap(Map<String, dynamic>.from(raw));
   }
 
   /// Whether the backend explicitly requires human review.
@@ -127,27 +121,18 @@ class FalsePositiveSafeguardResult {
     required this.serverAuthoritative,
   });
 
-  factory FalsePositiveSafeguardResult.fromMap(
-    Map<String, dynamic> map,
-  ) {
+  factory FalsePositiveSafeguardResult.fromMap(Map<String, dynamic> map) {
     return FalsePositiveSafeguardResult(
       uid: map['uid']?.toString() ?? '',
-      confidence: _parseConfidence(
-        map['confidence']?.toString(),
-      ),
-      independentSignalCount:
-          _parseSignalCount(map['independentSignalCount']),
-      automaticEnforcementAllowed:
-          map['automaticEnforcementAllowed'] == true,
-      requiresModeratorReview:
-          map['requiresModeratorReview'] == true,
-      possibleFalsePositive:
-          map['possibleFalsePositive'] == true,
+      confidence: _parseConfidence(map['confidence']?.toString()),
+      independentSignalCount: _parseSignalCount(map['independentSignalCount']),
+      automaticEnforcementAllowed: map['automaticEnforcementAllowed'] == true,
+      requiresModeratorReview: map['requiresModeratorReview'] == true,
+      possibleFalsePositive: map['possibleFalsePositive'] == true,
       reason: map['reason']?.toString(),
       matchedAccountId: map['matchedAccountId']?.toString(),
       evaluatedAt: _parseDate(map['evaluatedAt']),
-      serverAuthoritative:
-          map['serverAuthoritative'] == true,
+      serverAuthoritative: map['serverAuthoritative'] == true,
     );
   }
 
@@ -189,10 +174,4 @@ class FalsePositiveSafeguardResult {
 }
 
 /// Confidence assigned by the trusted backend.
-enum SafeguardConfidence {
-  unknown,
-  low,
-  medium,
-  high,
-  confirmed,
-}
+enum SafeguardConfidence { unknown, low, medium, high, confirmed }

@@ -6,15 +6,12 @@ import 'profile_service.dart';
 class DudivoUserService {
   DudivoUserService._();
 
-  static final DudivoUserService instance =
-      DudivoUserService._();
+  static final DudivoUserService instance = DudivoUserService._();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final ProfileService _profiles =
-      ProfileService.instance;
+  final ProfileService _profiles = ProfileService.instance;
 
-  Stream<User?> get authStateChanges =>
-      _auth.authStateChanges();
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   User? get currentUser => _auth.currentUser;
 
@@ -25,9 +22,7 @@ class DudivoUserService {
       return null;
     }
 
-    return _profiles.ensureProfile(
-      displayName: user.displayName,
-    );
+    return _profiles.ensureProfile(displayName: user.displayName);
   }
 
   Future<void> createProfileAfterRegistration({

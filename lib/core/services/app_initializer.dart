@@ -10,11 +10,14 @@ import 'pulse_service.dart';
 import 'presence_service.dart';
 import 'privacy_service.dart';
 import 'session_service.dart';
+import 'circle_batch5_runtime.dart';
 
 class AppInitializer {
   static const Duration _timeout = Duration(seconds: 10);
 
   static Future<void> initialize() async {
+    // Batch 5: remove expired moderation context and stale session data.
+    await CircleBatch5Runtime.instance.runMaintenance();
     // These are local/essential startup operations.
     await _run(
       'StorageService.initialize',
@@ -58,10 +61,7 @@ class AppInitializer {
       () => NotificationService.initializeCurrentUser(),
     );
 
-    _runBackground(
-      'PulseService.start',
-      () => PulseService.instance.start(),
-    );
+    _runBackground('PulseService.start', () => PulseService.instance.start());
 
     _runBackground(
       'PresenceService.setCurrentUserOnline',
@@ -95,18 +95,13 @@ class AppInitializer {
       }
     } catch (error, stack) {
       if (kDebugMode) {
-        debugPrint(
-          'DUDIVO startup failed/skipped: $name -> $error',
-        );
+        debugPrint('DUDIVO startup failed/skipped: $name -> $error');
         debugPrintStack(stackTrace: stack);
       }
     }
   }
 
-  static void _runBackground(
-    String name,
-    Future<void> Function() operation,
-  ) {
+  static void _runBackground(String name, Future<void> Function() operation) {
     Future<void>(() async {
       await _run(name, operation);
     });

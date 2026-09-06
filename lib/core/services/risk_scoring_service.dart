@@ -174,9 +174,4 @@ class RiskScoringService {
 ///
 /// These values are deliberately descriptive. They do not represent
 /// automatic moderation actions.
-enum RiskLevel {
-  low,
-  medium,
-  high,
-  critical,
-}
+enum RiskLevel { low, medium, high, critical }

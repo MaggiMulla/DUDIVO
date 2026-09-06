@@ -36,9 +36,7 @@ class ConnectCandidate {
     this.requestState = ConnectRequestState.none,
   });
 
-  ConnectCandidate copyWith({
-    ConnectRequestState? requestState,
-  }) {
+  ConnectCandidate copyWith({ConnectRequestState? requestState}) {
     return ConnectCandidate(
       id: id,
       name: name,

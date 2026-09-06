@@ -44,6 +44,32 @@ class BlockService {
     return _for(userId.trim()).contains(blockedUserId.trim());
   }
 
+  /// Returns true when either user has blocked the other.
+  static bool hasBlockBetween(String firstUserId, String secondUserId) {
+    final first = firstUserId.trim();
+    final second = secondUserId.trim();
+
+    if (first.isEmpty || second.isEmpty || first == second) {
+      return false;
+    }
+
+    return isBlocked(first, second) || isBlocked(second, first);
+  }
+
+  /// Returns whether two users may interact.
+  ///
+  /// A block in either direction prevents interaction.
+  static bool canInteract(String firstUserId, String secondUserId) {
+    final first = firstUserId.trim();
+    final second = secondUserId.trim();
+
+    if (first.isEmpty || second.isEmpty || first == second) {
+      return false;
+    }
+
+    return !hasBlockBetween(first, second);
+  }
+
   static List<String> allFor(String userId) {
     return List.unmodifiable(_for(userId.trim()));
   }
@@ -60,9 +86,7 @@ class BlockService {
     final values = <String>{};
 
     if (snapshot.value is Map) {
-      final raw = Map<Object?, Object?>.from(
-        snapshot.value as Map,
-      );
+      final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
       for (final entry in raw.entries) {
         if (entry.key != null && entry.value == true) {

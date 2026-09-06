@@ -1,4 +1,4 @@
-name: Build DUDIVO Android APK
+name: Build DUDIVO APK
 
 on:
   workflow_dispatch:
@@ -6,22 +6,24 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
-    name: Analyze and Build APK
+    name: Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -29,122 +31,22 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Show environment
-        run: |
-          flutter --version
-          java -version
-          echo "===== DISK ====="
-          df -h
-          echo "===== MEMORY ====="
-          free -h
+      - name: Show Flutter version
+        run: flutter --version
 
-      - name: Restore stable DUDIVO signing keystore
-        env:
-          DUDIVO_KEYSTORE_BASE64: ${{ secrets.DUDIVO_KEYSTORE_BASE64 }}
-          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
-          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
-          DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
-        run: |
-          echo "===== RESTORING DUDIVO KEYSTORE ====="
-
-          if [ -z "$DUDIVO_KEYSTORE_BASE64" ]; then
-            echo "ERROR: DUDIVO_KEYSTORE_BASE64 secret is missing"
-            exit 1
-          fi
-
-          echo "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-debug.keystore
-
-          cat > android/key.properties <<EOF
-          storePassword=$DUDIVO_KEYSTORE_PASSWORD
-          keyPassword=$DUDIVO_KEY_PASSWORD
-          keyAlias=$DUDIVO_KEY_ALIAS
-          storeFile=dudivo-debug.keystore
-          EOF
-
-          chmod 600 android/app/dudivo-debug.keystore android/key.properties
-
-          echo "===== KEYSTORE FILE ====="
-          ls -lh android/app/dudivo-debug.keystore
-
-          echo
-          echo "===== KEYSTORE CERTIFICATE ====="
-          keytool -list -v \
-            -keystore android/app/dudivo-debug.keystore \
-            -alias "$DUDIVO_KEY_ALIAS" \
-            -storepass "$DUDIVO_KEYSTORE_PASSWORD" \
-            | grep -E "SHA1:|SHA256:|Alias name:"
-
-      - name: Configure Gradle for GitHub Actions
-        run: |
-          # Remove Termux-specific configuration.
-          sed -i '/android\.aapt2FromMavenOverride=/d' android/gradle.properties
-          sed -i '/^org\.gradle\.jvmargs=/d' android/gradle.properties
-          sed -i '/^org\.gradle\.workers\.max=/d' android/gradle.properties
-          sed -i '/^org\.gradle\.parallel=/d' android/gradle.properties
-          sed -i '/^org\.gradle\.daemon=/d' android/gradle.properties
-
-          # GitHub runners have sufficient memory.
-          cat >> android/gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
-          org.gradle.workers.max=2
-          org.gradle.parallel=false
-          org.gradle.daemon=false
-          EOF
-
-          echo "===== CI GRADLE CONFIGURATION ====="
-          cat android/gradle.properties
-
-      - name: Show Android toolchain configuration
-        run: |
-          echo "===== SETTINGS ====="
-          cat android/settings.gradle.kts
-
-          echo "===== GRADLE WRAPPER ====="
-          cat android/gradle/wrapper/gradle-wrapper.properties
-
-          echo "===== GRADLE PROPERTIES ====="
-          cat android/gradle.properties
-
-      - name: Get Flutter dependencies
-        run: flutter pub get --verbose
+      - name: Get dependencies
+        run: flutter pub get
 
       - name: Analyze project
         run: flutter analyze
 
-      - name: Build debug APK with detailed logs
-        run: |
-          flutter build apk --debug --verbose
+      - name: Build release APK
+        run: flutter build apk --release
 
-      - name: Show APK signing certificate
-        run: |
-          APK="build/app/outputs/flutter-apk/app-debug.apk"
-
-          echo "===== APK FILE ====="
-          ls -lh "$APK"
-
-          echo
-          echo "===== FIND APKSIGNER ====="
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)
-
-          if [ -z "$APKSIGNER" ]; then
-            echo "ERROR: apksigner not found"
-            exit 1
-          fi
-
-          echo "Using: $APKSIGNER"
-
-          echo
-          echo "===== APK SIGNING CERTIFICATE ====="
-          "$APKSIGNER" verify --print-certs "$APK"
-
-      - name: Show generated APK
-        run: |
-          ls -lh build/app/outputs/flutter-apk/ || true
-
-      - name: Upload APK artifact
+      - name: Upload DUDIVO APK
         uses: actions/upload-artifact@v4
         with:
-          name: DUDIVO-debug-APK
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: DUDIVO-release-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
           if-no-files-found: error
-          retention-days: 14

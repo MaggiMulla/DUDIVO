@@ -1,4 +1,6 @@
 import '../models/circle_governance.dart';
+import '../models/circle_moderation.dart'
+    show CircleModerationStatus, CircleModerationActionType, CircleAppealStatus;
 
 class CircleGovernanceService {
   CircleGovernanceService._();
@@ -58,6 +60,57 @@ class CircleGovernanceService {
     return role == CircleAuthority.owner ||
         role == CircleAuthority.admin ||
         role == CircleAuthority.callMod;
+  }
+
+  int authorityRank(CircleAuthority authority) {
+    switch (authority) {
+      case CircleAuthority.normal:
+        return 0;
+      case CircleAuthority.callMod:
+        return 1;
+      case CircleAuthority.admin:
+        return 2;
+      case CircleAuthority.owner:
+        return 3;
+    }
+  }
+
+  bool outranks({
+    required CircleAuthority actor,
+    required CircleAuthority target,
+  }) {
+    return authorityRank(actor) > authorityRank(target);
+  }
+
+  bool canModerateUser({
+    required String roomId,
+    required String actorId,
+    required String targetUserId,
+  }) {
+    if (actorId == targetUserId) {
+      return false;
+    }
+
+    if (!canSessionModerate(roomId: roomId, userId: actorId)) {
+      return false;
+    }
+
+    final actor = authority(roomId: roomId, userId: actorId);
+    final target = authority(roomId: roomId, userId: targetUserId);
+
+    return outranks(actor: actor, target: target);
+  }
+
+  bool canManageSessionRole({
+    required String roomId,
+    required String actorId,
+    required String targetUserId,
+  }) {
+    return canModerateUser(
+      roomId: roomId,
+      actorId: actorId,
+      targetUserId: targetUserId,
+    );
   }
 
   // ---------------------------------------------------------------------------

@@ -181,7 +181,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                               },
                               icon: const Icon(Icons.add_rounded),
                               label: const Text(
-                                'Start Circle',
+                                'Create Circle',
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -235,7 +235,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
         onPressed: _createCircle,
         icon: const Icon(Icons.add_rounded),
         label: const Text(
-          'Start Circle',
+          'Create Circle',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -318,7 +318,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Live conversations',
+                                    'Live Circles',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 16,
@@ -326,7 +326,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                   ),
                                   SizedBox(height: 3),
                                   Text(
-                                    'Listen quietly or raise your hand and join the Panel.',
+                                    'Join as a listener, raise your hand, or become part of the Panel.',
                                   ),
                                 ],
                               ),

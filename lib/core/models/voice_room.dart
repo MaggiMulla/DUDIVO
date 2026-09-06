@@ -1,15 +1,6 @@
-enum VoiceRoomRole {
-  owner,
-  admin,
-  callMod,
-  speaker,
-  listener,
-}
+enum VoiceRoomRole { owner, admin, callMod, speaker, listener }
 
-enum VoiceRoomStatus {
-  live,
-  ended,
-}
+enum VoiceRoomStatus { live, ended }
 
 class VoiceRoom {
   final String id;
@@ -69,22 +60,19 @@ class VoiceRoom {
   }
 
   int get speakerCount {
-    final ids = <String>{
-      hostId,
-      ...speakerIds,
-      ...coHostIds,
-      ...coOwnerIds,
-    };
+    final ids = <String>{hostId, ...speakerIds, ...coHostIds, ...coOwnerIds};
     return ids.length;
   }
 
   int get listenerCount {
     return listenerIds
-        .where((id) =>
-            id != hostId &&
-            !speakerIds.contains(id) &&
-            !coHostIds.contains(id) &&
-            !coOwnerIds.contains(id))
+        .where(
+          (id) =>
+              id != hostId &&
+              !speakerIds.contains(id) &&
+              !coHostIds.contains(id) &&
+              !coOwnerIds.contains(id),
+        )
         .toSet()
         .length;
   }
@@ -163,6 +151,8 @@ class VoiceRoom {
   VoiceRoom copyWith({
     String? title,
     String? description,
+    String? hostId,
+    String? hostName,
     String? topic,
     bool? isPrivate,
     bool? slowChatEnabled,
@@ -178,8 +168,8 @@ class VoiceRoom {
       id: id,
       title: title ?? this.title,
       description: description ?? this.description,
-      hostId: hostId,
-      hostName: hostName,
+      hostId: hostId ?? this.hostId,
+      hostName: hostName ?? this.hostName,
       topic: topic ?? this.topic,
       isPrivate: isPrivate ?? this.isPrivate,
       slowChatEnabled: slowChatEnabled ?? this.slowChatEnabled,
@@ -248,9 +238,7 @@ class VoiceRoomChatMessage {
     this.reactions = const {},
   });
 
-  VoiceRoomChatMessage copyWith({
-    Map<String, List<String>>? reactions,
-  }) {
+  VoiceRoomChatMessage copyWith({Map<String, List<String>>? reactions}) {
     return VoiceRoomChatMessage(
       id: id,
       roomId: roomId,

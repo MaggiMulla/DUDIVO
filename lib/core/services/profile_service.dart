@@ -27,10 +27,7 @@ class ProfileService {
         return null;
       }
 
-      return UserProfile.fromMap(
-        userId,
-        Map<dynamic, dynamic>.from(value),
-      );
+      return UserProfile.fromMap(userId, Map<dynamic, dynamic>.from(value));
     });
   }
 
@@ -42,15 +39,10 @@ class ProfileService {
       return null;
     }
 
-    return UserProfile.fromMap(
-      userId,
-      Map<dynamic, dynamic>.from(value),
-    );
+    return UserProfile.fromMap(userId, Map<dynamic, dynamic>.from(value));
   }
 
-  Future<UserProfile> ensureProfile({
-    String? displayName,
-  }) async {
+  Future<UserProfile> ensureProfile({String? displayName}) async {
     final user = _auth.currentUser;
 
     if (user == null) {
@@ -67,12 +59,11 @@ class ProfileService {
 
     final profile = UserProfile(
       id: user.uid,
-      displayName:
-          displayName?.trim().isNotEmpty == true
-              ? displayName!.trim()
-              : (user.displayName?.trim().isNotEmpty == true
-                  ? user.displayName!.trim()
-                  : 'DUDIVO User'),
+      displayName: displayName?.trim().isNotEmpty == true
+          ? displayName!.trim()
+          : (user.displayName?.trim().isNotEmpty == true
+                ? user.displayName!.trim()
+                : 'DUDIVO User'),
       createdAt: now,
       updatedAt: now,
       availableForCalls: true,
@@ -94,35 +85,23 @@ class ProfileService {
       throw StateError('Profile does not belong to signed-in user.');
     }
 
-    final updated = profile.copyWith(
-      updatedAt: DateTime.now(),
-    );
+    final updated = profile.copyWith(updatedAt: DateTime.now());
 
-    await userRef(profile.id).set(
-      updated.toMap(),
-    );
+    await userRef(profile.id).set(updated.toMap());
 
     if (user.displayName != updated.displayName) {
-      await user.updateDisplayName(
-        updated.displayName,
-      );
+      await user.updateDisplayName(updated.displayName);
     }
   }
 
-  Future<void> setOnline(
-    String userId,
-    bool online,
-  ) async {
+  Future<void> setOnline(String userId, bool online) async {
     await userRef(userId).update({
       'online': online,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,
     });
   }
 
-  Future<void> setAvailableForCalls(
-    String userId,
-    bool available,
-  ) async {
+  Future<void> setAvailableForCalls(String userId, bool available) async {
     await userRef(userId).update({
       'availableForCalls': available,
       'updatedAt': DateTime.now().millisecondsSinceEpoch,

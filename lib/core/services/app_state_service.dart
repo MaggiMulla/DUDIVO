@@ -1,19 +1,11 @@
 class AppStateService {
-
   static bool firstLaunch = true;
 
-
-  static void completeFirstLaunch(){
-
+  static void completeFirstLaunch() {
     firstLaunch = false;
-
   }
 
-
-  static void reset(){
-
+  static void reset() {
     firstLaunch = true;
-
   }
-
 }

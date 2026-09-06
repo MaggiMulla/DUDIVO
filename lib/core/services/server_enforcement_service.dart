@@ -23,8 +23,7 @@ import 'package:firebase_database/firebase_database.dart';
 class ServerEnforcementService {
   ServerEnforcementService._();
 
-  static final ServerEnforcementService instance =
-      ServerEnforcementService._();
+  static final ServerEnforcementService instance = ServerEnforcementService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
@@ -38,21 +37,15 @@ class ServerEnforcementService {
       return null;
     }
 
-    final snapshot = await _database
-        .ref('$_enforcementPath/${user.uid}')
-        .get();
+    final snapshot = await _database.ref('$_enforcementPath/${user.uid}').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       return null;
     }
 
-    final raw = Map<dynamic, dynamic>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<dynamic, dynamic>.from(snapshot.value as Map);
 
-    return ServerEnforcementState.fromMap(
-      Map<String, dynamic>.from(raw),
-    );
+    return ServerEnforcementState.fromMap(Map<String, dynamic>.from(raw));
   }
 
   /// Checks whether the current account is server-restricted.
@@ -93,8 +86,7 @@ class ServerEnforcementService {
       return false;
     }
 
-    return state.isCurrentlyEnforced &&
-        state.action != EnforcementAction.none;
+    return state.isCurrentlyEnforced && state.action != EnforcementAction.none;
   }
 }
 
@@ -132,9 +124,7 @@ class ServerEnforcementState {
     return DateTime.now().toUtc().isBefore(expiresAt!);
   }
 
-  factory ServerEnforcementState.fromMap(
-    Map<String, dynamic> map,
-  ) {
+  factory ServerEnforcementState.fromMap(Map<String, dynamic> map) {
     final actionValue = map['action']?.toString() ?? 'none';
 
     return ServerEnforcementState(
@@ -147,10 +137,8 @@ class ServerEnforcementState {
       reason: map['reason']?.toString(),
       startedAt: _parseDate(map['startedAt']),
       expiresAt: _parseDate(map['expiresAt']),
-      serverAuthoritative:
-          map['serverAuthoritative'] == true,
-      moderatorReviewed:
-          map['moderatorReviewed'] == true,
+      serverAuthoritative: map['serverAuthoritative'] == true,
+      moderatorReviewed: map['moderatorReviewed'] == true,
     );
   }
 

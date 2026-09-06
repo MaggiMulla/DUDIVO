@@ -1,5 +1,4 @@
 class FeatureFlags {
-
   static bool chatEnabled = true;
 
   static bool discoverEnabled = true;
@@ -8,9 +7,7 @@ class FeatureFlags {
 
   static bool settingsEnabled = true;
 
-
-  static void enableAll(){
-
+  static void enableAll() {
     chatEnabled = true;
 
     discoverEnabled = true;
@@ -18,7 +15,5 @@ class FeatureFlags {
     profileEnabled = true;
 
     settingsEnabled = true;
-
   }
-
 }

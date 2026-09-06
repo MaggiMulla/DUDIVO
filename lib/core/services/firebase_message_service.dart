@@ -1,8 +1,8 @@
-
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/message.dart';
+import 'safety_service.dart';
 
 class FirebaseMessageService {
   FirebaseMessageService._();
@@ -11,8 +11,7 @@ class FirebaseMessageService {
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
-  String get currentUserId =>
-      FirebaseAuth.instance.currentUser?.uid ?? '';
+  String get currentUserId => FirebaseAuth.instance.currentUser?.uid ?? '';
 
   DatabaseReference _conversationRef(String conversationId) {
     return _database.ref('messages/$conversationId');
@@ -35,9 +34,8 @@ class FirebaseMessageService {
           continue;
         }
 
-        final createdAt = DateTime.tryParse(
-              raw['createdAt']?.toString() ?? '',
-            ) ??
+        final createdAt =
+            DateTime.tryParse(raw['createdAt']?.toString() ?? '') ??
             DateTime.now();
 
         messages.add(
@@ -51,9 +49,7 @@ class FirebaseMessageService {
         );
       }
 
-      messages.sort(
-        (a, b) => a.createdAt.compareTo(b.createdAt),
-      );
+      messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
       return messages;
     });
@@ -68,6 +64,21 @@ class FirebaseMessageService {
 
     if (fromUserId.isEmpty || text.trim().isEmpty) {
       return;
+    }
+
+    final remoteUserId = toUserId.trim();
+
+    if (remoteUserId.isEmpty) {
+      throw StateError('A valid recipient is required.');
+    }
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: fromUserId,
+      secondUserId: remoteUserId,
+    )) {
+      throw StateError(
+        'Messaging is unavailable because one of these users has been blocked.',
+      );
     }
 
     final ref = _conversationRef(conversationId).push();

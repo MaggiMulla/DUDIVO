@@ -20,8 +20,7 @@ import 'package:firebase_database/firebase_database.dart';
 class ReregistrationService {
   ReregistrationService._();
 
-  static final ReregistrationService instance =
-      ReregistrationService._();
+  static final ReregistrationService instance = ReregistrationService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
@@ -35,21 +34,15 @@ class ReregistrationService {
       return null;
     }
 
-    final snapshot = await _database
-        .ref('$_path/${user.uid}')
-        .get();
+    final snapshot = await _database.ref('$_path/${user.uid}').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       return null;
     }
 
-    final raw = Map<dynamic, dynamic>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<dynamic, dynamic>.from(snapshot.value as Map);
 
-    return ReregistrationResult.fromMap(
-      Map<String, dynamic>.from(raw),
-    );
+    return ReregistrationResult.fromMap(Map<String, dynamic>.from(raw));
   }
 
   /// Whether the trusted backend has detected a possible re-registration.
@@ -109,9 +102,7 @@ class ReregistrationResult {
     required this.serverAuthoritative,
   });
 
-  factory ReregistrationResult.fromMap(
-    Map<String, dynamic> map,
-  ) {
+  factory ReregistrationResult.fromMap(Map<String, dynamic> map) {
     return ReregistrationResult(
       uid: map['uid']?.toString() ?? '',
       possibleMatch: map['possibleMatch'] == true,
@@ -121,8 +112,7 @@ class ReregistrationResult {
       reason: map['reason']?.toString(),
       matchedAccountId: map['matchedAccountId']?.toString(),
       detectedAt: _parseDate(map['detectedAt']),
-      serverAuthoritative:
-          map['serverAuthoritative'] == true,
+      serverAuthoritative: map['serverAuthoritative'] == true,
     );
   }
 

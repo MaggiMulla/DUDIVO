@@ -29,18 +29,14 @@ class PulseService {
   List<PulseItem> get items {
     final copy = List<PulseItem>.from(_items);
 
-    copy.sort(
-      (a, b) => b.createdAt.compareTo(a.createdAt),
-    );
+    copy.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     return List.unmodifiable(copy);
   }
 
-  List<PulseItem> get unreadItems =>
-      items.where((item) => !item.read).toList();
+  List<PulseItem> get unreadItems => items.where((item) => !item.read).toList();
 
-  int get unreadCount =>
-      _items.where((item) => !item.read).length;
+  int get unreadCount => _items.where((item) => !item.read).length;
 
   Future<void> start() async {
     if (_started) {
@@ -58,37 +54,27 @@ class PulseService {
 
     final ref = _database.ref('pulse/${user.uid}');
 
-    _subscription = ref.onValue.listen(
-      (event) {
-        final value = event.snapshot.value;
+    _subscription = ref.onValue.listen((event) {
+      final value = event.snapshot.value;
 
-        _items.clear();
+      _items.clear();
 
-        if (value is Map) {
-          final raw = Map<Object?, Object?>.from(value);
+      if (value is Map) {
+        final raw = Map<Object?, Object?>.from(value);
 
-          for (final entry in raw.entries) {
-            if (entry.value is! Map) {
-              continue;
-            }
-
-            final map = Map<Object?, Object?>.from(
-              entry.value as Map,
-            );
-
-            _items.add(
-              PulseItem.fromMap(
-                entry.key.toString(),
-                map,
-              ),
-            );
+        for (final entry in raw.entries) {
+          if (entry.value is! Map) {
+            continue;
           }
-        }
 
-        _emit();
-      },
-      onError: (_, _) {},
-    );
+          final map = Map<Object?, Object?>.from(entry.value as Map);
+
+          _items.add(PulseItem.fromMap(entry.key.toString(), map));
+        }
+      }
+
+      _emit();
+    }, onError: (_, _) {});
   }
 
   Future<void> restartForCurrentUser() async {
@@ -99,6 +85,59 @@ class PulseService {
     _started = false;
 
     await start();
+  }
+
+  /// Returns a normalized duplicate-protection key.
+  ///
+  /// Keys are scoped by recipient and action metadata so the same event is
+  /// not repeatedly written during reconnects, rebuilds, or rapid taps.
+  String _normalizedDedupeKey({
+    required String userId,
+    required PulseType type,
+    required String title,
+    String? actorId,
+    String? roomId,
+    String? targetId,
+    required Map<String, dynamic> data,
+    String? dedupeKey,
+  }) {
+    final explicit = dedupeKey?.trim();
+
+    if (explicit != null && explicit.isNotEmpty) {
+      return '$userId:$explicit';
+    }
+
+    final action = data['action']?.toString().trim().toLowerCase() ?? '';
+
+    return [
+      userId.trim(),
+      type.name,
+      action,
+      title.trim().toLowerCase(),
+      actorId?.trim() ?? '',
+      roomId?.trim() ?? '',
+      targetId?.trim() ?? '',
+    ].join('|');
+  }
+
+  bool _shouldSuppressDuplicate({
+    required String key,
+    required DateTime now,
+    required Duration duration,
+  }) {
+    final previous = _recentEventKeys[key];
+
+    if (previous != null && now.difference(previous) < duration) {
+      return true;
+    }
+
+    _recentEventKeys[key] = now;
+
+    _recentEventKeys.removeWhere(
+      (_, timestamp) => now.difference(timestamp) > const Duration(hours: 24),
+    );
+
+    return false;
   }
 
   Future<void> add({
@@ -115,26 +154,28 @@ class PulseService {
   }) async {
     final now = DateTime.now();
 
-    if (dedupeKey != null && dedupeKey.trim().isNotEmpty) {
-      final key = dedupeKey.trim();
-      final previous = _recentEventKeys[key];
-
-      if (previous != null &&
-          now.difference(previous) < dedupeDuration) {
-        return;
-      }
-
-      _recentEventKeys[key] = now;
-
-      // Keep memory bounded.
-      _recentEventKeys.removeWhere(
-        (_, timestamp) => now.difference(timestamp) > const Duration(hours: 24),
-      );
-    }
-
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
+      return;
+    }
+
+    final eventKey = _normalizedDedupeKey(
+      userId: user.uid,
+      type: type,
+      title: title,
+      actorId: actorId,
+      roomId: roomId,
+      targetId: targetId,
+      data: data,
+      dedupeKey: dedupeKey,
+    );
+
+    if (_shouldSuppressDuplicate(
+      key: eventKey,
+      now: now,
+      duration: dedupeDuration,
+    )) {
       return;
     }
 
@@ -166,7 +207,6 @@ class PulseService {
     }
   }
 
-
   /// Adds a Pulse item to a specific user's feed.
   ///
   /// This is used for recipient-targeted events such as Circle activity,
@@ -192,25 +232,23 @@ class PulseService {
 
     final now = DateTime.now();
 
-    final scopedDedupeKey =
-        dedupeKey == null || dedupeKey.trim().isEmpty
-            ? null
-            : '$recipientId:${dedupeKey.trim()}';
+    final eventKey = _normalizedDedupeKey(
+      userId: recipientId,
+      type: type,
+      title: title,
+      actorId: actorId,
+      roomId: roomId,
+      targetId: targetId,
+      data: data,
+      dedupeKey: dedupeKey,
+    );
 
-    if (scopedDedupeKey != null) {
-      final previous = _recentEventKeys[scopedDedupeKey];
-
-      if (previous != null &&
-          now.difference(previous) < dedupeDuration) {
-        return;
-      }
-
-      _recentEventKeys[scopedDedupeKey] = now;
-
-      _recentEventKeys.removeWhere(
-        (_, timestamp) =>
-            now.difference(timestamp) > const Duration(hours: 24),
-      );
+    if (_shouldSuppressDuplicate(
+      key: eventKey,
+      now: now,
+      duration: dedupeDuration,
+    )) {
+      return;
     }
 
     final ref = _database.ref('pulse/$recipientId').push();
@@ -295,9 +333,7 @@ class PulseService {
   }
 
   Future<void> markRead(String id) async {
-    final index = _items.indexWhere(
-      (item) => item.id == id,
-    );
+    final index = _items.indexWhere((item) => item.id == id);
 
     if (index < 0) {
       return;
@@ -322,25 +358,19 @@ class PulseService {
     }
 
     try {
-      await _database
-          .ref('pulse/${user.uid}/$id/read')
-          .set(true);
+      await _database.ref('pulse/${user.uid}/$id/read').set(true);
     } catch (_) {}
   }
 
   Future<void> markAllRead() async {
-    final unread = _items
-        .where((item) => !item.read)
-        .toList();
+    final unread = _items.where((item) => !item.read).toList();
 
     if (unread.isEmpty) {
       return;
     }
 
     for (var index = 0; index < _items.length; index++) {
-      _items[index] = _items[index].copyWith(
-        read: true,
-      );
+      _items[index] = _items[index].copyWith(read: true);
     }
 
     _emit();
@@ -363,9 +393,7 @@ class PulseService {
   }
 
   Future<void> remove(String id) async {
-    _items.removeWhere(
-      (item) => item.id == id,
-    );
+    _items.removeWhere((item) => item.id == id);
 
     _emit();
 
@@ -376,9 +404,7 @@ class PulseService {
     }
 
     try {
-      await _database
-          .ref('pulse/${user.uid}/$id')
-          .remove();
+      await _database.ref('pulse/${user.uid}/$id').remove();
     } catch (_) {}
   }
 
@@ -394,16 +420,12 @@ class PulseService {
     }
 
     try {
-      await _database
-          .ref('pulse/${user.uid}')
-          .remove();
+      await _database.ref('pulse/${user.uid}').remove();
     } catch (_) {}
   }
 
   void _upsertLocal(PulseItem item) {
-    final index = _items.indexWhere(
-      (existing) => existing.id == item.id,
-    );
+    final index = _items.indexWhere((existing) => existing.id == item.id);
 
     if (index >= 0) {
       _items[index] = item;

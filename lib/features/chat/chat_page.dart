@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/services/firebase_message_service.dart';
+import '../../core/services/safety_service.dart';
 import '../chat/widgets/message_bubble.dart';
 import '../profile/profile_page.dart';
 
@@ -100,6 +101,42 @@ class _ChatPageState extends State<ChatPage> {
       return;
     }
 
+    final currentUserId = messageService.currentUserId;
+    final targetUserId = remoteUserId.trim();
+
+    if (currentUserId.isEmpty || targetUserId.isEmpty) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Unable to determine the conversation recipient.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: currentUserId,
+      secondUserId: targetUserId,
+    )) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You cannot send messages because one of these users has been blocked.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+
     setState(() {
       _sending = true;
     });
@@ -107,13 +144,23 @@ class _ChatPageState extends State<ChatPage> {
     try {
       await messageService.sendMessage(
         conversationId: widget.conversationId,
-        toUserId: remoteUserId,
+        toUserId: targetUserId,
         text: text,
       );
 
       controller.clear();
-
       _scrollToLatest();
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Unable to send message: $error'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     } finally {
       if (mounted) {
         setState(() {

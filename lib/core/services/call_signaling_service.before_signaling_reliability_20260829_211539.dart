@@ -15,8 +15,7 @@ import '../models/call_signal.dart';
 class CallSignalingService {
   CallSignalingService._();
 
-  static final CallSignalingService instance =
-      CallSignalingService._();
+  static final CallSignalingService instance = CallSignalingService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
@@ -29,8 +28,7 @@ class CallSignalingService {
   final Map<String, StreamSubscription<DatabaseEvent>> _subscriptions =
       <String, StreamSubscription<DatabaseEvent>>{};
 
-  final Map<String, Set<String>> _deliveredSignalIds =
-      <String, Set<String>>{};
+  final Map<String, Set<String>> _deliveredSignalIds = <String, Set<String>>{};
 
   DatabaseReference _userSignalsRef(String userId) {
     return _database.ref('call_signals/$userId');
@@ -45,9 +43,7 @@ class CallSignalingService {
     await ref.set(payload);
   }
 
-  List<CallSignal> getPendingSignals(
-    String userId,
-  ) {
+  List<CallSignal> getPendingSignals(String userId) {
     final signals = _pendingSignals[userId];
 
     if (signals == null || signals.isEmpty) {
@@ -90,10 +86,7 @@ class CallSignalingService {
     return List<CallSignal>.unmodifiable(matching);
   }
 
-  void subscribe(
-    String userId,
-    void Function(CallSignal) listener,
-  ) {
+  void subscribe(String userId, void Function(CallSignal) listener) {
     final listeners = _listeners.putIfAbsent(
       userId,
       () => <void Function(CallSignal)>[],
@@ -107,10 +100,7 @@ class CallSignalingService {
       return;
     }
 
-    final delivered = _deliveredSignalIds.putIfAbsent(
-      userId,
-      () => <String>{},
-    );
+    final delivered = _deliveredSignalIds.putIfAbsent(userId, () => <String>{});
 
     final ref = _userSignalsRef(userId);
 
@@ -136,17 +126,12 @@ class CallSignalingService {
           }
 
           try {
-            final signal = CallSignal.fromMap(
-              Map<dynamic, dynamic>.from(raw),
-            );
+            final signal = CallSignal.fromMap(Map<dynamic, dynamic>.from(raw));
 
             delivered.add(signalId);
 
             _pendingSignals
-                .putIfAbsent(
-                  userId,
-                  () => <CallSignal>[],
-                )
+                .putIfAbsent(userId, () => <CallSignal>[])
                 .add(signal);
 
             final currentListeners = _listeners[userId];
@@ -155,8 +140,7 @@ class CallSignalingService {
               continue;
             }
 
-            for (final callback
-                in List<void Function(CallSignal)>.from(
+            for (final callback in List<void Function(CallSignal)>.from(
               currentListeners,
             )) {
               try {
@@ -179,10 +163,7 @@ class CallSignalingService {
     _subscriptions[userId] = subscription;
   }
 
-  void unsubscribe(
-    String userId,
-    void Function(CallSignal) listener,
-  ) {
+  void unsubscribe(String userId, void Function(CallSignal) listener) {
     final listeners = _listeners[userId];
 
     if (listeners == null) {
@@ -211,10 +192,7 @@ class CallSignalingService {
   /// Firebase rules intentionally prevent reading the complete
   /// `/call_signals` tree. Cleanup therefore operates only on the
   /// authenticated user's own signaling branch.
-  Future<void> clearCall(
-    String userId,
-    String callId,
-  ) async {
+  Future<void> clearCall(String userId, String callId) async {
     final userRef = _userSignalsRef(userId);
 
     final snapshot = await userRef.get();
@@ -244,9 +222,7 @@ class CallSignalingService {
     final pending = _pendingSignals[userId];
 
     if (pending != null) {
-      pending.removeWhere(
-        (signal) => signal.callId == callId,
-      );
+      pending.removeWhere((signal) => signal.callId == callId);
 
       if (pending.isEmpty) {
         _pendingSignals.remove(userId);

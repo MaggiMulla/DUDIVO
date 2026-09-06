@@ -37,14 +37,12 @@ class SavedAccount {
       email: map['email']?.toString(),
       displayName: map['displayName']?.toString(),
       photoUrl: map['photoUrl']?.toString(),
-      lastUsedAt: DateTime.tryParse(
-            map['lastUsedAt']?.toString() ?? '',
-          ) ??
+      lastUsedAt:
+          DateTime.tryParse(map['lastUsedAt']?.toString() ?? '') ??
           DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
 }
-
 
 class RateLimitResult {
   final bool allowed;
@@ -78,12 +76,7 @@ class _RateLimitBucket {
   final List<DateTime> attempts = <DateTime>[];
 }
 
-
-enum MfaReadiness {
-  unavailable,
-  ready,
-  enrolled,
-}
+enum MfaReadiness { unavailable, ready, enrolled }
 
 class SessionService {
   // ==========================================================
@@ -98,12 +91,10 @@ class SessionService {
   /// authoritative security boundary.
   static const int rateLimitMaxAttempts = 5;
 
-  static const Duration rateLimitWindow =
-      Duration(minutes: 1);
+  static const Duration rateLimitWindow = Duration(minutes: 1);
 
-  static final Map<String, _RateLimitBucket>
-      _rateLimitBuckets = <String, _RateLimitBucket>{};
-
+  static final Map<String, _RateLimitBucket> _rateLimitBuckets =
+      <String, _RateLimitBucket>{};
 
   SessionService._();
 
@@ -144,9 +135,7 @@ class SessionService {
             final decoded = jsonDecode(value);
 
             if (decoded is Map) {
-              return SavedAccount.fromMap(
-                Map<String, dynamic>.from(decoded),
-              );
+              return SavedAccount.fromMap(Map<String, dynamic>.from(decoded));
             }
           } catch (_) {}
 
@@ -174,9 +163,7 @@ class SessionService {
   }
 
   static bool hasSavedAccount(String uid) {
-    return savedAccounts.any(
-      (account) => account.uid == uid,
-    );
+    return savedAccounts.any((account) => account.uid == uid);
   }
 
   static Future<void> addAccount(User user) async {
@@ -249,7 +236,6 @@ class SessionService {
     await saveCurrentAccount();
   }
 
-
   /// Persistent identifier for this app installation.
   ///
   /// This is NOT the Firebase UID.
@@ -290,8 +276,9 @@ class SessionService {
     final deviceId = await getDeviceId();
     final now = DateTime.now().toUtc().toIso8601String();
 
-    final ref = FirebaseDatabase.instance
-        .ref('users/${user.uid}/sessions/$deviceId');
+    final ref = FirebaseDatabase.instance.ref(
+      'users/${user.uid}/sessions/$deviceId',
+    );
 
     final existing = await ref.get();
 
@@ -307,10 +294,7 @@ class SessionService {
 
     await ref.update(data);
 
-    await storage.write(
-      deviceSessionKey,
-      deviceId,
-    );
+    await storage.write(deviceSessionKey, deviceId);
   }
 
   /// Updates the current server-side session activity timestamp.
@@ -327,10 +311,10 @@ class SessionService {
     await FirebaseDatabase.instance
         .ref('users/${user.uid}/sessions/$deviceId')
         .update(<String, Object?>{
-      'uid': user.uid,
-      'deviceId': deviceId,
-      'lastActiveAt': now,
-    });
+          'uid': user.uid,
+          'deviceId': deviceId,
+          'lastActiveAt': now,
+        });
   }
 
   /// Removes this device's server-side session record.
@@ -350,7 +334,6 @@ class SessionService {
     await storage.delete(deviceSessionKey);
   }
 
-
   /// Performs a lightweight client-side suspicious-login check.
   ///
   /// This does NOT replace server-side security enforcement.
@@ -365,15 +348,11 @@ class SessionService {
     final deviceId = await getDeviceId();
     final existingAccount = currentSavedAccount;
 
-    final isKnownDevice = existingAccount != null &&
-        hasSavedAccount(user.uid);
+    final isKnownDevice = existingAccount != null && hasSavedAccount(user.uid);
 
     final suspicious = !isKnownDevice;
 
-    await storage.write(
-      suspiciousLoginKey,
-      suspicious,
-    );
+    await storage.write(suspiciousLoginKey, suspicious);
 
     await _recordLoginSecurityEvent(
       user: user,
@@ -422,7 +401,6 @@ class SessionService {
     });
   }
 
-
   /// Checks whether an operation is currently allowed.
   ///
   /// Example operation names:
@@ -431,15 +409,11 @@ class SessionService {
   ///   password_reset
   ///   account_switch
   ///   sensitive_auth
-  static RateLimitResult checkRateLimit(
-    String operation,
-  ) {
+  static RateLimitResult checkRateLimit(String operation) {
     final normalized = operation.trim().toLowerCase();
 
     if (normalized.isEmpty) {
-      throw ArgumentError(
-        'Rate-limit operation cannot be empty.',
-      );
+      throw ArgumentError('Rate-limit operation cannot be empty.');
     }
 
     final now = DateTime.now().toUtc();
@@ -454,21 +428,14 @@ class SessionService {
     );
 
     if (bucket.attempts.length >= rateLimitMaxAttempts) {
-      final retryAt = bucket.attempts.first.add(
-        rateLimitWindow,
-      );
+      final retryAt = bucket.attempts.first.add(rateLimitWindow);
 
-      return RateLimitResult(
-        allowed: false,
-        remaining: 0,
-        retryAt: retryAt,
-      );
+      return RateLimitResult(allowed: false, remaining: 0, retryAt: retryAt);
     }
 
     return RateLimitResult(
       allowed: true,
-      remaining: rateLimitMaxAttempts -
-          bucket.attempts.length,
+      remaining: rateLimitMaxAttempts - bucket.attempts.length,
     );
   }
 
@@ -476,9 +443,7 @@ class SessionService {
   ///
   /// The caller should check the returned result before
   /// performing the actual request.
-  static RateLimitResult consumeRateLimit(
-    String operation,
-  ) {
+  static RateLimitResult consumeRateLimit(String operation) {
     final result = checkRateLimit(operation);
 
     if (!result.allowed) {
@@ -492,14 +457,11 @@ class SessionService {
       _RateLimitBucket.new,
     );
 
-    bucket.attempts.add(
-      DateTime.now().toUtc(),
-    );
+    bucket.attempts.add(DateTime.now().toUtc());
 
     return RateLimitResult(
       allowed: true,
-      remaining: rateLimitMaxAttempts -
-          bucket.attempts.length,
+      remaining: rateLimitMaxAttempts - bucket.attempts.length,
     );
   }
 
@@ -518,7 +480,6 @@ class SessionService {
   static void clearAllRateLimits() {
     _rateLimitBuckets.clear();
   }
-
 
   // ==========================================================
   // POINT 5 — MFA-READY ARCHITECTURE
@@ -558,10 +519,7 @@ class SessionService {
   /// is only an architectural placeholder and must not be used
   /// as a security decision.
   static Future<void> markMfaEnrolled() async {
-    await storage.write(
-      mfaEnabledKey,
-      true,
-    );
+    await storage.write(mfaEnabledKey, true);
   }
 
   /// Clears the local MFA enrollment marker.
@@ -598,14 +556,10 @@ class SessionService {
         providers.contains('phone');
   }
 
-  static Future<void> _saveAccounts(
-    List<SavedAccount> accounts,
-  ) async {
+  static Future<void> _saveAccounts(List<SavedAccount> accounts) async {
     await storage.write(
       savedAccountsKey,
-      accounts
-          .map((account) => jsonEncode(account.toMap()))
-          .toList(),
+      accounts.map((account) => jsonEncode(account.toMap())).toList(),
     );
   }
 }

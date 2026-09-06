@@ -10,8 +10,7 @@ class PermissionService {
 
   static bool get supportsMicrophone => Platform.isAndroid || Platform.isIOS;
 
-  static bool get supportsNotifications =>
-      Platform.isAndroid || Platform.isIOS;
+  static bool get supportsNotifications => Platform.isAndroid || Platform.isIOS;
 
   /// Returns whether the current platform is one on which DUDIVO's
   /// voice features can be presented.

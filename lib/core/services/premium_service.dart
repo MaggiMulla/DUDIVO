@@ -40,8 +40,7 @@ class PremiumService {
 
     if (changed == null) return true;
 
-    return DateTime.now().difference(changed) >=
-        const Duration(hours: 24);
+    return DateTime.now().difference(changed) >= const Duration(hours: 24);
   }
 
   Duration? get nameColorCooldown {
@@ -121,12 +120,7 @@ class PremiumService {
   bool setBadgeStyle(String style) {
     if (!isPremium) return false;
 
-    const allowed = {
-      'orbit',
-      'halo',
-      'spark',
-      'pulse',
-    };
+    const allowed = {'orbit', 'halo', 'spark', 'pulse'};
 
     if (!allowed.contains(style)) {
       return false;

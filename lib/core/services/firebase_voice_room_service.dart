@@ -109,6 +109,22 @@ class FirebaseVoiceRoomService {
         .set(_participantToMap(participant));
   }
 
+
+  // ================================================================
+  // Phase 5 — Batch 7B
+  // Moderation-safe participant enforcement
+  // ================================================================
+
+  /// Removes a participant from Firebase when permanent Circle moderation
+  /// requires immediate session enforcement.
+  Future<void> enforceParticipantRemoval({
+    required String roomId,
+    required String userId,
+  }) async {
+    await removeParticipant(roomId, userId);
+  }
+
+
   Future<void> removeParticipant(String roomId, String userId) async {
     await _roomsRef.child(roomId).child('participants').child(userId).remove();
   }

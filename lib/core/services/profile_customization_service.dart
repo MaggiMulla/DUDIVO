@@ -11,11 +11,7 @@ class ProfileCustomizationService {
   }
 
   static void setAvatarShape(String value) {
-    const allowed = {
-      'circle',
-      'rounded',
-      'square',
-    };
+    const allowed = {'circle', 'rounded', 'square'};
 
     if (allowed.contains(value)) {
       _avatarShape = value;

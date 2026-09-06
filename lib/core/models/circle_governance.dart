@@ -1,10 +1,6 @@
-enum CircleModerationStatus { normal, revoked, banned }
-
-enum CircleAppealStatus { pending, reviewed, accepted, rejected }
+import 'circle_moderation.dart';
 
 enum CircleStoryPrivacyGroup { relationship, contribution }
-
-enum CircleModerationActionType { revoke, unrevoke, ban, unban }
 
 enum CircleAuthority { normal, callMod, admin, owner }
 

@@ -4,15 +4,14 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 ///
 /// Signaling is intentionally kept outside this service.
 class VoiceCallService {
-  VoiceCallService({
-    List<Map<String, dynamic>>? iceServers,
-  }) : _iceServers = iceServers ?? const [
-          <String, dynamic>{
-            'urls': <String>[
-              'stun:stun.l.google.com:19302',
-            ],
-          },
-        ];
+  VoiceCallService({List<Map<String, dynamic>>? iceServers})
+    : _iceServers =
+          iceServers ??
+          const [
+            <String, dynamic>{
+              'urls': <String>['stun:stun.l.google.com:19302'],
+            },
+          ];
 
   final List<Map<String, dynamic>> _iceServers;
 
@@ -20,8 +19,7 @@ class VoiceCallService {
   MediaStream? _localStream;
   MediaStream? _remoteStream;
 
-  final List<RTCIceCandidate> _pendingRemoteCandidates =
-      <RTCIceCandidate>[];
+  final List<RTCIceCandidate> _pendingRemoteCandidates = <RTCIceCandidate>[];
 
   bool _remoteDescriptionSet = false;
 
@@ -34,14 +32,11 @@ class VoiceCallService {
   /// Called whenever the WebRTC peer connection changes state.
   void Function(RTCPeerConnectionState state)? onConnectionStateChanged;
 
-  bool get hasLocalAudio =>
-      _localStream != null;
+  bool get hasLocalAudio => _localStream != null;
 
-  bool get hasPeerConnection =>
-      _peerConnection != null;
+  bool get hasPeerConnection => _peerConnection != null;
 
-  bool get hasRemoteAudio =>
-      _remoteStream != null;
+  bool get hasRemoteAudio => _remoteStream != null;
 
   bool get isMicrophoneMuted {
     final stream = _localStream;
@@ -72,14 +67,11 @@ class VoiceCallService {
     await setMicrophoneMuted(!isMicrophoneMuted);
   }
 
-  MediaStream? get localStream =>
-      _localStream;
+  MediaStream? get localStream => _localStream;
 
-  MediaStream? get remoteStream =>
-      _remoteStream;
+  MediaStream? get remoteStream => _remoteStream;
 
-  RTCPeerConnection? get peerConnection =>
-      _peerConnection;
+  RTCPeerConnection? get peerConnection => _peerConnection;
 
   Future<MediaStream> startLocalAudio() async {
     if (_localStream != null) {
@@ -106,8 +98,7 @@ class VoiceCallService {
       'iceServers': _iceServers,
     };
 
-    final connection =
-        await createPeerConnection(configuration);
+    final connection = await createPeerConnection(configuration);
 
     connection.onIceCandidate = (candidate) {
       onLocalIceCandidate?.call(candidate);
@@ -156,9 +147,7 @@ class VoiceCallService {
     return offer;
   }
 
-  Future<void> setRemoteAnswer(
-    RTCSessionDescription answer,
-  ) async {
+  Future<void> setRemoteAnswer(RTCSessionDescription answer) async {
     final connection = _peerConnection;
 
     if (connection == null) {
@@ -192,9 +181,7 @@ class VoiceCallService {
     return answer;
   }
 
-  Future<void> addRemoteCandidate(
-    RTCIceCandidate candidate,
-  ) async {
+  Future<void> addRemoteCandidate(RTCIceCandidate candidate) async {
     final connection = _peerConnection;
 
     if (connection == null) {
@@ -221,9 +208,7 @@ class VoiceCallService {
       return;
     }
 
-    final pending = List<RTCIceCandidate>.from(
-      _pendingRemoteCandidates,
-    );
+    final pending = List<RTCIceCandidate>.from(_pendingRemoteCandidates);
 
     _pendingRemoteCandidates.clear();
 

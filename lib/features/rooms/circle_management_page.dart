@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/circle_governance.dart';
 import '../../core/services/circle_governance_service.dart';
+import '../../core/models/circle_moderation.dart';
 
 class CircleManagementPage extends StatefulWidget {
   final String roomId;
@@ -147,15 +148,15 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
             (record) => Card(
               child: ListTile(
                 title: Text(
-                  '${record.userName} · ${record.action.name.toUpperCase()}',
+                  '${(record.userName)} · ${record.action.name.toUpperCase()}',
                 ),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 6),
-                    Text('Reason: ${record.reason}'),
+                    Text('Reason: ${(record.reason)}'),
                     Text(
-                      'By: ${record.performedByName} · '
+                      'By: ${(record.performedByName)} · '
                       '${record.performedByAuthority.name}',
                     ),
                     Text('Time: ${_date(record.createdAt)}'),
@@ -250,14 +251,28 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
   }
 
   String _date(DateTime value) {
-    final dd = value.day.toString().padLeft(2, '0');
-    final mm = value.month.toString().padLeft(2, '0');
-    final yy = (value.year % 100).toString().padLeft(2, '0');
+    final local = value.toLocal();
 
-    final hh = value.hour.toString().padLeft(2, '0');
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
 
-    final min = value.minute.toString().padLeft(2, '0');
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
 
-    return '$dd/$mm/$yy · $hh:$min';
+    return '${months[local.month - 1]} ${local.day}, ${local.year} • '
+        '$hour:$minute $period';
   }
 }

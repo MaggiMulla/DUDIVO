@@ -20,8 +20,7 @@ import 'package:firebase_database/firebase_database.dart';
 class EnforcementReviewService {
   EnforcementReviewService._();
 
-  static final EnforcementReviewService instance =
-      EnforcementReviewService._();
+  static final EnforcementReviewService instance = EnforcementReviewService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
@@ -35,21 +34,15 @@ class EnforcementReviewService {
       return null;
     }
 
-    final snapshot = await _database
-        .ref('$_reviewsPath/${user.uid}')
-        .get();
+    final snapshot = await _database.ref('$_reviewsPath/${user.uid}').get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
       return null;
     }
 
-    final raw = Map<dynamic, dynamic>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<dynamic, dynamic>.from(snapshot.value as Map);
 
-    return EnforcementReview.fromMap(
-      Map<String, dynamic>.from(raw),
-    );
+    return EnforcementReview.fromMap(Map<String, dynamic>.from(raw));
   }
 
   /// Whether the backend requires moderator review before strong
@@ -72,8 +65,7 @@ class EnforcementReviewService {
   Future<bool> isStrongEnforcementApproved() async {
     final review = await getCurrentReview();
 
-    return review?.decision ==
-            EnforcementReviewDecision.approved &&
+    return review?.decision == EnforcementReviewDecision.approved &&
         review?.serverAuthoritative == true;
   }
 
@@ -81,8 +73,7 @@ class EnforcementReviewService {
   Future<bool> isStrongEnforcementRejected() async {
     final review = await getCurrentReview();
 
-    return review?.decision ==
-            EnforcementReviewDecision.rejected &&
+    return review?.decision == EnforcementReviewDecision.rejected &&
         review?.serverAuthoritative == true;
   }
 
@@ -97,9 +88,7 @@ class EnforcementReviewService {
   ///   - duplicate requests
   ///   - abuse/fraud safeguards
   ///   - moderator authorization
-  Future<void> requestModeratorReview({
-    String? reason,
-  }) async {
+  Future<void> requestModeratorReview({String? reason}) async {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -112,8 +101,7 @@ class EnforcementReviewService {
       throw StateError('Authenticated user UID is empty.');
     }
 
-    final reviewRef = _database
-        .ref('$_reviewsPath/$uid');
+    final reviewRef = _database.ref('$_reviewsPath/$uid');
 
     final existing = await reviewRef.get();
 
@@ -195,34 +183,23 @@ class EnforcementReview {
     required this.serverAuthoritative,
   });
 
-  factory EnforcementReview.fromMap(
-    Map<String, dynamic> map,
-  ) {
+  factory EnforcementReview.fromMap(Map<String, dynamic> map) {
     return EnforcementReview(
       uid: map['uid']?.toString() ?? '',
-      status: _parseStatus(
-        map['status']?.toString(),
-      ),
-      decision: _parseDecision(
-        map['decision']?.toString(),
-      ),
-      requiresModeratorReview:
-          map['requiresModeratorReview'] == true,
+      status: _parseStatus(map['status']?.toString()),
+      decision: _parseDecision(map['decision']?.toString()),
+      requiresModeratorReview: map['requiresModeratorReview'] == true,
       reason: map['reason']?.toString(),
       moderatorId: map['moderatorId']?.toString(),
-      matchedAccountId:
-          map['matchedAccountId']?.toString(),
+      matchedAccountId: map['matchedAccountId']?.toString(),
       requestedAt: _parseDate(map['requestedAt']),
       reviewedAt: _parseDate(map['reviewedAt']),
       moderatorNote: map['moderatorNote']?.toString(),
-      serverAuthoritative:
-          map['serverAuthoritative'] == true,
+      serverAuthoritative: map['serverAuthoritative'] == true,
     );
   }
 
-  static EnforcementReviewStatus _parseStatus(
-    String? value,
-  ) {
+  static EnforcementReviewStatus _parseStatus(String? value) {
     switch (value) {
       case 'pending':
         return EnforcementReviewStatus.pending;
@@ -238,9 +215,7 @@ class EnforcementReview {
     }
   }
 
-  static EnforcementReviewDecision _parseDecision(
-    String? value,
-  ) {
+  static EnforcementReviewDecision _parseDecision(String? value) {
     switch (value) {
       case 'approved':
         return EnforcementReviewDecision.approved;
@@ -259,34 +234,17 @@ class EnforcementReview {
     }
 
     if (value is int) {
-      return DateTime.fromMillisecondsSinceEpoch(
-        value,
-        isUtc: true,
-      );
+      return DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
     }
 
     if (value is num) {
-      return DateTime.fromMillisecondsSinceEpoch(
-        value.toInt(),
-        isUtc: true,
-      );
+      return DateTime.fromMillisecondsSinceEpoch(value.toInt(), isUtc: true);
     }
 
-    return DateTime.tryParse(
-      value.toString(),
-    )?.toUtc();
+    return DateTime.tryParse(value.toString())?.toUtc();
   }
 }
 
-enum EnforcementReviewStatus {
-  pending,
-  inProgress,
-  completed,
-  unknown,
-}
+enum EnforcementReviewStatus { pending, inProgress, completed, unknown }
 
-enum EnforcementReviewDecision {
-  pending,
-  approved,
-  rejected,
-}
+enum EnforcementReviewDecision { pending, approved, rejected }

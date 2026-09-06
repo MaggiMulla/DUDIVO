@@ -6,8 +6,7 @@ import 'package:path_provider/path_provider.dart';
 class ProfileImageService {
   ProfileImageService._();
 
-  static final ProfileImageService instance =
-      ProfileImageService._();
+  static final ProfileImageService instance = ProfileImageService._();
 
   final ImagePicker _picker = ImagePicker();
 
@@ -23,9 +22,7 @@ class ProfileImageService {
       return null;
     }
 
-    return _persist(
-      File(image.path),
-    );
+    return _persist(File(image.path));
   }
 
   Future<String?> takePhoto() async {
@@ -40,33 +37,21 @@ class ProfileImageService {
       return null;
     }
 
-    return _persist(
-      File(image.path),
-    );
+    return _persist(File(image.path));
   }
 
-  Future<String> _persist(
-    File source,
-  ) async {
-    final directory =
-        await getApplicationDocumentsDirectory();
+  Future<String> _persist(File source) async {
+    final directory = await getApplicationDocumentsDirectory();
 
-    final imagesDirectory = Directory(
-      '${directory.path}/profile_images',
-    );
+    final imagesDirectory = Directory('${directory.path}/profile_images');
 
     if (!await imagesDirectory.exists()) {
-      await imagesDirectory.create(
-        recursive: true,
-      );
+      await imagesDirectory.create(recursive: true);
     }
 
-    final extension =
-        source.path.contains('.')
-            ? source.path.substring(
-                source.path.lastIndexOf('.'),
-              )
-            : '.jpg';
+    final extension = source.path.contains('.')
+        ? source.path.substring(source.path.lastIndexOf('.'))
+        : '.jpg';
 
     final destination = File(
       '${imagesDirectory.path}/profile_'
@@ -79,9 +64,7 @@ class ProfileImageService {
     return destination.path;
   }
 
-  Future<void> deleteImage(
-    String? path,
-  ) async {
+  Future<void> deleteImage(String? path) async {
     if (path == null || path.trim().isEmpty) {
       return;
     }

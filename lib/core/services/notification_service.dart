@@ -2,11 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 class NotificationService {
-  static final List<String> _notifications =
-      <String>[];
+  static final List<String> _notifications = <String>[];
 
-  static final FirebaseDatabase _database =
-      FirebaseDatabase.instance;
+  static final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   static void add(String value) {
     final text = value.trim();
@@ -23,18 +21,18 @@ class NotificationService {
       return;
     }
 
-    final ref =
-        _database.ref('notifications/${user.uid}').push();
+    final ref = _database.ref('notifications/${user.uid}').push();
 
-    ref.set(<String, Object?>{
-      'text': text,
-      'createdAt': ServerValue.timestamp,
-      'read': false,
-    }).catchError((_) {});
+    ref
+        .set(<String, Object?>{
+          'text': text,
+          'createdAt': ServerValue.timestamp,
+          'read': false,
+        })
+        .catchError((_) {});
   }
 
-  static List<String> get notifications =>
-      List.unmodifiable(_notifications);
+  static List<String> get notifications => List.unmodifiable(_notifications);
 
   static void clear() {
     _notifications.clear();
@@ -47,10 +45,7 @@ class NotificationService {
       return;
     }
 
-    final snapshot =
-        await _database
-            .ref('notifications/${user.uid}')
-            .get();
+    final snapshot = await _database.ref('notifications/${user.uid}').get();
 
     _notifications.clear();
 
@@ -58,9 +53,7 @@ class NotificationService {
       return;
     }
 
-    final raw = Map<Object?, Object?>.from(
-      snapshot.value as Map,
-    );
+    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
     final values = <MapEntry<int, String>>[];
 
@@ -69,9 +62,7 @@ class NotificationService {
         continue;
       }
 
-      final map = Map<Object?, Object?>.from(
-        entry.value as Map,
-      );
+      final map = Map<Object?, Object?>.from(entry.value as Map);
 
       final text = map['text']?.toString().trim();
 
@@ -79,23 +70,13 @@ class NotificationService {
         continue;
       }
 
-      final timestamp =
-          int.tryParse(
-                map['createdAt']?.toString() ?? '',
-              ) ??
-              0;
+      final timestamp = int.tryParse(map['createdAt']?.toString() ?? '') ?? 0;
 
-      values.add(
-        MapEntry(timestamp, text),
-      );
+      values.add(MapEntry(timestamp, text));
     }
 
-    values.sort(
-      (a, b) => b.key.compareTo(a.key),
-    );
+    values.sort((a, b) => b.key.compareTo(a.key));
 
-    _notifications.addAll(
-      values.map((entry) => entry.value),
-    );
+    _notifications.addAll(values.map((entry) => entry.value));
   }
 }

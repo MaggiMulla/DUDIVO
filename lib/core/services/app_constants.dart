@@ -1,14 +1,9 @@
 class AppConstants {
+  static const appName = 'DUDIVO';
 
-  static const appName =
-      'DUDIVO';
+  static const version = '1.0.0';
 
-  static const version =
-      '1.0.0';
-
-  static const boxName =
-      'dudivo_data';
-
+  static const boxName = 'dudivo_data';
 }
 
 const String circleOwnerLabel = 'Owner';

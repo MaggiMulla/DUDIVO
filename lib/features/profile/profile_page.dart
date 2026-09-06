@@ -9,6 +9,7 @@ import '../../core/models/user_profile.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/founder_service.dart';
 import '../../core/services/profile_service.dart';
+import '../../core/services/visitor_service.dart';
 import '../settings/settings_page.dart';
 import 'widgets/dudivo_profile_badge.dart';
 import 'widgets/profile_header.dart';
@@ -54,10 +55,62 @@ class _ProfilePageState extends State<ProfilePage> {
   String? selectedProfileImagePath;
   bool profileImageChanged = false;
 
+  int _visitorCount = 0;
+  bool _loadingVisitors = false;
+
   @override
   void initState() {
     super.initState();
     load();
+  }
+
+  Future<void> _initializeVisitorTracking(UserProfile current) async {
+    final currentUserId = AuthService.instance.currentUser?.uid;
+
+    final profileId = current.id.trim();
+
+    if (profileId.isEmpty) {
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _loadingVisitors = true;
+      });
+    }
+
+    try {
+      final isOwnProfile = currentUserId != null && currentUserId == profileId;
+
+      if (currentUserId != null && currentUserId.isNotEmpty && !isOwnProfile) {
+        VisitorService.recordVisit(
+          profileUserId: profileId,
+          visitorUserId: currentUserId,
+        );
+      }
+
+      if (isOwnProfile) {
+        await VisitorService.initializeCurrentUser();
+      }
+
+      final records = await VisitorService.loadVisitorsFor(profileId);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _visitorCount = records.length;
+      });
+    } catch (_) {
+      // Visitor tracking must never interrupt profile viewing.
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingVisitors = false;
+        });
+      }
+    }
   }
 
   @override
@@ -77,8 +130,8 @@ class _ProfilePageState extends State<ProfilePage> {
       UserProfile? loaded = widget.initialProfile;
 
       if (loaded == null) {
-        final userId = widget.profileUserId ??
-            AuthService.instance.currentUser?.uid;
+        final userId =
+            widget.profileUserId ?? AuthService.instance.currentUser?.uid;
 
         if (userId == null || userId.trim().isEmpty) {
           return;
@@ -102,17 +155,14 @@ class _ProfilePageState extends State<ProfilePage> {
       }
 
       // Generate a DUDIVO Code only for the signed-in user's own profile.
-      final isOwnProfile =
-          loaded.id == AuthService.instance.currentUser?.uid;
+      final isOwnProfile = loaded.id == AuthService.instance.currentUser?.uid;
 
       var resolvedProfile = loaded;
 
       if (isOwnProfile && loaded.profileCode.trim().isEmpty) {
         final profileCode = _generateProfileCode(loaded.id);
 
-        resolvedProfile = loaded.copyWith(
-          profileCode: profileCode,
-        );
+        resolvedProfile = loaded.copyWith(profileCode: profileCode);
 
         await ProfileService.instance.saveProfile(resolvedProfile);
       }
@@ -122,6 +172,8 @@ class _ProfilePageState extends State<ProfilePage> {
       }
 
       _applyProfile(resolvedProfile);
+
+      await _initializeVisitorTracking(resolvedProfile);
 
       setState(() {
         profile = resolvedProfile;
@@ -195,9 +247,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
 
       final directory = await getApplicationDocumentsDirectory();
-      final avatarDirectory = Directory(
-        '${directory.path}/profile_images',
-      );
+      final avatarDirectory = Directory('${directory.path}/profile_images');
 
       if (!await avatarDirectory.exists()) {
         await avatarDirectory.create(recursive: true);
@@ -207,9 +257,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final filename =
           'avatar_${DateTime.now().millisecondsSinceEpoch}$extension';
 
-      final destination = File(
-        '${avatarDirectory.path}/$filename',
-      );
+      final destination = File('${avatarDirectory.path}/$filename');
 
       await source.copy(destination.path);
 
@@ -476,15 +524,13 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     final username = current.username?.trim() ?? '';
-    final handle = username.isEmpty
-        ? ''
-        : '@${username.replaceFirst('@', '')}';
+    final handle = username.isEmpty ? '' : '@${username.replaceFirst('@', '')}';
 
     final identity = current.founder
         ? 'Founder'
         : current.premium
-            ? 'Premium'
-            : 'Member';
+        ? 'Premium'
+        : 'Member';
 
     final lines = <String>[
       current.displayName,
@@ -494,9 +540,7 @@ class _ProfilePageState extends State<ProfilePage> {
         'DUDIVO Code: ${current.profileCode.trim()}',
     ];
 
-    await Clipboard.setData(
-      ClipboardData(text: lines.join('\n')),
-    );
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
 
     if (!mounted) {
       return;
@@ -559,16 +603,10 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _profileBadge(UserProfile current, {double size = 38}) {
     if (current.founder) {
-      return DudivoProfileBadge(
-        style: 'founder',
-        size: size,
-      );
+      return DudivoProfileBadge(style: 'founder', size: size);
     }
 
-    return DudivoProfileBadge(
-      style: _badgeStyleFor(current),
-      size: size,
-    );
+    return DudivoProfileBadge(style: _badgeStyleFor(current), size: size);
   }
 
   @override
@@ -589,8 +627,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final theme = Theme.of(context);
     final profileCode = current.profileCode.trim();
 
-    final isOwnProfile =
-        current.id == AuthService.instance.currentUser?.uid;
+    final isOwnProfile = current.id == AuthService.instance.currentUser?.uid;
 
     final canEdit = widget.editable && isOwnProfile;
 
@@ -645,7 +682,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           : '@${current.username!.replaceFirst('@', '')}',
                       profileImagePath: current.profileImagePath,
                       onLongPress: _copyProfileCode,
-                                            badge: _profileBadge(current),
+                      badge: _profileBadge(current),
                     ),
                     const SizedBox(height: 18),
                     if (FounderService.instance.isFounder(current)) ...[
@@ -667,6 +704,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       online: current.isOnline,
                       availableForCalls: current.availableForCalls,
                     ),
+                    _buildVisitorsCard(current),
+                    const SizedBox(height: 16),
                     if (current.founder) ...[
                       const SizedBox(height: 16),
                       const _FounderIdentityCard(),
@@ -764,7 +803,8 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 10),
                     _BadgesCard(
                       badges: _resolvedBadges(current),
-                      premium: current.premium ||
+                      premium:
+                          current.premium ||
                           FounderService.instance.isFounder(current),
                     ),
                     if (canEdit) ...[
@@ -798,16 +838,74 @@ class _ProfilePageState extends State<ProfilePage> {
     return FounderService.instance.resolvedBadges(current);
   }
 
+  Widget _buildVisitorsCard(UserProfile current) {
+    final isOwnProfile = current.id == AuthService.instance.currentUser?.uid;
+
+    if (!isOwnProfile) {
+      return const SizedBox.shrink();
+    }
+
+    return _InfoCard(
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Theme.of(
+                context,
+              ).colorScheme.primary.withValues(alpha: 0.12),
+            ),
+            child: Icon(
+              Icons.visibility_outlined,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Profile visitors',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _visitorCount == 0
+                      ? 'No visitors yet'
+                      : '$_visitorCount ${_visitorCount == 1 ? 'person has' : 'people have'} visited your profile',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          if (_loadingVisitors)
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Icon(
+              Icons.visibility_rounded,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFounderIdentityCard(UserProfile current) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFFFFC107),
-            Color(0xFFFF8F00),
-          ],
+          colors: [Color(0xFFFFC107), Color(0xFFFF8F00)],
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
@@ -820,10 +918,7 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: Row(
         children: [
-          const DudivoProfileBadge(
-            style: 'founder',
-            size: 48,
-          ),
+          const DudivoProfileBadge(style: 'founder', size: 48),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -840,10 +935,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 const SizedBox(height: 4),
                 Text(
                   FounderService.instance.identityDescription(current),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    height: 1.35,
-                  ),
+                  style: const TextStyle(color: Colors.white, height: 1.35),
                 ),
               ],
             ),
@@ -857,8 +949,6 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
-
-
 
   Widget _buildEditor(BuildContext context, UserProfile current) {
     return ListView(
@@ -877,7 +967,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     : '@${usernameController.text.replaceFirst('@', '')}',
                 profileImagePath: selectedProfileImagePath,
                 onTap: _showProfilePictureOptions,
-                                badge: _profileBadge(current, size: 34),
+                badge: _profileBadge(current, size: 34),
               ),
               Positioned(
                 right: -4,
@@ -1254,10 +1344,7 @@ class _FounderIdentityCard extends StatelessWidget {
                 color: scheme.tertiary,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                Icons.auto_awesome_rounded,
-                color: scheme.onTertiary,
-              ),
+              child: Icon(Icons.auto_awesome_rounded, color: scheme.onTertiary),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1267,23 +1354,20 @@ class _FounderIdentityCard extends StatelessWidget {
                   Text(
                     'DUDIVO Founder',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                        ),
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     'Recognised as part of the founding DUDIVO community.',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onTertiaryContainer,
-                        ),
+                      color: scheme.onTertiaryContainer,
+                    ),
                   ),
                 ],
               ),
             ),
-            Icon(
-              Icons.verified_rounded,
-              color: scheme.tertiary,
-            ),
+            Icon(Icons.verified_rounded, color: scheme.tertiary),
           ],
         ),
       ),

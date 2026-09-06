@@ -33,6 +33,13 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
   final repository = AppRepository.instance;
 
   _AppStage stage = _AppStage.starting;
+
+  /// The destination selected during startup initialization.
+  ///
+  /// The DUDIVO intro animation is always shown first. Initialization decides
+  /// where the user goes after the animation completes.
+  _AppStage _startupDestination = _AppStage.login;
+
   String _pendingPhoneNumber = '';
 
   @override
@@ -43,32 +50,43 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
 
   Future<void> _initialize() async {
     try {
-      debugPrint('DUDIVO App: FirebaseBootstrap.initialize starting');
+      debugPrint(
+        'DUDIVO App: FirebaseBootstrap.initialize starting',
+      );
 
-      // Firebase MUST be completely initialized before any Firebase API
-      // such as FirebaseAuth.instance is accessed.
-      await FirebaseBootstrap.initialize().timeout(const Duration(seconds: 12));
+      // Firebase MUST be initialized before FirebaseAuth is accessed.
+      await FirebaseBootstrap.initialize().timeout(
+        const Duration(seconds: 12),
+      );
 
-      debugPrint('DUDIVO App: FirebaseBootstrap.initialize complete');
+      debugPrint(
+        'DUDIVO App: FirebaseBootstrap.initialize complete',
+      );
 
       if (!mounted) return;
 
       final user = FirebaseAuth.instance.currentUser;
 
-      debugPrint('DUDIVO App: currentUser = ${user?.uid ?? 'null'}');
+      debugPrint(
+        'DUDIVO App: currentUser = ${user?.uid ?? 'null'}',
+      );
 
       if (user == null) {
-        debugPrint('DUDIVO App: no authenticated user -> intro');
+        _startupDestination = _AppStage.login;
 
         if (!mounted) return;
 
+        // Always show the DUDIVO startup animation.
         setState(() {
           stage = _AppStage.intro;
         });
+
         return;
       }
 
-      debugPrint('DUDIVO App: loading profile for ${user.uid}');
+      debugPrint(
+        'DUDIVO App: loading profile for ${user.uid}',
+      );
 
       final profile = await ProfileService.instance
           .getProfile(user.uid)
@@ -81,35 +99,55 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
 
       if (!mounted) return;
 
+      if (profile != null) {
+        _startupDestination = _AppStage.main;
+      } else {
+        _pendingPhoneNumber = user.phoneNumber ?? '';
+        _startupDestination = _AppStage.accountSetup;
+      }
+
+      // The intro is a startup experience, not first-time onboarding.
+      // It appears on every fresh app launch.
       setState(() {
-        if (profile != null) {
-          stage = _AppStage.main;
-        } else {
-          _pendingPhoneNumber = user.phoneNumber ?? '';
-          stage = _AppStage.accountSetup;
-        }
+        stage = _AppStage.intro;
       });
 
-      debugPrint('DUDIVO App: startup stage -> ${stage.name}');
+      debugPrint(
+        'DUDIVO App: startup destination -> '
+        '${_startupDestination.name}',
+      );
     } catch (error, stackTrace) {
-      debugPrint('DUDIVO App: startup initialization failed -> $error');
-      debugPrintStack(stackTrace: stackTrace);
+      debugPrint(
+        'DUDIVO App: startup initialization failed -> $error',
+      );
+
+      debugPrintStack(
+        stackTrace: stackTrace,
+      );
 
       if (!mounted) return;
 
+      // Even if initialization fails, preserve the branded startup animation
+      // and safely continue to authentication afterwards.
+      _startupDestination = _AppStage.login;
+
       setState(() {
-        stage = _AppStage.login;
+        stage = _AppStage.intro;
       });
 
-      debugPrint('DUDIVO App: startup fallback -> login');
+      debugPrint(
+        'DUDIVO App: startup fallback -> intro -> login',
+      );
     }
   }
 
   void finishIntro() {
     if (!mounted) return;
 
+    // Startup initialization already determined the destination while the
+    // branded DUDIVO animation was being prepared.
     setState(() {
-      stage = repository.isLoggedIn ? _AppStage.main : _AppStage.login;
+      stage = _startupDestination;
     });
   }
 

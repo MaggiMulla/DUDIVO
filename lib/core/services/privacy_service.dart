@@ -7,8 +7,7 @@ class PrivacyService {
   static bool showOnlineStatus = true;
   static bool allowMessages = true;
 
-  static final Set<String> _blockedUsers =
-      <String>{};
+  static final Set<String> _blockedUsers = <String>{};
 
   static bool isBlocked(String userId) {
     final id = userId.trim();
@@ -29,14 +28,10 @@ class PrivacyService {
 
     _blockedUsers.add(id);
 
-    final user =
-        FirebaseAuth.instance.currentUser;
+    final user = FirebaseAuth.instance.currentUser;
 
     if (user != null) {
-      BlockService.block(
-        user.uid,
-        id,
-      );
+      BlockService.block(user.uid, id);
     }
   }
 
@@ -49,21 +44,15 @@ class PrivacyService {
 
     _blockedUsers.remove(id);
 
-    final user =
-        FirebaseAuth.instance.currentUser;
+    final user = FirebaseAuth.instance.currentUser;
 
     if (user != null) {
-      BlockService.unblock(
-        user.uid,
-        id,
-      );
+      BlockService.unblock(user.uid, id);
     }
   }
 
   static List<String> get blockedUsers =>
-      List.unmodifiable(
-        _blockedUsers.toList(),
-      );
+      List.unmodifiable(_blockedUsers.toList());
 
   static void clearBlockedUsers() {
     _blockedUsers.clear();
@@ -77,8 +66,7 @@ class PrivacyService {
   }
 
   static Future<void> initializeCurrentUser() async {
-    final user =
-        FirebaseAuth.instance.currentUser;
+    final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
       return;
@@ -88,8 +76,6 @@ class PrivacyService {
 
     _blockedUsers
       ..clear()
-      ..addAll(
-        BlockService.allFor(user.uid),
-      );
+      ..addAll(BlockService.allFor(user.uid));
   }
 }

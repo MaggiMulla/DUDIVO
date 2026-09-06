@@ -1,11 +1,4 @@
-enum PulseType {
-  activity,
-  notification,
-  circle,
-  social,
-  achievement,
-  system,
-}
+enum PulseType { activity, notification, circle, social, achievement, system }
 
 class PulseItem {
   final String id;
@@ -31,6 +24,21 @@ class PulseItem {
 
   final DateTime createdAt;
   final bool read;
+
+  /// Normalized action used by Pulse deep-link routing.
+  String get action => data['action']?.toString().trim().toLowerCase() ?? '';
+
+  /// Optional explicit destination independent of actor identity.
+  String get destination =>
+      data['destination']?.toString().trim().toLowerCase() ?? '';
+
+  bool get hasRoomDestination =>
+      destination == 'room' ||
+      destination == 'circle' ||
+      (roomId?.trim().isNotEmpty ?? false);
+
+  bool get hasProfileDestination =>
+      destination == 'profile' || (actorId?.trim().isNotEmpty ?? false);
 
   const PulseItem({
     required this.id,
@@ -93,10 +101,7 @@ class PulseItem {
     };
   }
 
-  factory PulseItem.fromMap(
-    String id,
-    Map<Object?, Object?> map,
-  ) {
+  factory PulseItem.fromMap(String id, Map<Object?, Object?> map) {
     final rawType = map['type']?.toString();
 
     final type = PulseType.values.firstWhere(
@@ -108,12 +113,7 @@ class PulseItem {
 
     final data = rawData is Map
         ? Map<String, dynamic>.from(
-            rawData.map(
-              (key, value) => MapEntry(
-                key.toString(),
-                value,
-              ),
-            ),
+            rawData.map((key, value) => MapEntry(key.toString(), value)),
           )
         : <String, dynamic>{};
 

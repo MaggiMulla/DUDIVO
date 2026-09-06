@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/call_request.dart';
+import 'safety_service.dart';
 
 /// Firebase-backed call request lifecycle.
 ///
@@ -59,6 +60,15 @@ class CallRequestService {
   /// Creates a new pending call request.
   Future<void> publish(CallRequest request) async {
     _validateRequest(request);
+
+    if (!SafetyService.instance.canInteract(
+      firstUserId: request.fromUserId,
+      secondUserId: request.toUserId,
+    )) {
+      throw StateError(
+        'Call requests are unavailable because one of these users has been blocked.',
+      );
+    }
 
     if (request.status != CallRequestStatus.pending) {
       throw StateError('Only pending call requests can be published.');

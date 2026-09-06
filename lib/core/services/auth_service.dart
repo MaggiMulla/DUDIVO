@@ -12,7 +12,6 @@ class AuthService {
     defaultValue: '',
   );
 
-
   AuthService._();
 
   static final AuthService instance = AuthService._();
@@ -22,8 +21,7 @@ class AuthService {
   Future<void>? _googleSignInInitialization;
 
   Future<void> _ensureGoogleSignInInitialized() {
-    return _googleSignInInitialization ??=
-        GoogleSignIn.instance.initialize();
+    return _googleSignInInitialization ??= GoogleSignIn.instance.initialize();
   }
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -49,9 +47,7 @@ class AuthService {
   Future<UserCredential> addAccountWithCredential(
     AuthCredential credential,
   ) async {
-    final result = await _auth.signInWithCredential(
-      credential,
-    );
+    final result = await _auth.signInWithCredential(credential);
 
     await SessionService.saveCurrentAccount();
 
@@ -61,28 +57,22 @@ class AuthService {
   Future<UserCredential> addAccountWithGoogle() async {
     await _ensureGoogleSignInInitialized();
 
-    final googleUser =
-        await GoogleSignIn.instance.authenticate();
+    final googleUser = await GoogleSignIn.instance.authenticate();
 
     final googleAuth = googleUser.authentication;
     final idToken = googleAuth.idToken;
 
     if (idToken == null || idToken.isEmpty) {
-      throw StateError(
-        'Google Sign-In did not return an ID token.',
-      );
+      throw StateError('Google Sign-In did not return an ID token.');
     }
 
-    final credential = GoogleAuthProvider.credential(
-      idToken: idToken,
-    );
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
 
     return addAccountWithCredential(credential);
   }
 
   Future<UserCredential> addAccountWithApple() async {
-    final appleCredential =
-        await SignInWithApple.getAppleIDCredential(
+    final appleCredential = await SignInWithApple.getAppleIDCredential(
       scopes: const [
         AppleIDAuthorizationScopes.email,
         AppleIDAuthorizationScopes.fullName,
@@ -92,9 +82,7 @@ class AuthService {
     final identityToken = appleCredential.identityToken;
 
     if (identityToken == null || identityToken.isEmpty) {
-      throw StateError(
-        'Apple Sign-In did not return an identity token.',
-      );
+      throw StateError('Apple Sign-In did not return an identity token.');
     }
 
     final credential = OAuthProvider('apple.com').credential(
@@ -115,8 +103,7 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final credential =
-        await _auth.signInWithEmailAndPassword(
+    final credential = await _auth.signInWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
@@ -144,8 +131,7 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    final credential =
-        await _auth.createUserWithEmailAndPassword(
+    final credential = await _auth.createUserWithEmailAndPassword(
       email: email.trim(),
       password: password,
     );
@@ -157,13 +143,11 @@ class AuthService {
 
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
-    required void Function(String verificationId, int? resendToken)
-        onCodeSent,
+    required void Function(String verificationId, int? resendToken) onCodeSent,
     required void Function(FirebaseAuthException error) onVerificationFailed,
     required void Function(PhoneAuthCredential credential)
-        onVerificationCompleted,
-    required void Function(String verificationId)
-        onCodeAutoRetrievalTimeout,
+    onVerificationCompleted,
+    required void Function(String verificationId) onCodeAutoRetrievalTimeout,
     int? forceResendingToken,
     Duration timeout = const Duration(seconds: 60),
   }) {
@@ -219,19 +203,12 @@ class AuthService {
     final idToken = await user.getIdToken(true);
 
     if (idToken == null || idToken.trim().isEmpty) {
-      throw StateError(
-        'Unable to obtain a Firebase authentication token.',
-      );
+      throw StateError('Unable to obtain a Firebase authentication token.');
     }
 
-    final base = authApiBaseUrl.trim().replaceFirst(
-      RegExp(r'/+$'),
-      '',
-    );
+    final base = authApiBaseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
 
-    final uri = Uri.parse(
-      '$base/auth/logout-all-devices',
-    );
+    final uri = Uri.parse('$base/auth/logout-all-devices');
 
     late final http.Response response;
 
@@ -244,9 +221,7 @@ class AuthService {
         },
       );
     } catch (error) {
-      throw StateError(
-        'Could not contact the authentication server: $error',
-      );
+      throw StateError('Could not contact the authentication server: $error');
     }
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -284,28 +259,22 @@ class AuthService {
   Future<UserCredential> signInWithGoogle() async {
     await _ensureGoogleSignInInitialized();
 
-    final googleUser =
-        await GoogleSignIn.instance.authenticate();
+    final googleUser = await GoogleSignIn.instance.authenticate();
 
     final googleAuth = googleUser.authentication;
     final idToken = googleAuth.idToken;
 
     if (idToken == null || idToken.isEmpty) {
-      throw StateError(
-        'Google Sign-In did not return an ID token.',
-      );
+      throw StateError('Google Sign-In did not return an ID token.');
     }
 
-    final credential = GoogleAuthProvider.credential(
-      idToken: idToken,
-    );
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
 
     return _auth.signInWithCredential(credential);
   }
 
   Future<UserCredential> signInWithApple() async {
-    final appleCredential =
-        await SignInWithApple.getAppleIDCredential(
+    final appleCredential = await SignInWithApple.getAppleIDCredential(
       scopes: const [
         AppleIDAuthorizationScopes.email,
         AppleIDAuthorizationScopes.fullName,
@@ -315,9 +284,7 @@ class AuthService {
     final identityToken = appleCredential.identityToken;
 
     if (identityToken == null || identityToken.isEmpty) {
-      throw StateError(
-        'Apple Sign-In did not return an identity token.',
-      );
+      throw StateError('Apple Sign-In did not return an identity token.');
     }
 
     final credential = OAuthProvider('apple.com').credential(
@@ -347,27 +314,19 @@ class AuthService {
   }
 
   bool get hasEmailProvider {
-    return hasLinkedProvider(
-      EmailAuthProvider.PROVIDER_ID,
-    );
+    return hasLinkedProvider(EmailAuthProvider.PROVIDER_ID);
   }
 
   bool get hasGoogleProvider {
-    return hasLinkedProvider(
-      GoogleAuthProvider.PROVIDER_ID,
-    );
+    return hasLinkedProvider(GoogleAuthProvider.PROVIDER_ID);
   }
 
   bool get hasAppleProvider {
-    return hasLinkedProvider(
-      'apple.com',
-    );
+    return hasLinkedProvider('apple.com');
   }
 
   bool get hasPhoneProvider {
-    return hasLinkedProvider(
-      PhoneAuthProvider.PROVIDER_ID,
-    );
+    return hasLinkedProvider(PhoneAuthProvider.PROVIDER_ID);
   }
 
   Future<UserCredential> linkGoogle() async {
@@ -379,21 +338,16 @@ class AuthService {
 
     await _ensureGoogleSignInInitialized();
 
-    final googleUser =
-        await GoogleSignIn.instance.authenticate();
+    final googleUser = await GoogleSignIn.instance.authenticate();
 
     final googleAuth = googleUser.authentication;
     final idToken = googleAuth.idToken;
 
     if (idToken == null || idToken.isEmpty) {
-      throw StateError(
-        'Google Sign-In did not return an ID token.',
-      );
+      throw StateError('Google Sign-In did not return an ID token.');
     }
 
-    final credential = GoogleAuthProvider.credential(
-      idToken: idToken,
-    );
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
 
     return user.linkWithCredential(credential);
   }
@@ -405,8 +359,7 @@ class AuthService {
       throw StateError('No signed-in user.');
     }
 
-    final appleCredential =
-        await SignInWithApple.getAppleIDCredential(
+    final appleCredential = await SignInWithApple.getAppleIDCredential(
       scopes: const [
         AppleIDAuthorizationScopes.email,
         AppleIDAuthorizationScopes.fullName,
@@ -416,9 +369,7 @@ class AuthService {
     final identityToken = appleCredential.identityToken;
 
     if (identityToken == null || identityToken.isEmpty) {
-      throw StateError(
-        'Apple Sign-In did not return an identity token.',
-      );
+      throw StateError('Apple Sign-In did not return an identity token.');
     }
 
     final credential = OAuthProvider('apple.com').credential(
@@ -449,14 +400,10 @@ class AuthService {
 
   Future<void> startPhoneLinkVerification({
     required String phoneNumber,
-    required void Function(String verificationId)
-        onCodeSent,
-    required void Function(FirebaseAuthException error)
-        onVerificationFailed,
-    void Function(PhoneAuthCredential credential)?
-        onVerificationCompleted,
-    void Function(String verificationId)?
-        onCodeAutoRetrievalTimeout,
+    required void Function(String verificationId) onCodeSent,
+    required void Function(FirebaseAuthException error) onVerificationFailed,
+    void Function(PhoneAuthCredential credential)? onVerificationCompleted,
+    void Function(String verificationId)? onCodeAutoRetrievalTimeout,
   }) async {
     final user = currentUser;
 
@@ -466,23 +413,16 @@ class AuthService {
 
     await _auth.verifyPhoneNumber(
       phoneNumber: phoneNumber.trim(),
-      verificationCompleted:
-          onVerificationCompleted ?? (_) {},
+      verificationCompleted: onVerificationCompleted ?? (_) {},
       verificationFailed: onVerificationFailed,
-      codeSent: (
-        String verificationId,
-        int? forceResendingToken,
-      ) {
+      codeSent: (String verificationId, int? forceResendingToken) {
         onCodeSent(verificationId);
       },
-      codeAutoRetrievalTimeout:
-          onCodeAutoRetrievalTimeout ?? (_) {},
+      codeAutoRetrievalTimeout: onCodeAutoRetrievalTimeout ?? (_) {},
     );
   }
 
-  Future<UserCredential> linkCredential(
-    AuthCredential credential,
-  ) async {
+  Future<UserCredential> linkCredential(AuthCredential credential) async {
     final user = currentUser;
 
     if (user == null) {
@@ -504,7 +444,6 @@ class AuthService {
     return user.reauthenticateWithCredential(credential);
   }
 
-
   Future<void> unlinkProvider(String providerId) async {
     final user = currentUser;
 
@@ -519,18 +458,14 @@ class AuthService {
     }
 
     if (providers.length <= 1) {
-      throw StateError(
-        'Cannot remove the only sign-in method on the account.',
-      );
+      throw StateError('Cannot remove the only sign-in method on the account.');
     }
 
     await user.unlink(providerId);
   }
 
   Future<void> sendPasswordReset(String email) {
-    return _auth.sendPasswordResetEmail(
-      email: email.trim(),
-    );
+    return _auth.sendPasswordResetEmail(email: email.trim());
   }
 
   bool get isEmailVerified {
@@ -557,9 +492,7 @@ class AuthService {
     }
 
     if (user.email == null || user.email!.trim().isEmpty) {
-      throw StateError(
-        'This account does not have an email address.',
-      );
+      throw StateError('This account does not have an email address.');
     }
 
     if (user.emailVerified) {
@@ -622,9 +555,7 @@ class AuthService {
       password: password,
     );
 
-    return user.reauthenticateWithCredential(
-      credential,
-    );
+    return user.reauthenticateWithCredential(credential);
   }
 
   Future<UserCredential> reauthenticateWithGoogle() async {
@@ -636,25 +567,18 @@ class AuthService {
 
     await _ensureGoogleSignInInitialized();
 
-    final googleUser =
-        await GoogleSignIn.instance.authenticate();
+    final googleUser = await GoogleSignIn.instance.authenticate();
 
     final googleAuth = googleUser.authentication;
     final idToken = googleAuth.idToken;
 
     if (idToken == null || idToken.isEmpty) {
-      throw StateError(
-        'Google Sign-In did not return an ID token.',
-      );
+      throw StateError('Google Sign-In did not return an ID token.');
     }
 
-    final credential = GoogleAuthProvider.credential(
-      idToken: idToken,
-    );
+    final credential = GoogleAuthProvider.credential(idToken: idToken);
 
-    return user.reauthenticateWithCredential(
-      credential,
-    );
+    return user.reauthenticateWithCredential(credential);
   }
 
   Future<UserCredential> reauthenticateWithApple() async {
@@ -664,8 +588,7 @@ class AuthService {
       throw StateError('No signed-in user.');
     }
 
-    final appleCredential =
-        await SignInWithApple.getAppleIDCredential(
+    final appleCredential = await SignInWithApple.getAppleIDCredential(
       scopes: const [
         AppleIDAuthorizationScopes.email,
         AppleIDAuthorizationScopes.fullName,
@@ -675,9 +598,7 @@ class AuthService {
     final identityToken = appleCredential.identityToken;
 
     if (identityToken == null || identityToken.isEmpty) {
-      throw StateError(
-        'Apple Sign-In did not return an identity token.',
-      );
+      throw StateError('Apple Sign-In did not return an identity token.');
     }
 
     final credential = OAuthProvider('apple.com').credential(
@@ -685,9 +606,7 @@ class AuthService {
       accessToken: appleCredential.authorizationCode,
     );
 
-    return user.reauthenticateWithCredential(
-      credential,
-    );
+    return user.reauthenticateWithCredential(credential);
   }
 
   Future<UserCredential> reauthenticateWithPhoneCredential(
@@ -699,9 +618,7 @@ class AuthService {
       throw StateError('No signed-in user.');
     }
 
-    return user.reauthenticateWithCredential(
-      credential,
-    );
+    return user.reauthenticateWithCredential(credential);
   }
 
   Future<UserCredential> reauthenticateWithPhone({
@@ -713,9 +630,7 @@ class AuthService {
       smsCode: smsCode.trim(),
     );
 
-    return reauthenticateWithPhoneCredential(
-      credential,
-    );
+    return reauthenticateWithPhoneCredential(credential);
   }
 
   Future<UserCredential> reauthenticateWithLinkedProvider(
@@ -763,32 +678,29 @@ class AuthService {
     return error.code == 'requires-recent-login';
   }
 
-    /// Permanently deletes the currently signed-in Firebase account.
-    ///
-    /// Firebase requires recent authentication for this sensitive
-    /// operation. If the user's session is too old, Firebase throws
-    /// `requires-recent-login`; the caller can then use one of the
-    /// existing reauthentication methods before trying again.
-    Future<void> deleteAccount() async {
-      final user = currentUser;
+  /// Permanently deletes the currently signed-in Firebase account.
+  ///
+  /// Firebase requires recent authentication for this sensitive
+  /// operation. If the user's session is too old, Firebase throws
+  /// `requires-recent-login`; the caller can then use one of the
+  /// existing reauthentication methods before trying again.
+  Future<void> deleteAccount() async {
+    final user = currentUser;
 
-      if (user == null) {
-        throw StateError('No signed-in user.');
-      }
-
-      try {
-        await user.delete();
-      } on FirebaseAuthException catch (error) {
-        if (error.code == 'requires-recent-login') {
-          rethrow;
-        }
-
-        throw StateError(
-          authenticationMethodErrorMessage(error),
-        );
-      }
+    if (user == null) {
+      throw StateError('No signed-in user.');
     }
 
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'requires-recent-login') {
+        rethrow;
+      }
+
+      throw StateError(authenticationMethodErrorMessage(error));
+    }
+  }
 
   // ==========================================================
   // POINT 5 — CHANGE AUTHENTICATION METHOD
@@ -834,9 +746,7 @@ class AuthService {
   /// This keeps Google, Apple, phone and password reauthentication
   /// centralized while allowing the UI to obtain provider credentials
   /// using the appropriate SDK.
-  Future<UserCredential> reauthenticate(
-    AuthCredential credential,
-  ) async {
+  Future<UserCredential> reauthenticate(AuthCredential credential) async {
     final user = _auth.currentUser;
 
     if (user == null) {
@@ -895,9 +805,7 @@ class AuthService {
     }
 
     if (password.length < 6) {
-      throw ArgumentError(
-        'Password must contain at least 6 characters.',
-      );
+      throw ArgumentError('Password must contain at least 6 characters.');
     }
 
     final credential = EmailAuthProvider.credential(
@@ -908,10 +816,7 @@ class AuthService {
     return linkAuthenticationCredential(credential);
   }
 
-
-    
-
-/// Change the password of the existing email/password provider.
+  /// Change the password of the existing email/password provider.
   ///
   /// Firebase may require recent authentication. In that case the
   /// caller should catch FirebaseAuthException with
@@ -924,9 +829,7 @@ class AuthService {
     }
 
     if (newPassword.length < 6) {
-      throw ArgumentError(
-        'Password must contain at least 6 characters.',
-      );
+      throw ArgumentError('Password must contain at least 6 characters.');
     }
 
     if (!hasLinkedProvider('password')) {
@@ -964,9 +867,7 @@ class AuthService {
   ///
   /// The operation is rejected when it would leave the account
   /// without any authentication method.
-  Future<User> unlinkAuthenticationProvider(
-    String providerId,
-  ) async {
+  Future<User> unlinkAuthenticationProvider(String providerId) async {
     final user = _auth.currentUser;
 
     if (user == null) {
@@ -982,9 +883,7 @@ class AuthService {
     final providers = linkedProviderIds;
 
     if (!providers.contains(provider)) {
-      throw StateError(
-        'Authentication provider "$provider" is not linked.',
-      );
+      throw StateError('Authentication provider "$provider" is not linked.');
     }
 
     if (providers.length <= 1) {
@@ -1023,9 +922,7 @@ class AuthService {
   }
 
   /// Converts provider/linking errors into user-friendly messages.
-  String authenticationMethodErrorMessage(
-    FirebaseAuthException error,
-  ) {
+  String authenticationMethodErrorMessage(FirebaseAuthException error) {
     switch (error.code) {
       case 'provider-already-linked':
         return 'This authentication method is already linked to your DUDIVO account.';
@@ -1058,8 +955,7 @@ class AuthService {
         return 'Network connection failed. Try again.';
 
       default:
-        return error.message ??
-            'Could not change the authentication method.';
+        return error.message ?? 'Could not change the authentication method.';
     }
   }
 
@@ -1107,5 +1003,4 @@ class AuthService {
     await reauthenticate(credential);
     return operation();
   }
-
 }

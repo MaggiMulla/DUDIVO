@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/circle_governance.dart';
 import '../../../core/services/circle_governance_service.dart';
+import '../../../core/services/safety_service.dart';
 
 class CircleUserActionSheet extends StatelessWidget {
   final String roomId;
@@ -32,6 +33,7 @@ class CircleUserActionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final governance = CircleGovernanceService.instance;
+    final safety = SafetyService.instance;
 
     final authority = governance.authority(roomId: roomId, userId: actorId);
 
@@ -44,6 +46,8 @@ class CircleUserActionSheet extends StatelessWidget {
       roomId: roomId,
       userId: actorId,
     );
+
+    final blocked = safety.isBlocked(actorId, targetUserId);
 
     return SafeArea(
       child: Wrap(
@@ -58,6 +62,43 @@ class CircleUserActionSheet extends StatelessWidget {
             title: const Text('Circle Story'),
             onTap: () => Navigator.pop(context),
           ),
+          const Divider(),
+
+          ListTile(
+            leading: Icon(
+              blocked ? Icons.person_add_alt_1_outlined : Icons.block_outlined,
+            ),
+            title: Text(blocked ? 'Unblock User' : 'Block User'),
+            onTap: () {
+              if (blocked) {
+                safety.unblock(actorId, targetUserId);
+              } else {
+                safety.block(actorId, targetUserId);
+              }
+
+              Navigator.pop(context);
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    blocked
+                        ? '$targetUserName has been unblocked.'
+                        : '$targetUserName has been blocked.',
+                  ),
+                ),
+              );
+            },
+          ),
+
+          ListTile(
+            leading: const Icon(Icons.flag_outlined),
+            title: const Text('Report User'),
+            onTap: () {
+              Navigator.pop(context);
+
+              _reportDialog(context, safety: safety);
+            },
+          ),
 
           if (canSessionModerate && targetOnPanel)
             ListTile(
@@ -71,7 +112,6 @@ class CircleUserActionSheet extends StatelessWidget {
 
           if (canPermanentModerate) ...[
             const Divider(),
-
             ListTile(
               leading: const Icon(Icons.volume_off_outlined),
               title: const Text('Revoke Participation'),
@@ -94,7 +134,6 @@ class CircleUserActionSheet extends StatelessWidget {
                 );
               },
             ),
-
             ListTile(
               leading: const Icon(Icons.block_outlined),
               title: const Text('Ban from Circle'),
@@ -141,6 +180,145 @@ class CircleUserActionSheet extends StatelessWidget {
     );
   }
 
+  void _reportDialog(BuildContext context, {required SafetyService safety}) {
+    String selectedReason = SafetyService.reportReasons.first;
+    final detailsController = TextEditingController();
+    var submitting = false;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (builderContext, setState) {
+          return AlertDialog(
+            title: Text('REPORT $targetUserName'.toUpperCase()),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedReason,
+                    decoration: const InputDecoration(labelText: 'Reason'),
+                    items: SafetyService.reportReasons
+                        .map(
+                          (reason) => DropdownMenuItem<String>(
+                            value: reason,
+                            child: Text(_reasonLabel(reason)),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: submitting
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              setState(() {
+                                selectedReason = value;
+                              });
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: detailsController,
+                    enabled: !submitting,
+                    maxLines: 4,
+                    maxLength: 2000,
+                    decoration: const InputDecoration(
+                      labelText: 'Details (optional)',
+                      hintText: 'Tell us what happened...',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: submitting
+                    ? null
+                    : () => Navigator.pop(dialogContext),
+                child: const Text('CANCEL'),
+              ),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        setState(() {
+                          submitting = true;
+                        });
+
+                        try {
+                          await safety.reportCircleUser(
+                            userId: actorId,
+                            reportedUserId: targetUserId,
+                            reason: selectedReason,
+                            roomId: roomId,
+                            roomName: roomName,
+                            details: detailsController.text,
+                          );
+
+                          if (!builderContext.mounted) {
+                            return;
+                          }
+
+                          Navigator.pop(builderContext);
+
+                          if (!context.mounted) {
+                            return;
+                          }
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Report submitted. Thank you for helping keep DUDIVO safe.',
+                              ),
+                            ),
+                          );
+                        } catch (error) {
+                          if (!builderContext.mounted) {
+                            return;
+                          }
+
+                          setState(() {
+                            submitting = false;
+                          });
+
+                          ScaffoldMessenger.of(builderContext).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                error.toString().replaceFirst(
+                                  'Exception: ',
+                                  '',
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                child: submitting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('SUBMIT REPORT'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static String _reasonLabel(String reason) {
+    return reason
+        .split('_')
+        .map(
+          (part) => part.isEmpty
+              ? part
+              : '${part[0].toUpperCase()}${part.substring(1)}',
+        )
+        .join(' ');
+  }
+
   void _reasonDialog(
     BuildContext context, {
     required String title,
@@ -171,7 +349,9 @@ class CircleUserActionSheet extends StatelessWidget {
             onPressed: () {
               final reason = controller.text.trim();
 
-              if (reason.isEmpty) return;
+              if (reason.isEmpty) {
+                return;
+              }
 
               onConfirm(reason);
               Navigator.pop(context);

@@ -92,7 +92,9 @@ class CircleIdentityCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: scheme.outlineVariant.withValues(alpha: .45)),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: .45),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
