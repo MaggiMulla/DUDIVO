@@ -50,6 +50,25 @@ jobs:
             echo "DUDIVO BUILD FAILURE SUMMARY"
             echo "=================================================="
 
+            grep -nEi "FAILURE:|What went wrong|Execution failed|Caused by:|Exception|Error:|e: |compileReleaseKotlin|Kotlin compiler|InvocationTargetException" build.log | tail -n 300 || true
+
+            echo ""
+            echo "=================================================="
+            echo "LAST 500 BUILD LOG LINES"
+            echo "=================================================="
+
+            tail -n 500 build.log || true
+
+            exit "$BUILD_STATUS"
+          fi 2>&1 | tee build.log
+          BUILD_STATUS=${PIPESTATUS[0]}
+
+          if [ "$BUILD_STATUS" -ne 0 ]; then
+            echo ""
+            echo "=================================================="
+            echo "DUDIVO BUILD FAILURE SUMMARY"
+            echo "=================================================="
+
             grep -nEi \
               "FAILURE:|What went wrong|Execution failed|Caused by:|Exception|Error:|e: |compileReleaseKotlin|Kotlin compiler|InvocationTargetException" \
               build.log | tail -n 300 || true
