@@ -63,6 +63,35 @@ jobs:
 
             tail -n 500 build.log || true
 
+            echo ""
+            echo "=================================================="
+            echo "FIREBASE DATABASE KOTLIN STACKTRACE"
+            echo "=================================================="
+
+            cd android
+
+            ./gradlew :firebase_database:compileReleaseKotlin \
+              --stacktrace \
+              --info \
+              --no-daemon \
+              --max-workers=1 2>&1 | tee ../firebase_kotlin_error.log || true
+
+            cd ..
+
+            echo ""
+            echo "=================================================="
+            echo "FILTERED FIREBASE KOTLIN ERROR"
+            echo "=================================================="
+
+            grep -nEi "Caused by:|OutOfMemoryError|Exception|Error:|InvocationTargetException|Kotlin|firebase_database|Unsupported|incompatible|duplicate|metadata" firebase_kotlin_error.log | tail -n 400 || true
+
+            echo ""
+            echo "=================================================="
+            echo "LAST 800 FIREBASE KOTLIN LOG LINES"
+            echo "=================================================="
+
+            tail -n 800 firebase_kotlin_error.log || true
+
             exit "$BUILD_STATUS"
           fi
 
