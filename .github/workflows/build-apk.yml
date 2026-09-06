@@ -41,15 +41,11 @@ jobs:
         run: flutter analyze
 
       - name: Build release APK
-        shell: bash
         run: |
           set -o pipefail
 
-          # Do not let GitHub Actions exit immediately.
-          set +e
           flutter build apk --release 2>&1 | tee build.log
           BUILD_STATUS=${PIPESTATUS[0]}
-          set -e
 
           echo "Flutter build exit code: $BUILD_STATUS"
 
@@ -58,37 +54,42 @@ jobs:
             echo "=================================================="
             echo "DUDIVO BUILD FAILURE SUMMARY"
             echo "=================================================="
-
-            grep -nEi "FAILURE:|What went wrong|Execution failed|Caused by:|Exception|Error:|e: |compileReleaseKotlin|Kotlin compiler|InvocationTargetException|OutOfMemoryError" build.log | tail -n 300 || true
+            grep -nEi "FAILURE:|What went wrong|Execution failed|Caused by:|Exception|Error:|e: |compileReleaseKotlin|Kotlin compiler|InvocationTargetException|OutOfMemory|NoSuchMethod|IllegalState" build.log | tail -n 500 || true
 
             echo ""
             echo "=================================================="
-            echo "FIREBASE DATABASE KOTLIN STACKTRACE"
+            echo "DIRECT FIREBASE DATABASE KOTLIN STACKTRACE"
             echo "=================================================="
 
-            set +e
-            (
-              cd android
-              ./gradlew :firebase_database:compileReleaseKotlin                 --stacktrace                 --info                 --no-daemon                 --max-workers=1
-            ) 2>&1 | tee firebase_kotlin_error.log
+            cd android
+
+            ./gradlew :firebase_database:compileReleaseKotlin \
+              --stacktrace \
+              --info \
+              --no-daemon 2>&1 | tee ../firebase_database_error.log
+
             GRADLE_STATUS=${PIPESTATUS[0]}
-            set -e
 
-            echo "Diagnostic Gradle exit code: $GRADLE_STATUS"
+            echo ""
+            echo "Direct Gradle diagnostic exit code: $GRADLE_STATUS"
 
             echo ""
             echo "=================================================="
-            echo "FILTERED FIREBASE KOTLIN ERROR"
+            echo "LAST 400 FIREBASE DATABASE LOG LINES"
             echo "=================================================="
-
-            grep -nEi "Caused by:|OutOfMemoryError|StackOverflowError|InvocationTargetException|KotlinException|Exception|Error:|firebase_database|compileReleaseKotlin|incompatible|unsupported|metadata|duplicate|java.lang" firebase_kotlin_error.log | tail -n 500 || true
+            tail -n 400 ../firebase_database_error.log || true
 
             echo ""
             echo "=================================================="
-            echo "LAST 1000 FIREBASE KOTLIN LOG LINES"
+            echo "ALL CAUSED BY SECTIONS"
             echo "=================================================="
+            grep -n -A 20 -B 5 "Caused by:" ../firebase_database_error.log | tail -n 500 || true
 
-            tail -n 1000 firebase_kotlin_error.log || true
+            echo ""
+            echo "=================================================="
+            echo "CRITICAL ERROR FILTER"
+            echo "=================================================="
+            grep -nEi "Caused by:|OutOfMemoryError|NoSuchMethodError|NoClassDefFoundError|IllegalStateException|InvocationTargetException|KotlinCompilationException|BackendException|java.lang.Error|Exception:" ../firebase_database_error.log | tail -n 500 || true
 
             exit "$BUILD_STATUS"
           fi
