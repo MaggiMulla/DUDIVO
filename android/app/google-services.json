@@ -31,6 +31,14 @@
           }
         },
         {
+          "client_id": "703709820446-j3kmnqqmh0efp6la7fsegufc0t4ma404.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.dudivo.app",
+            "certificate_hash": "eccaa15cc0cfd5759842cb44a31e38d17d652002"
+          }
+        },
+        {
           "client_id": "703709820446-vsfisrvdh7n5c5dl8mqqa7624c4be1kk.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
