@@ -18,10 +18,16 @@ class AuthService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  static const String _googleWebClientId =
+      '703709820446-b47fv7cfqnti6qrksugh2u1rnr4kt63d.apps.googleusercontent.com';
+
   Future<void>? _googleSignInInitialization;
 
   Future<void> _ensureGoogleSignInInitialized() {
-    return _googleSignInInitialization ??= GoogleSignIn.instance.initialize();
+    return _googleSignInInitialization ??=
+        GoogleSignIn.instance.initialize(
+      serverClientId: _googleWebClientId,
+    );
   }
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
