@@ -100,10 +100,20 @@ jobs:
           echo "=================================================="
 
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
+          APK="build/app/outputs/flutter-apk/app-release.apk"
 
-          "$APKSIGNER" verify --print-certs \
-            build/app/outputs/flutter-apk/app-release.apk \
-            | grep -E "Signer #1 certificate SHA-1 digest:|Signer #1 certificate SHA-256 digest:"
+          test -x "$APKSIGNER"
+          test -s "$APK"
+
+          echo "Using apksigner: $APKSIGNER"
+          echo ""
+
+          echo "===== APK SIGNATURE VERIFICATION ====="
+          "$APKSIGNER" verify --verbose "$APK"
+
+          echo ""
+          echo "===== APK CERTIFICATE DETAILS ====="
+          "$APKSIGNER" verify --print-certs --verbose "$APK"
 
       - name: Remove signing files
         if: always()
