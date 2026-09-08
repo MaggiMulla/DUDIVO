@@ -53,7 +53,7 @@ jobs:
           storePassword=$DUDIVO_KEYSTORE_PASSWORD
           keyPassword=$DUDIVO_KEY_PASSWORD
           keyAlias=$DUDIVO_KEY_ALIAS
-          storeFile=app/dudivo-release.jks
+          storeFile=dudivo-release.jks
           EOF
 
           echo "Keystore restored successfully."
