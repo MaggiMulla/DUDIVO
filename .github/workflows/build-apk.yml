@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Android APK
+    name: Build Signed Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -34,99 +34,70 @@ jobs:
       - name: Show Flutter version
         run: flutter --version
 
+      - name: Restore DUDIVO signing keystore
+        env:
+          DUDIVO_KEYSTORE_BASE64: ${{ secrets.DUDIVO_KEYSTORE_BASE64 }}
+          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
+          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
+          DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
+        run: |
+          set -e
+
+          echo "Restoring DUDIVO release keystore..."
+
+          echo "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-release.jks
+
+          test -s android/app/dudivo-release.jks
+
+          cat > android/key.properties <<EOF
+          storePassword=$DUDIVO_KEYSTORE_PASSWORD
+          keyPassword=$DUDIVO_KEY_PASSWORD
+          keyAlias=$DUDIVO_KEY_ALIAS
+          storeFile=app/dudivo-release.jks
+          EOF
+
+          echo "Keystore restored successfully."
+
+      - name: Verify signing certificate
+        env:
+          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
+          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
+        run: |
+          echo "===== DUDIVO SIGNING CERTIFICATE ====="
+
+          keytool -list -v             -keystore android/app/dudivo-release.jks             -alias "$DUDIVO_KEY_ALIAS"             -storepass "$DUDIVO_KEYSTORE_PASSWORD"             | grep -E "Alias name:|SHA1:|SHA256:"
+
       - name: Get dependencies
         run: flutter pub get
 
       - name: Analyze project
         run: flutter analyze
 
-      - name: Build release APK
+      - name: Build signed release APK
         run: |
-          set +e
           set -o pipefail
 
           echo "=================================================="
-          echo "BUILDING DUDIVO RELEASE APK"
+          echo "BUILDING SIGNED DUDIVO RELEASE APK"
           echo "=================================================="
 
           flutter build apk --release 2>&1 | tee build.log
-          BUILD_STATUS=${PIPESTATUS[0]}
 
-          echo ""
-          echo "Flutter build exit code: $BUILD_STATUS"
+      - name: Verify generated APK certificate
+        run: |
+          echo "=================================================="
+          echo "VERIFYING GENERATED APK SIGNATURE"
+          echo "=================================================="
 
-          if [ "$BUILD_STATUS" -ne 0 ]; then
-            echo ""
-            echo "=================================================="
-            echo "DUDIVO BUILD FAILURE SUMMARY"
-            echo "=================================================="
+          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
 
-            grep -nEi \
-              "FAILURE:|What went wrong|Execution failed|Caused by:|Exception|Error:|e: |compileReleaseKotlin|Kotlin compiler|InvocationTargetException|OutOfMemory|NoSuchMethod|IllegalState" \
-              build.log | tail -n 500 || true
+          "$APKSIGNER" verify --print-certs             build/app/outputs/flutter-apk/app-release.apk             | grep -E "Signer #1 certificate SHA-1 digest:|Signer #1 certificate SHA-256 digest:"
 
-            echo ""
-            echo "=================================================="
-            echo "RUNNING DIRECT FIREBASE DATABASE DIAGNOSTIC"
-            echo "=================================================="
-
-            cd android
-
-            set +e
-            ./gradlew :firebase_database:compileReleaseKotlin \
-              --stacktrace \
-              --info \
-              --no-daemon \
-              2>&1 | tee ../firebase_database_error.log
-
-            GRADLE_STATUS=${PIPESTATUS[0]}
-            set +e
-
-            echo ""
-            echo "Direct Gradle diagnostic exit code: $GRADLE_STATUS"
-
-            cd ..
-
-            echo ""
-            echo "=================================================="
-            echo "LAST 500 FIREBASE DATABASE LOG LINES"
-            echo "=================================================="
-
-            tail -n 500 firebase_database_error.log || true
-
-            echo ""
-            echo "=================================================="
-            echo "ALL CAUSED BY SECTIONS"
-            echo "=================================================="
-
-            grep -n -A 30 -B 10 \
-              "Caused by:" firebase_database_error.log \
-              | tail -n 800 || true
-
-            echo ""
-            echo "=================================================="
-            echo "CRITICAL ERROR FILTER"
-            echo "=================================================="
-
-            grep -nEi \
-              "Caused by:|OutOfMemoryError|NoSuchMethodError|NoClassDefFoundError|IllegalStateException|InvocationTargetException|KotlinCompilationException|BackendException|StackOverflowError|java.lang.Error|Exception:" \
-              firebase_database_error.log \
-              | tail -n 500 || true
-
-            echo ""
-            echo "=================================================="
-            echo "KOTLIN COMPILER CONTEXT"
-            echo "=================================================="
-
-            grep -n -A 15 -B 15 \
-              "compileReleaseKotlin\|InvocationTargetException\|Kotlin compiler" \
-              firebase_database_error.log \
-              | tail -n 500 || true
-
-            exit "$BUILD_STATUS"
-          fi
-
-          exit 0
+      - name: Remove signing files
+        if: always()
+        run: |
+          rm -f android/app/dudivo-release.jks
+          rm -f android/key.properties
 
       - name: Upload DUDIVO APK
         uses: actions/upload-artifact@v4
