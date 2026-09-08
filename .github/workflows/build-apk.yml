@@ -65,13 +65,23 @@ jobs:
         run: |
           echo "===== DUDIVO SIGNING CERTIFICATE ====="
 
-          keytool -list -v             -keystore android/app/dudivo-release.jks             -alias "$DUDIVO_KEY_ALIAS"             -storepass "$DUDIVO_KEYSTORE_PASSWORD"             | grep -E "Alias name:|SHA1:|SHA256:"
+          keytool -list -v \
+            -keystore android/app/dudivo-release.jks \
+            -alias "$DUDIVO_KEY_ALIAS" \
+            -storepass "$DUDIVO_KEYSTORE_PASSWORD" \
+            | grep -E "Alias name:|SHA1:|SHA256:"
 
       - name: Get dependencies
         run: flutter pub get
 
       - name: Analyze project
         run: flutter analyze
+
+      - name: Verify signing configuration
+        run: |
+          test -s android/app/dudivo-release.jks
+          test -s android/key.properties
+          echo "DUDIVO signing configuration is ready."
 
       - name: Build signed release APK
         run: |
@@ -91,7 +101,9 @@ jobs:
 
           APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
 
-          "$APKSIGNER" verify --print-certs             build/app/outputs/flutter-apk/app-release.apk             | grep -E "Signer #1 certificate SHA-1 digest:|Signer #1 certificate SHA-256 digest:"
+          "$APKSIGNER" verify --print-certs \
+            build/app/outputs/flutter-apk/app-release.apk \
+            | grep -E "Signer #1 certificate SHA-1 digest:|Signer #1 certificate SHA-256 digest:"
 
       - name: Remove signing files
         if: always()
