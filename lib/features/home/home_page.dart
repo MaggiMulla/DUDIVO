@@ -1,9 +1,9 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
+import '../../core/services/voice_room_service.dart';
 import '../../core/models/community_topic.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/premium_access_service.dart';
@@ -36,13 +36,12 @@ class _HomePageState extends State<HomePage> {
   final repository = AppRepository.instance;
   final PulseService _pulse = PulseService.instance;
   final VoiceNoteService _voice = VoiceNoteService.instance;
+  final VoiceRoomService _circles = VoiceRoomService.instance;
 
   StreamSubscription<List<dynamic>>? _pulseSubscription;
-  StreamSubscription<List<VoiceRoom>>? _roomsSubscription;
 
   int _pulseUnreadCount = 0;
   int _tab = 0;
-  List<VoiceRoom> _rooms = const [];
 
   bool get _isPremium {
     final profile = repository.currentProfile;
@@ -70,15 +69,6 @@ class _HomePageState extends State<HomePage> {
       });
     });
 
-    _rooms = repository.liveRoomsSnapshot;
-
-    _roomsSubscription = repository.voiceRoomsStream.listen((rooms) {
-      if (!mounted) return;
-      setState(() {
-        _rooms = rooms;
-      });
-    });
-
     unawaited(_pulse.start());
     unawaited(repository.startVoiceRooms());
   }
@@ -86,29 +76,22 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _pulseSubscription?.cancel();
-    _roomsSubscription?.cancel();
     super.dispose();
   }
 
   Future<void> _refresh() async {
     await repository.refreshCommunityFeed();
-    await Future<void>.delayed(
-      const Duration(milliseconds: 150),
-    );
+    await Future<void>.delayed(const Duration(milliseconds: 150));
 
     if (mounted) {
-      setState(() {
-        _rooms = repository.liveRoomsSnapshot;
-      });
+      setState(() {});
     }
   }
 
   void _openDudie() {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const DudiePage(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const DudiePage()));
   }
 
   Future<void> _openTalk(String userId) async {
@@ -119,9 +102,7 @@ class _HomePageState extends State<HomePage> {
     if (person == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Messaging with this person is not available yet.',
-          ),
+          content: Text('Messaging with this person is not available yet.'),
         ),
       );
       return;
@@ -133,20 +114,16 @@ class _HomePageState extends State<HomePage> {
 
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ChatPage(
-          conversationId: conversation.id,
-          title: person.name,
-        ),
+        builder: (_) =>
+            ChatPage(conversationId: conversation.id, title: person.name),
       ),
     );
   }
 
   void _openTopic(CommunityTopic topic) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => CommunityTopicPage(topic: topic),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)));
   }
 
   void _openCircle(VoiceRoom room) {
@@ -178,9 +155,7 @@ class _HomePageState extends State<HomePage> {
               if (!_isPremium) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text(
-                      'Voice-note posting is a Premium feature.',
-                    ),
+                    content: Text('Voice-note posting is a Premium feature.'),
                   ),
                 );
                 return;
@@ -207,11 +182,7 @@ class _HomePageState extends State<HomePage> {
 
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Voice note unavailable: $e',
-                    ),
-                  ),
+                  SnackBar(content: Text('Voice note unavailable: $e')),
                 );
               }
             }
@@ -230,9 +201,7 @@ class _HomePageState extends State<HomePage> {
               });
 
               await repository.createCommunityTopic(
-                title: content.isEmpty
-                    ? 'Voice conversation'
-                    : 'Conversation',
+                title: content.isEmpty ? 'Voice conversation' : 'Conversation',
                 content: content,
                 voicePath: voicePath,
               );
@@ -259,10 +228,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   const Text(
                     'Start a conversation',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                    ),
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -270,8 +236,7 @@ class _HomePageState extends State<HomePage> {
                     autofocus: true,
                     maxLines: 5,
                     decoration: const InputDecoration(
-                      hintText:
-                          'What would you like to talk about?',
+                      hintText: 'What would you like to talk about?',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -279,18 +244,13 @@ class _HomePageState extends State<HomePage> {
                   Row(
                     children: [
                       OutlinedButton.icon(
-                        onPressed:
-                            saving ? null : toggleRecording,
+                        onPressed: saving ? null : toggleRecording,
                         icon: Icon(
                           recording
                               ? Icons.stop_rounded
                               : Icons.mic_none_rounded,
                         ),
-                        label: Text(
-                          recording
-                              ? 'Stop'
-                              : 'Voice note',
-                        ),
+                        label: Text(recording ? 'Stop' : 'Voice note'),
                       ),
                       const SizedBox(width: 10),
                       if (voicePath != null)
@@ -328,10 +288,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _toggleLike(CommunityTopic topic) async {
-    await repository.toggleCommunityReaction(
-      topicId: topic.id,
-      reaction: '❤️',
-    );
+    await repository.toggleCommunityReaction(topicId: topic.id, reaction: '❤️');
 
     if (mounted) {
       setState(() {});
@@ -364,10 +321,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _promoteCircle(VoiceRoom room) async {
     const cost = 50;
 
-    final success = await repository.promoteCircle(
-      roomId: room.id,
-      cost: cost,
-    );
+    final success = await repository.promoteCircle(roomId: room.id, cost: cost);
 
     if (!mounted) return;
 
@@ -385,7 +339,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _postMenu(CommunityTopic topic) {
-    final own = topic.creatorId == repository.currentAccount?.id;
+    final own = topic.creatorId == AppRepository.currentUserId;
 
     showModalBottomSheet<void>(
       context: context,
@@ -401,30 +355,18 @@ class _HomePageState extends State<HomePage> {
                       'Copy post link',
                       () => Navigator.pop(sheetContext),
                     ),
-                    _menuTile(
-                      Icons.edit_rounded,
-                      'Edit post',
-                      () {
-                        Navigator.pop(sheetContext);
-                        _editPost(topic);
-                      },
-                    ),
-                    _menuTile(
-                      Icons.delete_outline_rounded,
-                      'Delete post',
-                      () {
-                        Navigator.pop(sheetContext);
-                        _deletePost(topic);
-                      },
-                    ),
-                    _menuTile(
-                      Icons.auto_awesome_rounded,
-                      'Promote',
-                      () {
-                        Navigator.pop(sheetContext);
-                        _promotePost(topic);
-                      },
-                    ),
+                    _menuTile(Icons.edit_rounded, 'Edit post', () {
+                      Navigator.pop(sheetContext);
+                      _editPost(topic);
+                    }),
+                    _menuTile(Icons.delete_outline_rounded, 'Delete post', () {
+                      Navigator.pop(sheetContext);
+                      _deletePost(topic);
+                    }),
+                    _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
+                      Navigator.pop(sheetContext);
+                      _promotePost(topic);
+                    }),
                     _menuTile(
                       Icons.content_copy_rounded,
                       'Copy text',
@@ -442,14 +384,10 @@ class _HomePageState extends State<HomePage> {
                       'Block user',
                       () => Navigator.pop(sheetContext),
                     ),
-                    _menuTile(
-                      Icons.auto_awesome_rounded,
-                      'Promote',
-                      () {
-                        Navigator.pop(sheetContext);
-                        _promotePost(topic);
-                      },
-                    ),
+                    _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
+                      Navigator.pop(sheetContext);
+                      _promotePost(topic);
+                    }),
                     _menuTile(
                       Icons.remove_circle_outline_rounded,
                       'Not interested',
@@ -472,22 +410,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  ListTile _menuTile(
-    IconData icon,
-    String title,
-    VoidCallback onTap,
-  ) {
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      onTap: onTap,
-    );
+  ListTile _menuTile(IconData icon, String title, VoidCallback onTap) {
+    return ListTile(leading: Icon(icon), title: Text(title), onTap: onTap);
   }
 
   Future<void> _editPost(CommunityTopic topic) async {
-    final controller = TextEditingController(
-      text: topic.content,
-    );
+    final controller = TextEditingController(text: topic.content);
 
     await showDialog<void>(
       context: context,
@@ -503,8 +431,7 @@ class _HomePageState extends State<HomePage> {
           ),
           actions: [
             TextButton(
-              onPressed: () =>
-                  Navigator.pop(dialogContext),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -551,8 +478,7 @@ class _HomePageState extends State<HomePage> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
       itemCount: topics.length + 1,
-      separatorBuilder: (_, _) =>
-          const SizedBox(height: 12),
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, index) {
         if (index == topics.length) {
           return _DudieCard(onTap: _openDudie);
@@ -581,25 +507,18 @@ class _HomePageState extends State<HomePage> {
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: Theme.of(context)
-                  .colorScheme
-                  .outlineVariant
-                  .withValues(alpha: .5),
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: .5),
             ),
           ),
           child: const Column(
             children: [
-              Icon(
-                Icons.forum_outlined,
-                size: 38,
-              ),
+              Icon(Icons.forum_outlined, size: 38),
               SizedBox(height: 12),
               Text(
                 'Nothing here yet',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
               ),
               SizedBox(height: 5),
               Text(
@@ -616,59 +535,244 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildCircles() {
-    final rooms = _rooms;
+    final rooms = _circles.allRooms;
+    final scheme = Theme.of(context).colorScheme;
 
-    if (rooms.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-        children: [
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 36),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Circles',
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Persistent places for voices, conversation and belonging.',
+                  ),
+                ],
+              ),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: _createCircleFromHome,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Create'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer.withValues(alpha: .30),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: scheme.primary.withValues(alpha: .14)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.explore_outlined, color: scheme.primary),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  'Enter when you are curious. Return when it feels familiar. Claim your place only when you choose.',
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (rooms.isEmpty)
           Container(
-            padding: const EdgeInsets.all(22),
+            padding: const EdgeInsets.all(26),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(22),
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: scheme.outlineVariant.withValues(alpha: .35),
+              ),
             ),
             child: const Column(
               children: [
-                Icon(Icons.graphic_eq_rounded, size: 38),
+                Icon(Icons.circle_outlined, size: 44),
                 SizedBox(height: 12),
                 Text(
-                  'No live Circles right now',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                  ),
+                  'No Circles yet',
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
                 ),
-                SizedBox(height: 5),
+                SizedBox(height: 6),
                 Text(
-                  'Come back soon or start a Circle from the Circles section.',
+                  'Create the first place, or return when someone opens one.',
                   textAlign: TextAlign.center,
                 ),
               ],
             ),
+          )
+        else
+          ...rooms.map(
+            (room) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _CircleFeedCard(
+                room: room,
+                spotlight: repository.isCircleSpotlighted(room.id),
+                onOpen: () => _openCircle(room),
+                onPromote: () => _promoteCircle(room),
+              ),
+            ),
           ),
-        ],
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
-      itemCount: rooms.length,
-      separatorBuilder: (_, _) =>
-          const SizedBox(height: 12),
-      itemBuilder: (_, index) {
-        final room = rooms[index];
-        final spotlight =
-            repository.isCircleSpotlighted(room.id);
-
-        return _CircleFeedCard(
-          room: room,
-          spotlight: spotlight,
-          onOpen: () => _openCircle(room),
-          onPromote: () => _promoteCircle(room),
-        );
-      },
+      ],
     );
+  }
+
+  Future<void> _createCircleFromHome() async {
+    final title = TextEditingController();
+    final description = TextEditingController();
+    var privateCircle = false;
+
+    final result = await showModalBottomSheet<_HomeCircleDraft>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final scheme = Theme.of(context).colorScheme;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              40,
+              12,
+              MediaQuery.viewInsetsOf(context).bottom + 12,
+            ),
+            child: Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(30),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 42,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: scheme.onSurface.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Create your Circle',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Create a place people can discover and return to.',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 18),
+                      TextField(
+                        controller: title,
+                        maxLength: 70,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Circle name',
+                          prefixIcon: Icon(Icons.circle_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: description,
+                        maxLength: 180,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Description',
+                          alignLabelWithHint: true,
+                          prefixIcon: Icon(Icons.notes_outlined),
+                        ),
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        value: privateCircle,
+                        onChanged: (value) =>
+                            setSheetState(() => privateCircle = value),
+                        title: Text(
+                          privateCircle ? 'Private Circle' : 'Public Circle',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        subtitle: Text(
+                          privateCircle
+                              ? 'Only invited people can enter.'
+                              : 'Anyone can discover and enter.',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 54,
+                        child: FilledButton(
+                          onPressed: () {
+                            final value = title.text.trim();
+
+                            if (value.isEmpty) return;
+
+                            Navigator.of(sheetContext).pop(
+                              _HomeCircleDraft(
+                                title: value,
+                                description: description.text.trim(),
+                                isPrivate: privateCircle,
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'CREATE CIRCLE',
+                            style: TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    title.dispose();
+    description.dispose();
+
+    if (result == null || !mounted) return;
+
+    final room = _circles.create(
+      title: result.title,
+      description: result.description,
+      hostId: AppRepository.currentUserId,
+      hostName: 'You',
+      isPrivate: result.isPrivate,
+    );
+
+    if (!mounted) return;
+
+    setState(() {});
+    _openCircle(room);
   }
 
   @override
@@ -677,27 +781,21 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 20,
         title: const Text(
           'DUDIVO',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: -.5,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -1),
         ),
         actions: [
           Badge(
             isLabelVisible: _pulseUnreadCount > 0,
             label: Text(
-              _pulseUnreadCount > 99
-                  ? '99+'
-                  : _pulseUnreadCount.toString(),
+              _pulseUnreadCount > 99 ? '99+' : _pulseUnreadCount.toString(),
             ),
             child: IconButton(
               tooltip: 'Pulse',
               onPressed: widget.onNotifications,
-              icon: const Icon(
-                Icons.notifications_none_rounded,
-              ),
+              icon: const Icon(Icons.notifications_none_rounded),
             ),
           ),
           const SizedBox(width: 6),
@@ -708,8 +806,7 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Material(
                 color: scheme.surface,
                 borderRadius: BorderRadius.circular(18),
@@ -725,23 +822,16 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         const CircleAvatar(
                           radius: 20,
-                          child: Icon(
-                            Icons.person_outline_rounded,
-                          ),
+                          child: Icon(Icons.person_outline_rounded),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
                           child: Text(
                             'Start a conversation...',
-                            style: TextStyle(
-                              fontSize: 15,
-                            ),
+                            style: TextStyle(fontSize: 15),
                           ),
                         ),
-                        Icon(
-                          Icons.edit_outlined,
-                          color: scheme.primary,
-                        ),
+                        Icon(Icons.edit_outlined, color: scheme.primary),
                       ],
                     ),
                   ),
@@ -749,14 +839,12 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Container(
                 height: 44,
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest
-                      .withValues(alpha: .55),
+                  color: scheme.surfaceContainerHighest.withValues(alpha: .55),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Row(
@@ -787,64 +875,24 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            Expanded(
-              child: _tab == 0
-                  ? _buildFeed()
-                  : _buildCircles(),
-            ),
+            Expanded(child: _tab == 0 ? _buildFeed() : _buildCircles()),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: Icon(Icons.chat_bubble_rounded),
-            label: 'Chats',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.call_outlined),
-            selectedIcon: Icon(Icons.call_rounded),
-            label: 'Calls',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome_rounded),
-            label: 'Pulse',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Profile',
-          ),
-        ],
-        onDestinationSelected: (index) {
-          switch (index) {
-            case 0:
-              break;
-            case 1:
-              widget.onMessages();
-              break;
-            case 2:
-              widget.onDiscover();
-              break;
-            case 3:
-              widget.onNotifications();
-              break;
-            case 4:
-              widget.onCommunity();
-              break;
-          }
-        },
-      ),
     );
   }
+}
+
+class _HomeCircleDraft {
+  final String title;
+  final String description;
+  final bool isPrivate;
+
+  const _HomeCircleDraft({
+    required this.title,
+    required this.description,
+    required this.isPrivate,
+  });
 }
 
 class _HomeTab extends StatelessWidget {
@@ -863,9 +911,7 @@ class _HomeTab extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return Material(
-      color: selected
-          ? scheme.surface
-          : Colors.transparent,
+      color: selected ? scheme.surface : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
@@ -874,11 +920,8 @@ class _HomeTab extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontWeight:
-                  selected ? FontWeight.w900 : FontWeight.w600,
-              color: selected
-                  ? scheme.onSurface
-                  : scheme.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+              color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -931,21 +974,14 @@ class _FeedPostCard extends StatelessWidget {
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          repository.getUserName(
-                            topic.creatorId,
-                          ),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                          ),
+                          repository.getUserName(topic.creatorId),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
                         Text(
-                          repository.timeAgo(
-                            topic.createdAt,
-                          ),
+                          repository.timeAgo(topic.createdAt),
                           style: TextStyle(
                             fontSize: 12,
                             color: scheme.onSurfaceVariant,
@@ -986,9 +1022,7 @@ class _FeedPostCard extends StatelessWidget {
                     ),
                   IconButton(
                     onPressed: onMenu,
-                    icon: const Icon(
-                      Icons.more_horiz_rounded,
-                    ),
+                    icon: const Icon(Icons.more_horiz_rounded),
                   ),
                 ],
               ),
@@ -1019,18 +1053,14 @@ class _FeedPostCard extends StatelessWidget {
                       padding: const EdgeInsets.all(6),
                       child: Text(
                         '♡ ${repository.getReactionCount(topic.id, '❤️')}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Text(
                     '· ${repository.getCommentsForTopic(topic.id).length} comments',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                    ),
+                    style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   const Spacer(),
                   if (repository.canTalkTo(topic.creatorId))
@@ -1074,20 +1104,14 @@ class _VoicePlayer extends StatelessWidget {
   final String path;
   final VoidCallback onPlay;
 
-  const _VoicePlayer({
-    required this.path,
-    required this.onPlay,
-  });
+  const _VoicePlayer({required this.path, required this.onPlay});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: scheme.primaryContainer.withValues(alpha: .35),
         borderRadius: BorderRadius.circular(16),
@@ -1100,20 +1124,14 @@ class _VoicePlayer extends StatelessWidget {
           ),
           const Expanded(
             child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Voice note',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w900),
                 ),
                 SizedBox(height: 2),
-                Text(
-                  'Everyone can listen',
-                  style: TextStyle(fontSize: 12),
-                ),
+                Text('Everyone can listen', style: TextStyle(fontSize: 12)),
               ],
             ),
           ),
@@ -1140,50 +1158,53 @@ class _CircleFeedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final live = room.status == VoiceRoomStatus.live;
 
     final card = Material(
       color: scheme.surface,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 15),
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.graphic_eq_rounded,
-                      color: scheme.primary,
-                    ),
+                    child: Icon(Icons.circle_outlined, color: scheme.primary),
                   ),
-                  const SizedBox(width: 11),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          room.hostName,
+                          room.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
+                            fontSize: 18,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
+                        const SizedBox(height: 3),
                         Text(
-                          'Circle · ${_timeAgo(room.createdAt)}',
+                          live ? 'LIVE NOW' : 'OFFLINE • still here',
                           style: TextStyle(
                             fontSize: 12,
-                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w800,
+                            color: live
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -1193,11 +1214,11 @@ class _CircleFeedCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 9,
-                        vertical: 5,
+                        vertical: 6,
                       ),
                       decoration: BoxDecoration(
                         color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
                         'DUDIVO Spotlight',
@@ -1208,104 +1229,84 @@ class _CircleFeedCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  IconButton(
-                    onPressed: onPromote,
-                    icon: const Icon(
-                      Icons.more_horiz_rounded,
-                    ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'promote') {
+                        onPromote();
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem<String>(
+                        value: 'promote',
+                        child: Text('Promote'),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              Text(
-                room.title,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
               if (room.description.isNotEmpty) ...[
-                const SizedBox(height: 5),
+                const SizedBox(height: 11),
                 Text(
                   room.description,
-                  maxLines: 3,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.35,
+                  ),
                 ),
               ],
               if (spotlight) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.mic_rounded,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${room.speakerCount} speaking',
-                    ),
-                    const SizedBox(width: 12),
-                    const Icon(
-                      Icons.people_alt_outlined,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      '${room.participantCount} in Circle',
-                    ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: onOpen,
-                      child: const Text('Join'),
-                    ),
-                  ],
+                const SizedBox(height: 11),
+                Text(
+                  '${room.speakerCount} speaking · '
+                  '${room.listenerCount} listening',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: FilledButton(
+                  onPressed: onOpen,
+                  child: const Text(
+                    'ENTER CIRCLE',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
 
-    if (!spotlight) {
-      return card;
-    }
+    if (!spotlight) return card;
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(25),
         boxShadow: [
           BoxShadow(
-            color: scheme.primary.withValues(alpha: .42),
-            blurRadius: 22,
-            spreadRadius: 2,
+            color: scheme.primary.withValues(alpha: .18),
+            blurRadius: 20,
           ),
         ],
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: .75),
-          width: 1.5,
-        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: .40)),
       ),
       child: card,
     );
-  }
-
-  String _timeAgo(DateTime date) {
-    final diff = DateTime.now().difference(date);
-
-    if (diff.inMinutes < 1) return 'just now';
-    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-    if (diff.inDays < 1) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
   }
 }
 
 class _DudieCard extends StatelessWidget {
   final VoidCallback onTap;
 
-  const _DudieCard({
-    required this.onTap,
-  });
+  const _DudieCard({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -1321,25 +1322,18 @@ class _DudieCard extends StatelessWidget {
           padding: EdgeInsets.all(15),
           child: Row(
             children: [
-              CircleAvatar(
-                child: Text('🐥'),
-              ),
+              CircleAvatar(child: Text('🐥')),
               SizedBox(width: 12),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'DUDIE',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: TextStyle(fontWeight: FontWeight.w900),
                     ),
                     SizedBox(height: 2),
-                    Text(
-                      'Your DUDIVO companion',
-                    ),
+                    Text('Your DUDIVO companion'),
                   ],
                 ),
               ),

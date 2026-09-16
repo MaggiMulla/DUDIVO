@@ -4,7 +4,7 @@ import '../../core/data/app_repository.dart';
 import '../../core/models/circle_membership.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
-import 'circle_experience_page.dart';
+import 'voice_room_page.dart';
 
 class VoiceRoomsPage extends StatefulWidget {
   const VoiceRoomsPage({super.key});
@@ -24,7 +24,13 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
 
   Future<void> _openCircle(VoiceRoom room) async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => CircleExperiencePage(roomId: room.id)),
+      MaterialPageRoute(
+        builder: (_) => VoiceRoomPage(
+          roomId: room.id,
+          title: room.title,
+          subtitle: room.description,
+        ),
+      ),
     );
     if (mounted) setState(() {});
   }

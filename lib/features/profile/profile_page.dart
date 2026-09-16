@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/data/app_repository.dart';
+import '../../core/models/community_topic.dart';
+
 import '../../core/models/user_profile.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/founder_service.dart';
@@ -610,7 +613,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
                     _ModernIdentityCard(
                       profile: current,
-                      rating: current.rating.toDouble(),
                       isOnline: current.isOnline,
                       availableForCalls: current.availableForCalls,
                     ),
@@ -723,6 +725,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 14),
+
+                    _ProfilePostsSection(profileId: current.id),
 
                     const SizedBox(height: 14),
 
@@ -1166,123 +1172,121 @@ class _ModernProfileHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
+    final scheme = theme.colorScheme;
 
-    return Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    primary.withValues(alpha: 0.34),
-                    theme.colorScheme.surfaceContainerHighest,
-                    primary.withValues(alpha: 0.12),
-                  ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: primary.withValues(alpha: 0.20),
-                    blurRadius: 34,
-                    spreadRadius: 4,
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(5),
-              child: Material(
-                color: theme.colorScheme.surfaceContainerHighest,
-                shape: const CircleBorder(),
+    final initial = profile.displayName.trim().isEmpty
+        ? 'D'
+        : profile.displayName.trim().characters.first.toUpperCase();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.surfaceContainerHighest.withValues(alpha: .72),
+            scheme.primaryContainer.withValues(alpha: .28),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Material(
+                color: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(32),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onProfilePictureTap,
-                  child:
-                      profileImagePath != null &&
-                          profileImagePath!.trim().isNotEmpty
-                      ? Image.file(
-                          File(profileImagePath!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              _InitialAvatar(name: profile.displayName),
-                        )
-                      : _InitialAvatar(name: profile.displayName),
-                ),
-              ),
-            ),
-            if (profile.isOnline)
-              Positioned(
-                right: 12,
-                bottom: 18,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    color: Colors.green,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: theme.colorScheme.surface,
-                      width: 4,
-                    ),
+                  child: SizedBox(
+                    width: 112,
+                    height: 112,
+                    child:
+                        profileImagePath != null &&
+                            profileImagePath!.trim().isNotEmpty
+                        ? Image.file(
+                            File(profileImagePath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                _InitialAvatar(name: initial),
+                          )
+                        : _InitialAvatar(name: initial),
                   ),
                 ),
               ),
-            Positioned(bottom: -8, child: badge),
-          ],
-        ),
-
-        const SizedBox(height: 24),
-
-        Text(
-          profile.displayName,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w900,
-            letterSpacing: -0.8,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        if (profile.premium || profile.founder)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                profile.founder
-                    ? Icons.workspace_premium_rounded
-                    : Icons.diamond_outlined,
-                size: 17,
-                color: profile.founder ? Colors.amber : primary,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                profile.founder ? 'Founder' : 'Premium member',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
+              Positioned(bottom: -9, right: -7, child: badge),
+              if (profile.isOnline)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    width: 15,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      color: Colors.green,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: scheme.surface, width: 3),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
-
-        const SizedBox(height: 6),
-
-        Text(
-          editable
-              ? 'Tap your profile photo to customize it'
-              : 'DUDIVO profile',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  profile.displayName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -.6,
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  editable ? 'Your voice, your space.' : 'DUDIVO profile',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      profile.availableForCalls
+                          ? Icons.graphic_eq_rounded
+                          : Icons.graphic_eq_outlined,
+                      size: 17,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        profile.availableForCalls
+                            ? 'Open to conversations'
+                            : 'Not taking conversations',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1416,13 +1420,11 @@ class _InitialAvatar extends StatelessWidget {
 
 class _ModernIdentityCard extends StatelessWidget {
   final UserProfile profile;
-  final double rating;
   final bool isOnline;
   final bool availableForCalls;
 
   const _ModernIdentityCard({
     required this.profile,
-    required this.rating,
     required this.isOnline,
     required this.availableForCalls,
   });
@@ -1430,42 +1432,58 @@ class _ModernIdentityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.58,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            scheme.primaryContainer.withValues(alpha: .52),
+            scheme.surfaceContainerHighest.withValues(alpha: .42),
+          ],
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _IdentityMetric(
-              icon: Icons.star_rounded,
-              label: 'Rating',
-              value: rating > 0 ? rating.toStringAsFixed(1) : 'New',
+          Text(
+            'Your DUDIVO presence',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w900,
             ),
           ),
-          _VerticalDivider(),
-          Expanded(
-            child: _IdentityMetric(
-              icon: isOnline ? Icons.circle : Icons.circle_outlined,
-              label: 'Status',
-              value: isOnline ? 'Online' : 'Offline',
-            ),
-          ),
-          _VerticalDivider(),
-          Expanded(
-            child: _IdentityMetric(
-              icon: Icons.graphic_eq_rounded,
-              label: 'Voice',
-              value: availableForCalls ? 'Open' : 'Off',
-            ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _IdentityMetric(
+                  icon: isOnline ? Icons.circle : Icons.circle_outlined,
+                  label: 'Presence',
+                  value: isOnline ? 'Online' : 'Away',
+                ),
+              ),
+              _VerticalDivider(),
+              Expanded(
+                child: _IdentityMetric(
+                  icon: Icons.graphic_eq_rounded,
+                  label: 'Voice',
+                  value: availableForCalls ? 'Open' : 'Closed',
+                ),
+              ),
+              _VerticalDivider(),
+              Expanded(
+                child: _IdentityMetric(
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'Identity',
+                  value: profile.premium ? 'Premium' : 'DUDIVO',
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1513,12 +1531,173 @@ class _IdentityMetric extends StatelessWidget {
 }
 
 class _VerticalDivider extends StatelessWidget {
+  const _VerticalDivider();
   @override
   Widget build(BuildContext context) {
     return Container(
       width: 1,
       height: 42,
       color: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+class _ProfilePostsSection extends StatefulWidget {
+  final String profileId;
+
+  const _ProfilePostsSection({required this.profileId});
+
+  @override
+  State<_ProfilePostsSection> createState() => _ProfilePostsSectionState();
+}
+
+class _ProfilePostsSectionState extends State<_ProfilePostsSection> {
+  final repository = AppRepository.instance;
+
+  Future<void> _delete(CommunityTopic topic) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete post?'),
+        content: const Text('This removes the post and its comments.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await repository.deleteCommunityTopic(topic.id);
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final posts = repository.communityTopics
+        .where((topic) => topic.creatorId == widget.profileId)
+        .toList();
+
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .42),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  Icons.forum_outlined,
+                  size: 19,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  'Your conversations',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              Text(
+                '${posts.length}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (posts.isEmpty)
+            const Text(
+              'Your feed posts will appear here. '
+              'Start a conversation from Home.',
+            )
+          else
+            ...posts
+                .take(8)
+                .map(
+                  (topic) => Padding(
+                    padding: const EdgeInsets.only(bottom: 9),
+                    child: Material(
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(17),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(13, 11, 6, 11),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (topic.content.isNotEmpty)
+                                    Text(
+                                      topic.content,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    '${topic.comments} comments • '
+                                    '${topic.likes} likes',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'delete') {
+                                  _delete(topic);
+                                }
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem<String>(
+                                  value: 'delete',
+                                  child: Text('Delete post'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ],
+      ),
     );
   }
 }

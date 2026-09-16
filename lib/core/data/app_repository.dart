@@ -997,6 +997,38 @@ class AppRepository {
     await _saveCommunityComments();
   }
 
+  Future<void> deleteCommunityComment(String commentId) async {
+    final index = _communityComments.indexWhere(
+      (comment) => comment.id == commentId,
+    );
+
+    if (index < 0) return;
+
+    if (_communityComments[index].userId != currentUserId) {
+      return;
+    }
+
+    final topicId = _communityComments[index].topicId;
+
+    _communityComments.removeAt(index);
+
+    final topicIndex = _communityTopics.indexWhere(
+      (topic) => topic.id == topicId,
+    );
+
+    if (topicIndex >= 0) {
+      _communityTopics[topicIndex] = _communityTopics[topicIndex].copyWith(
+        comments: _communityComments
+            .where((comment) => comment.topicId == topicId)
+            .length,
+      );
+
+      await _saveCommunity();
+    }
+
+    await _saveCommunityComments();
+  }
+
   List<CommunityComment> getCommentsForTopic(String topicId) {
     return _communityComments
         .where((comment) => comment.topicId == topicId)

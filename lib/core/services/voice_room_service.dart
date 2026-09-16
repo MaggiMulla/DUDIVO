@@ -113,7 +113,8 @@ class VoiceRoomService {
   List<VoiceRoom> get allRooms {
     _ensureStarted();
 
-    final rooms = _rooms.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final rooms = _rooms.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return List.unmodifiable(rooms);
   }
 
@@ -2654,10 +2655,7 @@ class VoiceRoomService {
 
     // Batch 7B: permanent Circle moderation takes precedence over
     // temporary reconnection restoration.
-    if (!canRestoreParticipant(
-      roomId: roomId,
-      userId: userId,
-    )) {
+    if (!canRestoreParticipant(roomId: roomId, userId: userId)) {
       return false;
     }
 
@@ -2724,27 +2722,20 @@ class VoiceRoomService {
     return endRoom(roomId);
   }
 
-
   // ==========================================================
   // Phase 5 — Batch 7B
   // Persistent Circle Governance Enforcement
   // ==========================================================
 
   /// Returns whether [userId] is permanently banned from the Circle.
-  bool isCircleBanned({
-    required String roomId,
-    required String userId,
-  }) {
+  bool isCircleBanned({required String roomId, required String userId}) {
     return CircleGovernanceService.instance
         .moderationProfile(roomId: roomId, userId: userId)
         .isBanned;
   }
 
   /// Returns whether [userId] has been permanently revoked from the Circle.
-  bool isCircleRevoked({
-    required String roomId,
-    required String userId,
-  }) {
+  bool isCircleRevoked({required String roomId, required String userId}) {
     return CircleGovernanceService.instance
         .moderationProfile(roomId: roomId, userId: userId)
         .isRevoked;
@@ -2752,14 +2743,13 @@ class VoiceRoomService {
 
   /// Permanent moderation restrictions take precedence over all
   /// temporary live-session permissions.
-  bool canEnterCircle({
-    required String roomId,
-    required String userId,
-  }) {
+  bool canEnterCircle({required String roomId, required String userId}) {
     final governance = CircleGovernanceService.instance;
 
-    final profile =
-        governance.moderationProfile(roomId: roomId, userId: userId);
+    final profile = governance.moderationProfile(
+      roomId: roomId,
+      userId: userId,
+    );
 
     return !profile.isBanned && !profile.isRevoked;
   }
@@ -2780,9 +2770,7 @@ class VoiceRoomService {
       return false;
     }
 
-    final index = list.indexWhere(
-      (person) => person.userId == userId,
-    );
+    final index = list.indexWhere((person) => person.userId == userId);
 
     if (index < 0) {
       return false;
@@ -2811,10 +2799,7 @@ class VoiceRoomService {
     );
 
     for (final participant in list) {
-      enforcePermanentModeration(
-        roomId: roomId,
-        userId: participant.userId,
-      );
+      enforcePermanentModeration(roomId: roomId, userId: participant.userId);
     }
   }
 
@@ -2822,22 +2807,15 @@ class VoiceRoomService {
   ///
   /// A permanently banned or revoked user cannot be restored into a live
   /// Circle through reconnect flows.
-  bool canRestoreParticipant({
-    required String roomId,
-    required String userId,
-  }) {
+  bool canRestoreParticipant({required String roomId, required String userId}) {
     final room = find(roomId);
 
     if (room == null || room.status != VoiceRoomStatus.live) {
       return false;
     }
 
-    return canEnterCircle(
-      roomId: roomId,
-      userId: userId,
-    );
+    return canEnterCircle(roomId: roomId, userId: userId);
   }
-
 
   /// Performs lifecycle cleanup after a Circle has ended.
   ///
