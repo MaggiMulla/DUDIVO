@@ -40,7 +40,7 @@ class FirebaseVoiceRoomService {
     _liveRoomsSubscription = null;
   }
 
-  Stream<List<VoiceRoom>> liveRoomsStream() {
+  Stream<List<VoiceRoom>> allRoomsStream() {
     return _roomsRef.onValue.map((event) {
       final raw = event.snapshot.value;
 
@@ -57,9 +57,7 @@ class FirebaseVoiceRoomService {
           try {
             final room = _roomFromMap(entry.key.toString(), data);
 
-            if (room.status == VoiceRoomStatus.live) {
-              rooms.add(room);
-            }
+            rooms.add(room);
           } catch (_) {
             // Ignore malformed legacy room records.
           }
@@ -69,6 +67,14 @@ class FirebaseVoiceRoomService {
       rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return rooms;
     });
+  }
+
+  Stream<List<VoiceRoom>> liveRoomsStream() {
+    return allRoomsStream().map(
+      (rooms) => rooms
+          .where((room) => room.status == VoiceRoomStatus.live)
+          .toList(growable: false),
+    );
   }
 
   Future<void> createRoom(

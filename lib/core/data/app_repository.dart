@@ -28,6 +28,9 @@ import '../models/system_conversation.dart';
 import '../models/dudie_message.dart';
 import '../models/user_badge.dart';
 import '../services/session_service.dart';
+import '../services/coin_service.dart';
+import '../services/voice_room_service.dart';
+import '../models/voice_room.dart';
 
 class AppRepository {
   List<UserBadge> get userBadges => List.unmodifiable(_userBadges);
@@ -59,6 +62,33 @@ class AppRepository {
   final List<CommunityComment> _communityComments = [];
 
   final List<CommunityReaction> _communityReactions = [];
+
+  final Map<String, String> _spotlightCircles = <String, String>{};
+
+  List<VoiceRoom> get liveRoomsSnapshot => VoiceRoomService.instance.liveRooms;
+
+  Stream<List<VoiceRoom>> get voiceRoomsStream =>
+      VoiceRoomService.instance.roomsStream;
+
+  Future<void> startVoiceRooms() async {
+    await VoiceRoomService.instance.start();
+  }
+
+  Future<void> refreshCommunityFeed() async {
+    _loadCommunity();
+    _loadCommunityComments();
+    _loadCommunityReactions();
+    _loadSpotlightCircles();
+  }
+
+  Person? personForUserId(String userId) {
+    final people = discoverUsers;
+    for (final person in people) {
+      if (person.id == userId) return person;
+    }
+
+    return null;
+  }
 
   final List<Report> _reports = [];
 
@@ -122,6 +152,7 @@ class AppRepository {
     _loadCommunity();
     _loadCommunityComments();
     _loadCommunityReactions();
+    _loadSpotlightCircles();
     await _loadDudieMessages();
     await createDudieConversation();
   }
@@ -168,19 +199,35 @@ class AppRepository {
 
     _communityTopics.clear();
 
-    for (final t in raw) {
+    if (raw is! List) {
+      return;
+    }
+
+    for (final value in raw) {
+      if (value is! Map) continue;
+
+      final created =
+          DateTime.tryParse('${value['createdAt']}') ?? DateTime.now();
+
       _communityTopics.add(
         CommunityTopic(
-          id: t['id'],
-          creatorId: t['creatorId'],
-          title: t['title'],
-          content: t['content'],
-          createdAt: DateTime.parse(t['createdAt']),
-          likes: t['likes'] ?? 0,
-          comments: t['comments'] ?? 0,
+          id: '${value['id']}',
+          creatorId: '${value['creatorId']}',
+          title: '${value['title'] ?? 'Conversation'}',
+          content: '${value['content'] ?? ''}',
+          createdAt: created,
+          likes: value['likes'] is int ? value['likes'] as int : 0,
+          comments: value['comments'] is int ? value['comments'] as int : 0,
+          voicePath: value['voicePath']?.toString(),
+          isCircle: value['isCircle'] == true,
+          circleId: value['circleId']?.toString(),
+          isSpotlight: value['isSpotlight'] == true,
+          promotedBy: value['promotedBy']?.toString(),
         ),
       );
     }
+
+    _communityTopics.sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   void _loadCommunityComments() {
@@ -188,14 +235,22 @@ class AppRepository {
 
     _communityComments.clear();
 
-    for (final c in raw) {
+    if (raw is! List) {
+      return;
+    }
+
+    for (final value in raw) {
+      if (value is! Map) continue;
+
       _communityComments.add(
         CommunityComment(
-          id: c['id'],
-          topicId: c['topicId'],
-          userId: c['userId'],
-          text: c['text'],
-          createdAt: DateTime.parse(c['createdAt']),
+          id: '${value['id']}',
+          topicId: '${value['topicId']}',
+          userId: '${value['userId']}',
+          text: '${value['text'] ?? ''}',
+          createdAt:
+              DateTime.tryParse('${value['createdAt']}') ?? DateTime.now(),
+          voicePath: value['voicePath']?.toString(),
         ),
       );
     }
@@ -216,6 +271,42 @@ class AppRepository {
         ),
       );
     }
+  }
+
+  void _loadSpotlightCircles() {
+    final raw = _box.get(
+      'dudivoSpotlightCircles',
+      defaultValue: const <dynamic>[],
+    );
+
+    _spotlightCircles.clear();
+
+    if (raw is! List) {
+      return;
+    }
+
+    for (final value in raw) {
+      if (value is Map) {
+        final roomId = value['roomId']?.toString();
+        final promoterId = value['promotedBy']?.toString();
+
+        if (roomId != null &&
+            roomId.isNotEmpty &&
+            promoterId != null &&
+            promoterId.isNotEmpty) {
+          _spotlightCircles[roomId] = promoterId;
+        }
+      }
+    }
+  }
+
+  Future<void> _saveSpotlightCircles() async {
+    await _box.put(
+      'dudivoSpotlightCircles',
+      _spotlightCircles.entries
+          .map((entry) => {'roomId': entry.key, 'promotedBy': entry.value})
+          .toList(),
+    );
   }
 
   void _loadAccount() {
@@ -816,6 +907,11 @@ class AppRepository {
               'createdAt': t.createdAt.toIso8601String(),
               'likes': t.likes,
               'comments': t.comments,
+              'voicePath': t.voicePath,
+              'isCircle': t.isCircle,
+              'circleId': t.circleId,
+              'isSpotlight': t.isSpotlight,
+              'promotedBy': t.promotedBy,
             },
           )
           .toList(),
@@ -824,24 +920,87 @@ class AppRepository {
 
   Future<void> createCommunityTopic({
     required String title,
-
     required String content,
+    String? voicePath,
   }) async {
     final topic = CommunityTopic(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
       creatorId: currentUserId,
-
-      title: title,
-
-      content: content,
-
+      title: title.trim().isEmpty ? 'Conversation' : title.trim(),
+      content: content.trim(),
       createdAt: DateTime.now(),
+      voicePath: voicePath,
     );
 
     _communityTopics.insert(0, topic);
+    await _saveCommunity();
+  }
+
+  Future<void> updateCommunityTopic({
+    required String topicId,
+    required String title,
+    required String content,
+  }) async {
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index < 0) return;
+    if (_communityTopics[index].creatorId != currentUserId) return;
+
+    _communityTopics[index] = _communityTopics[index].copyWith(
+      title: title.trim().isEmpty ? 'Conversation' : title.trim(),
+      content: content.trim(),
+    );
 
     await _saveCommunity();
+  }
+
+  Future<void> deleteCommunityTopic(String topicId) async {
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index < 0) return;
+    if (_communityTopics[index].creatorId != currentUserId) return;
+
+    _communityTopics.removeAt(index);
+    _communityComments.removeWhere((comment) => comment.topicId == topicId);
+
+    await _saveCommunity();
+    await _saveCommunityComments();
+  }
+
+  Future<void> addCommunityComment({
+    required String topicId,
+    required String text,
+    String? voicePath,
+  }) async {
+    final comment = CommunityComment(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      topicId: topicId,
+      userId: currentUserId,
+      text: text.trim(),
+      createdAt: DateTime.now(),
+      voicePath: voicePath,
+    );
+
+    _communityComments.add(comment);
+
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index >= 0) {
+      _communityTopics[index] = _communityTopics[index].copyWith(
+        comments: _communityComments
+            .where((item) => item.topicId == topicId)
+            .length,
+      );
+      await _saveCommunity();
+    }
+
+    await _saveCommunityComments();
+  }
+
+  List<CommunityComment> getCommentsForTopic(String topicId) {
+    return _communityComments
+        .where((comment) => comment.topicId == topicId)
+        .toList();
   }
 
   Future<void> _saveCommunityComments() async {
@@ -855,38 +1014,11 @@ class AppRepository {
               'userId': c.userId,
               'text': c.text,
               'createdAt': c.createdAt.toIso8601String(),
+              'voicePath': c.voicePath,
             },
           )
           .toList(),
     );
-  }
-
-  Future<void> addCommunityComment({
-    required String topicId,
-
-    required String text,
-  }) async {
-    final comment = CommunityComment(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-
-      topicId: topicId,
-
-      userId: currentUserId,
-
-      text: text,
-
-      createdAt: DateTime.now(),
-    );
-
-    _communityComments.add(comment);
-
-    await _saveCommunityComments();
-  }
-
-  List<CommunityComment> getCommentsForTopic(String topicId) {
-    return _communityComments
-        .where((comment) => comment.topicId == topicId)
-        .toList();
   }
 
   Future<void> _saveCommunityReactions() async {
@@ -907,7 +1039,6 @@ class AppRepository {
 
   Future<void> toggleCommunityReaction({
     required String topicId,
-
     required String reaction,
   }) async {
     final existing = _communityReactions.where(
@@ -922,15 +1053,21 @@ class AppRepository {
     } else {
       _communityReactions.add(
         CommunityReaction(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
-
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
           topicId: topicId,
-
           userId: currentUserId,
-
           reaction: reaction,
         ),
       );
+    }
+
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index >= 0) {
+      _communityTopics[index] = _communityTopics[index].copyWith(
+        likes: getReactionCount(topicId, '❤️'),
+      );
+      await _saveCommunity();
     }
 
     await _saveCommunityReactions();
@@ -940,6 +1077,50 @@ class AppRepository {
     return _communityReactions
         .where((item) => item.topicId == topicId && item.reaction == reaction)
         .length;
+  }
+
+  bool isCircleSpotlighted(String roomId) =>
+      _spotlightCircles.containsKey(roomId);
+
+  Future<bool> promoteCommunityTopic({
+    required String topicId,
+    int cost = 50,
+  }) async {
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index < 0 || cost <= 0) return false;
+
+    if (_communityTopics[index].isSpotlight) {
+      return false;
+    }
+
+    if (!CoinService.spend(cost)) {
+      return false;
+    }
+
+    _communityTopics[index] = _communityTopics[index].copyWith(
+      isSpotlight: true,
+      promotedBy: currentUserId,
+    );
+
+    await _saveCommunity();
+    return true;
+  }
+
+  Future<bool> promoteCircle({required String roomId, int cost = 50}) async {
+    if (roomId.trim().isEmpty || cost <= 0) return false;
+
+    if (isCircleSpotlighted(roomId)) {
+      return false;
+    }
+
+    if (!CoinService.spend(cost)) {
+      return false;
+    }
+
+    _spotlightCircles[roomId] = currentUserId;
+    await _saveSpotlightCircles();
+    return true;
   }
 
   String timeAgo(DateTime date) {
@@ -1537,6 +1718,11 @@ Keep making DUDIVO a better place!
 
   bool isProfileOwner(String userId) {
     return currentUserId == userId;
+  }
+
+  bool canTalkTo(String userId) {
+    if (userId == currentUserId) return false;
+    return true;
   }
 
   void clearProfileCache() {

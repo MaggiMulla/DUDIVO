@@ -11,6 +11,7 @@ import 'presence_service.dart';
 import 'privacy_service.dart';
 import 'session_service.dart';
 import 'circle_batch5_runtime.dart';
+import 'coin_service.dart';
 
 class AppInitializer {
   static const Duration _timeout = Duration(seconds: 10);
@@ -34,6 +35,11 @@ class AppInitializer {
     _runBackground(
       'SessionService.registerDeviceSession',
       () => SessionService.registerDeviceSession(),
+    );
+
+    _runBackground(
+      'CoinService.initializeCurrentUser',
+      () => CoinService.initializeCurrentUser(),
     );
 
     _runBackground(

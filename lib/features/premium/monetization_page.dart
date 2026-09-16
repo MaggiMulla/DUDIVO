@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/data/app_repository.dart';
+
 import 'coins_page.dart';
 import 'premium_page.dart';
 import 'visitors_page.dart';
@@ -28,16 +30,12 @@ class MonetizationPage extends StatelessWidget {
                 'Premium',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
-              subtitle: const Text(
-                'Unlock premium DUDIVO features.',
-              ),
+              subtitle: const Text('Unlock premium DUDIVO features.'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const PremiumPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const PremiumPage()),
                 );
               },
             ),
@@ -59,9 +57,8 @@ class MonetizationPage extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const VisitorsPage(
-                      userId: 'current-user',
-                    ),
+                    builder: (_) =>
+                        VisitorsPage(userId: AppRepository.currentUserId),
                   ),
                 );
               },
@@ -77,15 +74,13 @@ class MonetizationPage extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               subtitle: const Text(
-                'Use coins for gifts and future premium interactions.',
+                'Use coins for gifts and DUDIVO Spotlight promotions.',
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const CoinsPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const CoinsPage()),
                 );
               },
             ),

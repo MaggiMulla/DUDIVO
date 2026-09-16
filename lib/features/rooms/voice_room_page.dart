@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
 import '../../core/models/circle_membership.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
+import '../../core/services/circle_voice_service.dart';
 
 import '../../core/models/circle_governance.dart';
 import '../../core/services/circle_governance_service.dart';
@@ -51,6 +54,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   final service = VoiceRoomService.instance;
   final governance = CircleGovernanceService.instance;
+
+  late final CircleVoiceService _circleVoice;
+  StreamSubscription<dynamic>? _circleChangesSubscription;
+  bool _circleVoiceConnected = false;
   final messageController = TextEditingController();
   final scrollController = ScrollController();
 
@@ -143,10 +150,44 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
       userId: currentUserId,
       userName: currentUserName,
     );
+
+    _circleVoice = CircleVoiceService(
+      roomId: widget.roomId,
+      userId: currentUserId,
+    );
+
+    _circleVoice.onPeerStateChanged = (peerId, state) {
+      if (!mounted) return;
+
+      setState(() {
+        _circleVoiceConnected = state.name == 'connected';
+      });
+    };
+
+    _circleChangesSubscription = service.changes.listen((changedRoomId) {
+      if (changedRoomId != widget.roomId || !mounted) {
+        return;
+      }
+
+      unawaited(_circleVoice.synchronize(service.participants(widget.roomId)));
+
+      setState(() {});
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _circleVoice.start();
+
+      if (!mounted) return;
+
+      await _circleVoice.synchronize(service.participants(widget.roomId));
+    });
   }
 
   @override
   void dispose() {
+    _circleChangesSubscription?.cancel();
+    unawaited(_circleVoice.dispose());
+
     service.leave(roomId: widget.roomId, userId: currentUserId);
     governance.clearSessionRoles(widget.roomId);
 
@@ -212,6 +253,12 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   void toggleMute() {
     service.toggleMute(roomId: widget.roomId, userId: currentUserId);
+
+    final participant = service.participant(widget.roomId, currentUserId);
+
+    if (participant != null) {
+      unawaited(_circleVoice.setMicrophoneMuted(participant.muted));
+    }
 
     refresh();
   }
@@ -517,6 +564,24 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                 title: widget.title,
                 speakerCount: panel.length,
                 listenerCount: listeners.length,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(
+                    _circleVoiceConnected
+                        ? Icons.graphic_eq_rounded
+                        : Icons.hearing_rounded,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _circleVoiceConnected
+                        ? 'Live audio connected'
+                        : 'Live audio connecting…',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
               if (widget.subtitle?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: 8),

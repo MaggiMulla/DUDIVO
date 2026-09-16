@@ -110,6 +110,13 @@ class VoiceRoomService {
 
   Stream<String> get changes => _changesController.stream;
 
+  List<VoiceRoom> get allRooms {
+    _ensureStarted();
+
+    final rooms = _rooms.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List.unmodifiable(rooms);
+  }
+
   List<VoiceRoom> get liveRooms {
     _ensureStarted();
 
@@ -131,7 +138,7 @@ class VoiceRoomService {
 
     await _firebase.start();
 
-    _firebase.liveRoomsStream().listen(_mergeRemoteRooms, onError: (_, _) {});
+    _firebase.allRoomsStream().listen(_mergeRemoteRooms, onError: (_, _) {});
   }
 
   void _ensureStarted() {
@@ -159,7 +166,9 @@ class VoiceRoomService {
         _rooms.add(remoteRoom);
       }
 
-      _listenToRoom(remoteRoom.id);
+      if (remoteRoom.status == VoiceRoomStatus.live) {
+        _listenToRoom(remoteRoom.id);
+      }
     }
 
     _notifyRooms();

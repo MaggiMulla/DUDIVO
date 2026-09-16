@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
-import '../../core/models/voice_room.dart';
 import '../../core/models/circle_membership.dart';
+import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
-import 'voice_room_page.dart';
+import 'circle_experience_page.dart';
 
 class VoiceRoomsPage extends StatefulWidget {
   const VoiceRoomsPage({super.key});
@@ -16,219 +16,165 @@ class VoiceRoomsPage extends StatefulWidget {
 class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
   final VoiceRoomService _service = VoiceRoomService.instance;
 
-  void _refresh() {
+  @override
+  void initState() {
+    super.initState();
+    _service.start();
+  }
+
+  Future<void> _openCircle(VoiceRoom room) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => CircleExperiencePage(roomId: room.id)),
+    );
     if (mounted) setState(() {});
   }
 
-  Future<void> _openRoom(VoiceRoom room) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VoiceRoomPage(title: 'Circle', roomId: room.id),
-      ),
-    );
-
-    _refresh();
-  }
-
   Future<void> _createCircle() async {
-    final titleController = TextEditingController();
-    final descriptionController = TextEditingController();
-    bool isPrivate = false;
+    final title = TextEditingController();
+    final description = TextEditingController();
+    var privateCircle = false;
 
-    final result = await showModalBottomSheet<_CircleDraft>(
+    final draft = await showModalBottomSheet<_CircleDraft>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final scheme = Theme.of(context).colorScheme;
-
-            return Padding(
-              padding: EdgeInsets.only(
-                top: 60,
-                left: 12,
-                right: 12,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 12,
-              ),
-              child: Material(
-                borderRadius: BorderRadius.circular(30),
-                color: scheme.surface,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 16, 22, 24),
-                    child: SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: scheme.onSurface.withValues(alpha: .15),
-                              borderRadius: BorderRadius.circular(20),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final scheme = Theme.of(context).colorScheme;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              12,
+              50,
+              12,
+              MediaQuery.viewInsetsOf(context).bottom + 12,
+            ),
+            child: Material(
+              color: scheme.surface,
+              borderRadius: BorderRadius.circular(30),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 22, 24),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: scheme.onSurface.withValues(alpha: .15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Create a Circle',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
-                          const SizedBox(height: 22),
-                          Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: scheme.primary.withValues(alpha: .12),
-                                ),
-                                child: Icon(
-                                  Icons.graphic_eq_rounded,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              const Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Start a Circle',
-                                      style: TextStyle(
-                                        fontSize: 23,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    SizedBox(height: 3),
-                                    Text('Create a place for people to talk.'),
-                                  ],
-                                ),
-                              ),
-                            ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Create a place people can discover and return to.',
                           ),
-                          const SizedBox(height: 26),
-                          TextField(
-                            controller: titleController,
-                            maxLength: 70,
-                            autofocus: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Circle name',
-                              hintText: 'What are people talking about?',
-                              prefixIcon: Icon(Icons.forum_outlined),
-                            ),
+                        ),
+                        const SizedBox(height: 22),
+                        TextField(
+                          controller: title,
+                          maxLength: 70,
+                          autofocus: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Circle name',
+                            hintText: 'What is this place about?',
+                            prefixIcon: Icon(Icons.circle_outlined),
                           ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: descriptionController,
-                            maxLength: 180,
-                            maxLines: 3,
-                            decoration: const InputDecoration(
-                              labelText: 'Description',
-                              hintText: 'Give people a reason to join...',
-                              alignLabelWithHint: true,
-                              prefixIcon: Icon(Icons.notes_rounded),
-                            ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: description,
+                          maxLength: 180,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Description',
+                            hintText: 'Set the atmosphere.',
+                            alignLabelWithHint: true,
                           ),
-                          const SizedBox(height: 8),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            value: isPrivate,
-                            onChanged: (value) {
-                              setSheetState(() => isPrivate = value);
+                        ),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          value: privateCircle,
+                          onChanged: (value) =>
+                              setSheetState(() => privateCircle = value),
+                          title: Text(
+                            privateCircle ? 'Private Circle' : 'Public Circle',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            privateCircle
+                                ? 'Keep discovery limited to invited people.'
+                                : 'Let people discover this place.',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: FilledButton(
+                            onPressed: () {
+                              final value = title.text.trim();
+                              if (value.isEmpty) return;
+                              Navigator.of(sheetContext).pop(
+                                _CircleDraft(
+                                  title: value,
+                                  description: description.text.trim(),
+                                  isPrivate: privateCircle,
+                                ),
+                              );
                             },
-                            secondary: Icon(
-                              isPrivate
-                                  ? Icons.lock_outline_rounded
-                                  : Icons.public_rounded,
-                            ),
-                            title: Text(
-                              isPrivate ? 'Private Circle' : 'Public Circle',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            subtitle: Text(
-                              isPrivate
-                                  ? 'Only invited people should join.'
-                                  : 'Anyone can discover and join.',
+                            child: const Text(
+                              'CREATE CIRCLE',
+                              style: TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 54,
-                            child: FilledButton.icon(
-                              onPressed: () {
-                                final title = titleController.text.trim();
-
-                                if (title.isEmpty) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Give your Circle a name first.',
-                                      ),
-                                    ),
-                                  );
-                                  return;
-                                }
-
-                                Navigator.of(context).pop(
-                                  _CircleDraft(
-                                    title: title,
-                                    description: descriptionController.text
-                                        .trim(),
-                                    isPrivate: isPrivate,
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.add_rounded),
-                              label: const Text(
-                                'Create Circle',
-                                style: TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        );
-      },
-    );
-
-    titleController.dispose();
-    descriptionController.dispose();
-
-    if (result == null) return;
-
-    final room = _service.create(
-      title: result.title,
-      description: result.description,
-      hostId: AppRepository.currentUserId,
-      hostName: 'You',
-      isPrivate: result.isPrivate,
-    );
-
-    _refresh();
-
-    if (!mounted) return;
-
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VoiceRoomPage(title: 'Circle', roomId: room.id),
+            ),
+          );
+        },
       ),
     );
+    title.dispose();
+    description.dispose();
 
-    _refresh();
+    if (draft == null || !mounted) return;
+
+    final room = _service.create(
+      title: draft.title,
+      description: draft.description,
+      hostId: AppRepository.currentUserId,
+      hostName: 'You',
+      isPrivate: draft.isPrivate,
+    );
+
+    if (!mounted) return;
+    await _openCircle(room);
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final rooms = _service.liveRooms.toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final rooms = _service.allRooms;
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -241,40 +187,43 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () async => _refresh(),
+          onRefresh: () async {
+            await _service.start();
+            if (mounted) setState(() {});
+          },
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           Container(
-                            width: 50,
-                            height: 50,
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
+                              shape: BoxShape.circle,
                               gradient: LinearGradient(
                                 colors: [scheme.primary, scheme.secondary],
                               ),
-                              shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: scheme.primary.withValues(alpha: .25),
+                                  color: scheme.primary.withValues(alpha: .22),
                                   blurRadius: 18,
                                   offset: const Offset(0, 7),
                                 ),
                               ],
                             ),
                             child: const Icon(
-                              Icons.graphic_eq_rounded,
+                              Icons.circle,
                               color: Colors.white,
                             ),
                           ),
-                          const SizedBox(width: 13),
+                          const SizedBox(width: 14),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,26 +231,26 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                 Text(
                                   'Circles',
                                   style: TextStyle(
-                                    fontSize: 28,
+                                    fontSize: 29,
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -.8,
                                   ),
                                 ),
-                                SizedBox(height: 2),
-                                Text('Drop into conversations happening now'),
+                                SizedBox(height: 3),
+                                Text('Discover places, not temporary rooms.'),
                               ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 22),
+                      const SizedBox(height: 20),
                       Container(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(24),
                           gradient: LinearGradient(
                             colors: [
-                              scheme.primary.withValues(alpha: .12),
+                              scheme.primary.withValues(alpha: .13),
                               scheme.secondary.withValues(alpha: .08),
                             ],
                           ),
@@ -309,82 +258,52 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                             color: scheme.primary.withValues(alpha: .12),
                           ),
                         ),
-                        child: Row(
+                        child: const Row(
                           children: [
-                            const Icon(Icons.podcasts_rounded, size: 27),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Live Circles',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                  SizedBox(height: 3),
-                                  Text(
-                                    'Join as a listener, raise your hand, or become part of the Panel.',
-                                  ),
-                                ],
+                            Icon(Icons.explore_rounded, size: 28),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'Every Circle can be alive or quiet. Enter to experience the place, return when it feels familiar, and claim your place only when you choose.',
+                                style: TextStyle(height: 1.35),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Text(
-                            rooms.isEmpty
-                                ? 'No live Circles'
-                                : '${rooms.length} live now',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const Spacer(),
-                          Icon(
-                            Icons.circle,
-                            size: 10,
-                            color: Colors.green.shade500,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            'LIVE',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.green.shade600,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(height: 26),
+                      Text(
+                        rooms.isEmpty
+                            ? 'Your Circles'
+                            : '${rooms.length} Circles',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'LIVE shows what is happening now. Offline Circles remain discoverable.',
                       ),
                     ],
                   ),
                 ),
               ),
               if (rooms.isEmpty)
-                SliverFillRemaining(
+                const SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _EmptyCircles(onCreate: _createCircle),
+                  child: _EmptyCircles(),
                 )
               else
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 100),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 110),
                   sliver: SliverList.builder(
                     itemCount: rooms.length,
-                    itemBuilder: (context, index) {
-                      return _CircleCard(
-                        room: rooms[index],
-                        service: _service,
-                        onTap: () => _openRoom(rooms[index]),
-                      );
-                    },
+                    itemBuilder: (_, index) => _CircleCard(
+                      room: rooms[index],
+                      service: _service,
+                      onTap: () => _openCircle(rooms[index]),
+                    ),
                   ),
                 ),
             ],
@@ -399,7 +318,6 @@ class _CircleDraft {
   final String title;
   final String description;
   final bool isPrivate;
-
   const _CircleDraft({
     required this.title,
     required this.description,
@@ -411,110 +329,49 @@ class _CircleCard extends StatelessWidget {
   final VoiceRoom room;
   final VoiceRoomService service;
   final VoidCallback onTap;
-
   const _CircleCard({
     required this.room,
     required this.service,
     required this.onTap,
   });
 
-  Future<void> _claimPlace(BuildContext context) async {
-    final userId = AppRepository.currentUserId;
-
-    final claimed = service.claimYourPlace(
-      roomId: room.id,
-      userId: userId,
-      userName: 'You',
-    );
-
-    if (!context.mounted) return;
-
-    if (claimed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('✨ Your place in ${room.title} is now yours.')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final userId = AppRepository.currentUserId;
+    final relationship = service.relationshipLevelFor(room.id, userId);
+    final live = room.status == VoiceRoomStatus.live;
+    final spotlight = AppRepository.instance.isCircleSpotlighted(room.id);
 
-    final people = service.participants(room.id);
-    final panel = people
-        .where((person) => person.role != VoiceRoomRole.listener)
-        .toList();
-
-    final membership = service.membership(room.id, userId);
-    final relationshipLevel = service.relationshipLevelFor(room.id, userId);
-    final relationshipLabel = service.relationshipLabelFor(room.id, userId);
-
-    final gravity = service.circleGravityPrompt(
-      roomId: room.id,
-      userId: userId,
-      circleName: room.title,
-    );
-
-    final shouldOfferClaim = service.shouldOfferClaimYourPlace(
-      roomId: room.id,
-      userId: userId,
-    );
-
-    final isMember =
-        membership?.isMember == true ||
-        relationshipLevel == CircleMembershipLevel.member;
-
-    final isTeam = relationshipLevel == CircleMembershipLevel.circleTeam;
-
-    final visits = membership?.visits ?? 0;
-    final connections = service.membershipCount(room.id);
-
-    String orbitText;
-
-    if (isMember) {
-      orbitText = connections == 1
-          ? '1 person has kept this Circle close'
-          : '$connections people have kept this Circle close';
-    } else if (relationshipLevel == CircleMembershipLevel.regular) {
-      orbitText = visits > 0
-          ? 'You have found your way back $visits times'
-          : 'This Circle is becoming familiar';
-    } else if (relationshipLevel == CircleMembershipLevel.familiar) {
-      orbitText = visits > 1
-          ? 'You have returned $visits times'
-          : 'You have started a connection here';
-    } else if (isTeam) {
-      orbitText = 'You help shape this Circle';
-    } else {
-      orbitText = connections > 0
-          ? '$connections people orbiting this Circle'
-          : 'A place waiting for its people';
-    }
+    final relationshipText = switch (relationship) {
+      CircleMembershipLevel.visitor => 'Visitor',
+      CircleMembershipLevel.familiar => 'Familiar',
+      CircleMembershipLevel.regular => 'Regular',
+      CircleMembershipLevel.member => 'Member',
+      CircleMembershipLevel.circleTeam => 'Circle Team',
+    };
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 13),
       child: Material(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(28),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: isMember
-                    ? scheme.primary.withValues(alpha: .28)
-                    : scheme.onSurface.withValues(alpha: .07),
+                color: spotlight
+                    ? scheme.primary.withValues(alpha: .30)
+                    : scheme.onSurface.withValues(alpha: .08),
               ),
-              borderRadius: BorderRadius.circular(26),
-              gradient: isMember
+              gradient: spotlight
                   ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
                       colors: [
-                        scheme.primary.withValues(alpha: .07),
+                        scheme.primary.withValues(alpha: .08),
                         scheme.surface,
                       ],
                     )
@@ -523,325 +380,84 @@ class _CircleCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ------------------------------------------------
-                // LIVE + RELATIONSHIP
-                // ------------------------------------------------
                 Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
+                      width: 48,
+                      height: 48,
                       decoration: BoxDecoration(
-                        color: Colors.red.withValues(alpha: .10),
-                        borderRadius: BorderRadius.circular(20),
+                        shape: BoxShape.circle,
+                        color: scheme.primaryContainer,
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.circle, size: 8, color: Colors.red),
-                          SizedBox(width: 5),
-                          Text(
-                            'LIVE',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.red,
-                              letterSpacing: .8,
-                            ),
-                          ),
-                        ],
-                      ),
+                      child: Icon(Icons.circle, color: scheme.primary),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        relationshipLabel,
-                        maxLines: 1,
+                        room.title,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: scheme.onSurface.withValues(alpha: .70),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
-                    if (room.isPrivate)
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 17,
-                        color: scheme.onSurface.withValues(alpha: .55),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
                       ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        color: live
+                            ? scheme.primary.withValues(alpha: .12)
+                            : scheme.surfaceContainerHighest,
+                      ),
+                      child: Text(
+                        live ? 'LIVE' : 'OFFLINE',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: live
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
-
-                const SizedBox(height: 15),
-
-                // ------------------------------------------------
-                // CIRCLE IDENTITY
-                // ------------------------------------------------
-                Text(
-                  room.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    height: 1.12,
-                  ),
-                ),
-
-                if (room.description.isNotEmpty) ...[
-                  const SizedBox(height: 7),
+                if (room.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 13),
                   Text(
                     room.description,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: scheme.onSurface.withValues(alpha: .64),
-                      height: 1.32,
-                    ),
+                    style: const TextStyle(height: 1.35),
                   ),
                 ],
-
                 const SizedBox(height: 14),
-
-                // ------------------------------------------------
-                // ORBIT / RELATIONSHIP LANGUAGE
-                // ------------------------------------------------
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: .055),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        isMember
-                            ? Icons.favorite_rounded
-                            : Icons.public_rounded,
-                        size: 17,
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          orbitText,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.onSurface.withValues(alpha: .75),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                Row(
+                  children: [
+                    _Pill(
+                      icon: Icons.auto_awesome_rounded,
+                      text: relationshipText,
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.arrow_forward_rounded, size: 19),
+                  ],
                 ),
-
-                const SizedBox(height: 16),
-
-                // ------------------------------------------------
-                // LIVE PEOPLE
-                // ------------------------------------------------
-                if (panel.isNotEmpty)
-                  SizedBox(
-                    height: 43,
-                    child: Row(
-                      children: [
-                        Expanded(child: _AvatarCluster(people: panel)),
-                        const SizedBox(width: 8),
-                        _Stat(
-                          icon: Icons.record_voice_over_rounded,
-                          value: '${panel.length}',
-                        ),
-                        const SizedBox(width: 10),
-                        _Stat(
-                          icon: Icons.people_outline_rounded,
-                          value: '${people.length}',
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Row(
-                    children: [
-                      _Stat(
-                        icon: Icons.people_outline_rounded,
-                        value: '${people.length}',
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Be part of the conversation',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurface.withValues(alpha: .58),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                const SizedBox(height: 16),
-
-                // ------------------------------------------------
-                // CIRCLE GRAVITY
-                // ------------------------------------------------
-                if (shouldOfferClaim && gravity.eligible) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(19),
-                      color: scheme.secondary.withValues(alpha: .09),
-                      border: Border.all(
-                        color: scheme.secondary.withValues(alpha: .16),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          gravity.title,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                          ),
-                        ),
-                        if (gravity.message.isNotEmpty) ...[
-                          const SizedBox(height: 5),
-                          Text(
-                            gravity.message,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.3,
-                              color: scheme.onSurface.withValues(alpha: .67),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                          onPressed: () => _claimPlace(context),
-                          icon: const Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 17,
-                          ),
-                          label: const Text(
-                            'CLAIM YOUR PLACE',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: .3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                ],
-
-                // ------------------------------------------------
-                // MEMBER CONTINUITY
-                // ------------------------------------------------
-                if (isMember)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: .08),
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Row(
-                      children: [
-                        const Text('❤️', style: TextStyle(fontSize: 20)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Your place is here',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                membership?.claimedAt != null
-                                    ? 'This Circle is part of your journey.'
-                                    : 'You chose to keep this Circle close.',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurface.withValues(
-                                    alpha: .63,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                if (isMember) const SizedBox(height: 15),
-
-                // ------------------------------------------------
-                // ONE PRIMARY ACTION
-                // ------------------------------------------------
+                const SizedBox(height: 13),
                 SizedBox(
                   width: double.infinity,
                   height: 48,
                   child: FilledButton(
                     onPressed: onTap,
-                    child: Text(
-                      isMember ? 'ENTER YOUR CIRCLE' : 'ENTER CIRCLE',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .5,
-                      ),
+                    child: const Text(
+                      'ENTER CIRCLE',
+                      style: TextStyle(fontWeight: FontWeight.w900),
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // ------------------------------------------------
-                // HOST
-                // ------------------------------------------------
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 13,
-                      child: Text(
-                        room.hostName.isEmpty
-                            ? '?'
-                            : room.hostName[0].toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${room.hostName} is hosting',
-                        style: TextStyle(
-                          color: scheme.onSurface.withValues(alpha: .60),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 13,
-                      color: scheme.primary,
-                    ),
-                  ],
                 ),
               ],
             ),
@@ -852,101 +468,58 @@ class _CircleCard extends StatelessWidget {
   }
 }
 
-class _AvatarCluster extends StatelessWidget {
-  final List<VoiceRoomParticipant> people;
-
-  const _AvatarCluster({required this.people});
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = people.take(4).toList();
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        for (var index = 0; index < visible.length; index++)
-          Positioned(
-            left: index * 29.0,
-            child: CircleAvatar(
-              radius: 21,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              child: CircleAvatar(
-                radius: 18,
-                child: Text(
-                  visible[index].name.isEmpty
-                      ? '?'
-                      : visible[index].name[0].toUpperCase(),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
+class _Pill extends StatelessWidget {
   final IconData icon;
-  final String value;
-
-  const _Stat({required this.icon, required this.value});
-
+  final String text;
+  const _Pill({required this.icon, required this.text});
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 17),
-        const SizedBox(width: 4),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
-      ],
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _EmptyCircles extends StatelessWidget {
-  final VoidCallback onCreate;
-
-  const _EmptyCircles({required this.onCreate});
-
+  const _EmptyCircles();
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(34),
+        padding: const EdgeInsets.all(30),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.primary.withValues(alpha: .10),
-              ),
-              child: Icon(
-                Icons.graphic_eq_rounded,
-                size: 44,
-                color: scheme.primary,
-              ),
+            Icon(
+              Icons.circle_outlined,
+              size: 66,
+              color: Theme.of(context).colorScheme.primary,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 18),
             const Text(
-              'Start the conversation',
+              'No Circles yet',
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 7),
             const Text(
-              'There are no live Circles right now. Create one and let people drop in.',
+              'Create a place for a conversation to grow.',
               textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Start a Circle'),
             ),
           ],
         ),
