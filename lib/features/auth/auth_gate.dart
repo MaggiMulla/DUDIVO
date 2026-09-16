@@ -9,24 +9,16 @@ import 'auth_page.dart';
 class AuthGate extends StatelessWidget {
   final Widget? authenticatedHome;
 
-  const AuthGate({
-    super.key,
-    this.authenticatedHome,
-  });
+  const AuthGate({super.key, this.authenticatedHome});
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
-      stream:
-          AuthService.instance.authStateChanges,
+      stream: AuthService.instance.authStateChanges,
       builder: (context, snapshot) {
-        if (snapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(
-              child:
-                  CircularProgressIndicator(),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -37,18 +29,13 @@ class AuthGate extends StatelessWidget {
         }
 
         return FutureBuilder(
-          future:
-              ProfileService.instance.ensureProfile(
+          future: ProfileService.instance.ensureProfile(
             displayName: user.displayName,
           ),
           builder: (context, profileSnapshot) {
-            if (profileSnapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (profileSnapshot.connectionState == ConnectionState.waiting) {
               return const Scaffold(
-                body: Center(
-                  child:
-                      CircularProgressIndicator(),
-                ),
+                body: Center(child: CircularProgressIndicator()),
               );
             }
 

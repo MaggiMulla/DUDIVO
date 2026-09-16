@@ -1,5 +1,4 @@
 class Echo {
-
   final String id;
 
   final String fromUserId;
@@ -8,9 +7,7 @@ class Echo {
 
   final DateTime createdAt;
 
-
   const Echo({
-
     required this.id,
 
     required this.fromUserId,
@@ -18,7 +15,5 @@ class Echo {
     required this.toUserId,
 
     required this.createdAt,
-
   });
-
 }

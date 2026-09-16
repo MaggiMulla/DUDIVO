@@ -1174,8 +1174,8 @@ class AppRepository {
   }
 
   String getUserName(String userId) {
-    if (_profile != null && _profile!.id == userId) {
-      return _profile!.name;
+    if (userId == currentUserId) {
+      return _profile?.displayName ?? _profile?.name ?? _account?.name ?? FirebaseAuth.instance.currentUser?.displayName ?? 'User';
     }
 
     final person = _people.where((p) => p.id == userId);
@@ -1703,10 +1703,9 @@ Keep making DUDIVO a better place!
   }
 
   String? getProfileImage(String userId) {
-    if (_profile != null && _profile!.id == userId) {
-      return null;
+    if (userId == currentUserId) {
+      return _profile?.profileImagePath ?? _profile?.avatarUrl ?? _account?.profileImagePath;
     }
-
     return null;
   }
 
@@ -2204,6 +2203,60 @@ Keep making DUDIVO a better place!
     await _box.delete('blockedUsers');
 
     await _box.delete('reports');
+  }
+
+  Future<void> addMutedCommunityPost(String postId) async {
+    final muted = List<String>.from(
+      _box.get('mutedCommunityPosts', defaultValue: []),
+    );
+
+    if (!muted.contains(postId)) {
+      muted.add(postId);
+      await _box.put('mutedCommunityPosts', muted);
+    }
+  }
+
+  Future<void> removeMutedCommunityPost(String postId) async {
+    final muted = List<String>.from(
+      _box.get('mutedCommunityPosts', defaultValue: []),
+    );
+
+    muted.remove(postId);
+    await _box.put('mutedCommunityPosts', muted);
+  }
+
+  List<String> get mutedCommunityPosts {
+    return List<String>.from(_box.get('mutedCommunityPosts', defaultValue: []));
+  }
+
+  bool isCommunityPostMuted(String postId) {
+    return mutedCommunityPosts.contains(postId);
+  }
+
+  Future<void> setCommunityCommentRestriction(
+    String postId,
+    String restriction,
+  ) async {
+    final restrictions = Map<String, dynamic>.from(
+      _box.get(
+        'communityCommentRestrictions',
+        defaultValue: <String, dynamic>{},
+      ),
+    );
+
+    restrictions[postId] = restriction;
+    await _box.put('communityCommentRestrictions', restrictions);
+  }
+
+  String getCommunityCommentRestriction(String postId) {
+    final restrictions = Map<String, dynamic>.from(
+      _box.get(
+        'communityCommentRestrictions',
+        defaultValue: <String, dynamic>{},
+      ),
+    );
+
+    return restrictions[postId]?.toString() ?? 'Everyone';
   }
 
   Future<void> addMutedUser(String userId) async {

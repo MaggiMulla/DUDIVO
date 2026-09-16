@@ -15,13 +15,11 @@ class ProfileVisitorsSection extends StatefulWidget {
   });
 
   @override
-  State<ProfileVisitorsSection> createState() =>
-      _ProfileVisitorsSectionState();
+  State<ProfileVisitorsSection> createState() => _ProfileVisitorsSectionState();
 }
 
 class _ProfileVisitorsSectionState extends State<ProfileVisitorsSection> {
-  final ProfileVisitorService _visitors =
-      ProfileVisitorService.instance;
+  final ProfileVisitorService _visitors = ProfileVisitorService.instance;
 
   @override
   Widget build(BuildContext context) {
@@ -45,9 +43,9 @@ class _ProfileVisitorsSectionState extends State<ProfileVisitorsSection> {
           children: [
             Text(
               'PROFILE VISITORS',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 12),
 

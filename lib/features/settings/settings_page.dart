@@ -86,9 +86,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ? 'For security, Firebase requires a recent sign-in before this account can be deleted.'
             : 'The account could not be deleted right now. Please try again.';
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
 
         return;
       }
@@ -129,9 +129,9 @@ class _SettingsPageState extends State<SettingsPage> {
             FilledButton(
               style: destructive
                   ? FilledButton.styleFrom(
-                      backgroundColor: Theme.of(dialogContext)
-                          .colorScheme
-                          .error,
+                      backgroundColor: Theme.of(
+                        dialogContext,
+                      ).colorScheme.error,
                     )
                   : null,
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -158,9 +158,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: blocked.isEmpty
                 ? const SizedBox(
                     height: 180,
-                    child: Center(
-                      child: Text('You have no blocked users.'),
-                    ),
+                    child: Center(child: Text('You have no blocked users.')),
                   )
                 : ListView(
                     shrinkWrap: true,
@@ -201,9 +199,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final settings = repository.profileSettings;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(
@@ -266,9 +262,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: 'Allow other users to send you an Echo.',
                     value: settings.allowEcho,
                     onChanged: (value) async {
-                      await repository.updateProfileSettings(
-                        allowEcho: value,
-                      );
+                      await repository.updateProfileSettings(allowEcho: value);
                       if (mounted) {
                         setState(() {});
                       }
@@ -279,9 +273,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: 'Allow others to see your earned badges.',
                     value: settings.showBadges,
                     onChanged: (value) async {
-                      await repository.updateProfileSettings(
-                        showBadges: value,
-                      );
+                      await repository.updateProfileSettings(showBadges: value);
                       if (mounted) {
                         setState(() {});
                       }
@@ -370,8 +362,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () async {
                       final messenger = ScaffoldMessenger.of(context);
 
-                      final granted = await PermissionService
-                          .ensureNotificationPermission();
+                      final granted =
+                          await PermissionService.ensureNotificationPermission();
 
                       if (!mounted) {
                         return;
@@ -402,9 +394,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: 'Manage DUDIVO Plus and virtual features',
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const MonetizationPage(),
-                    ),
+                    MaterialPageRoute(builder: (_) => const MonetizationPage()),
                   );
                 },
               ),
@@ -444,9 +434,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
             if (_busy) ...[
               const SizedBox(height: 20),
-              const Center(
-                child: CircularProgressIndicator(),
-              ),
+              const Center(child: CircularProgressIndicator()),
             ],
           ],
         ),

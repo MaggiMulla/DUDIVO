@@ -17,11 +17,9 @@ class Batch7IntegrationState {
     required this.founderToolsAccess,
   });
 
-  bool get hasEnhancedProfileFeatures =>
-      premiumActive || founderIdentity;
+  bool get hasEnhancedProfileFeatures => premiumActive || founderIdentity;
 
-  bool get hasAnySpecialIdentity =>
-      premiumActive || founderIdentity;
+  bool get hasAnySpecialIdentity => premiumActive || founderIdentity;
 
   Map<String, bool> toMap() {
     return <String, bool>{

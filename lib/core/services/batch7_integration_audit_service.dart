@@ -26,10 +26,10 @@ class Batch7IntegrationAuditService {
       'safety': <String, bool>{
         'blockBypass': _integration.canBypassUserBlock(profile),
         'safetyBypass': _integration.canBypassSafety(profile),
-        'circleModerationBypass':
-            _integration.canBypassCircleModeration(profile),
-        'universalAdminAccess':
-            _integration.hasUniversalAdminAccess(profile),
+        'circleModerationBypass': _integration.canBypassCircleModeration(
+          profile,
+        ),
+        'universalAdminAccess': _integration.hasUniversalAdminAccess(profile),
       },
     };
   }

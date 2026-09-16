@@ -1,9 +1,4 @@
-enum FriendRequestStatus {
-  pending,
-  accepted,
-  declined,
-  cancelled,
-}
+enum FriendRequestStatus { pending, accepted, declined, cancelled }
 
 class FriendRequest {
   final String id;
@@ -22,10 +17,7 @@ class FriendRequest {
     this.updatedAt,
   });
 
-  FriendRequest copyWith({
-    FriendRequestStatus? status,
-    DateTime? updatedAt,
-  }) {
+  FriendRequest copyWith({FriendRequestStatus? status, DateTime? updatedAt}) {
     return FriendRequest(
       id: id,
       senderId: senderId,
@@ -37,13 +29,13 @@ class FriendRequest {
   }
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'senderId': senderId,
-        'receiverId': receiverId,
-        'status': status.name,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'senderId': senderId,
+    'receiverId': receiverId,
+    'status': status.name,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt?.toIso8601String(),
+  };
 
   factory FriendRequest.fromMap(Map<String, dynamic> map) {
     return FriendRequest(
@@ -54,7 +46,8 @@ class FriendRequest {
         (value) => value.name == map['status'],
         orElse: () => FriendRequestStatus.pending,
       ),
-      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
+      createdAt:
+          DateTime.tryParse(map['createdAt'] as String? ?? '') ??
           DateTime.now(),
       updatedAt: DateTime.tryParse(map['updatedAt'] as String? ?? ''),
     );

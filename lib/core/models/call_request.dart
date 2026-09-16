@@ -1,8 +1,4 @@
-enum CallRequestStatus {
-  pending,
-  accepted,
-  declined,
-}
+enum CallRequestStatus { pending, accepted, declined }
 
 class CallRequest {
   final String id;
@@ -27,9 +23,7 @@ class CallRequest {
     required this.status,
   });
 
-  CallRequest copyWith({
-    CallRequestStatus? status,
-  }) {
+  CallRequest copyWith({CallRequestStatus? status}) {
     return CallRequest(
       id: id,
       fromUserId: fromUserId,
@@ -58,8 +52,7 @@ class CallRequest {
   }
 
   factory CallRequest.fromMap(Map<dynamic, dynamic> data) {
-    final statusName =
-        data['status']?.toString() ?? 'pending';
+    final statusName = data['status']?.toString() ?? 'pending';
 
     final status = CallRequestStatus.values.firstWhere(
       (value) => value.name == statusName,
@@ -68,23 +61,15 @@ class CallRequest {
 
     return CallRequest(
       id: data['id']?.toString() ?? '',
-      fromUserId:
-          data['fromUserId']?.toString() ?? '',
-      fromName:
-          data['fromName']?.toString() ?? '',
-      fromUsername:
-          data['fromUsername']?.toString() ?? '',
-      toUserId:
-          data['toUserId']?.toString() ?? '',
-      toName:
-          data['toName']?.toString() ?? '',
-      toUsername:
-          data['toUsername']?.toString() ?? '',
+      fromUserId: data['fromUserId']?.toString() ?? '',
+      fromName: data['fromName']?.toString() ?? '',
+      fromUsername: data['fromUsername']?.toString() ?? '',
+      toUserId: data['toUserId']?.toString() ?? '',
+      toName: data['toName']?.toString() ?? '',
+      toUsername: data['toUsername']?.toString() ?? '',
       createdAt:
-          DateTime.tryParse(
-                data['createdAt']?.toString() ?? '',
-              ) ??
-              DateTime.now(),
+          DateTime.tryParse(data['createdAt']?.toString() ?? '') ??
+          DateTime.now(),
       status: status,
     );
   }

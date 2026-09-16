@@ -70,19 +70,14 @@ class _PremiumProfileSettingsSectionState
                   .map(
                     (shape) => DropdownMenuItem<PremiumAvatarShape>(
                       value: shape,
-                      child: Text(
-                        PremiumAppearance.labelForAvatarShape(shape),
-                      ),
+                      child: Text(PremiumAppearance.labelForAvatarShape(shape)),
                     ),
                   )
                   .toList(),
               onChanged: (shape) {
                 if (shape == null) return;
 
-                _premium.updateAvatarShape(
-                  userId: widget.userId,
-                  shape: shape,
-                );
+                _premium.updateAvatarShape(userId: widget.userId, shape: shape);
 
                 _refresh();
               },
@@ -113,9 +108,7 @@ class _PremiumProfileSettingsSectionState
                             color: PremiumAppearance.badgeColor(style),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            PremiumAppearance.labelForBadge(style),
-                          ),
+                          Text(PremiumAppearance.labelForBadge(style)),
                         ],
                       ),
                     ),
@@ -124,10 +117,7 @@ class _PremiumProfileSettingsSectionState
               onChanged: (style) {
                 if (style == null) return;
 
-                _premium.updateBadgeStyle(
-                  userId: widget.userId,
-                  style: style,
-                );
+                _premium.updateBadgeStyle(userId: widget.userId, style: style);
 
                 _refresh();
               },

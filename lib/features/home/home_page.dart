@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
@@ -350,12 +351,7 @@ class _HomePageState extends State<HomePage> {
             mainAxisSize: MainAxisSize.min,
             children: own
                 ? [
-                    _menuTile(
-                      Icons.link_rounded,
-                      'Copy post link',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(Icons.edit_rounded, 'Edit post', () {
+                    _menuTile(Icons.edit_rounded, 'Edit Post', () {
                       Navigator.pop(sheetContext);
                       _editPost(topic);
                     }),
@@ -363,49 +359,140 @@ class _HomePageState extends State<HomePage> {
                       Navigator.pop(sheetContext);
                       _deletePost(topic);
                     }),
+                    const Divider(height: 1),
                     _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
                       Navigator.pop(sheetContext);
                       _promotePost(topic);
                     }),
+                    _menuTile(Icons.link_rounded, 'Copy post link', () {
+                      Navigator.pop(sheetContext);
+                    }),
                     _menuTile(
-                      Icons.content_copy_rounded,
-                      'Copy text',
-                      () => Navigator.pop(sheetContext),
+                      Icons.person_outline_rounded,
+                      'Copy user profile link',
+                      () {
+                        Navigator.pop(sheetContext);
+                      },
+                    ),
+                    _menuTile(Icons.content_copy_rounded, 'Copy text', () {
+                      Navigator.pop(sheetContext);
+                    }),
+                    _menuTile(Icons.volume_off_outlined, 'Mute post', () async {
+                      Navigator.pop(sheetContext);
+                      await repository.addMutedCommunityPost(topic.id);
+                      if (mounted) {
+                        setState(() {});
+                      }
+                    }),
+                    _menuTile(
+                      Icons.comment_outlined,
+                      'Set comment restriction',
+                      () {
+                        Navigator.pop(sheetContext);
+                        _showCommentRestrictionSheet(topic);
+                      },
                     ),
                   ]
                 : [
+                    _menuTile(Icons.link_rounded, 'Copy post link', () {
+                      Navigator.pop(sheetContext);
+                    }),
                     _menuTile(
-                      Icons.flag_outlined,
-                      'Report post',
-                      () => Navigator.pop(sheetContext),
+                      Icons.person_outline_rounded,
+                      'Copy user profile link',
+                      () {
+                        Navigator.pop(sheetContext);
+                      },
                     ),
-                    _menuTile(
-                      Icons.block_rounded,
-                      'Block user',
-                      () => Navigator.pop(sheetContext),
-                    ),
+                    _menuTile(Icons.content_copy_rounded, 'Copy text', () {
+                      Navigator.pop(sheetContext);
+                    }),
+                    const Divider(height: 1),
                     _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
                       Navigator.pop(sheetContext);
                       _promotePost(topic);
+                    }),
+                    _menuTile(Icons.volume_off_outlined, 'Mute post', () async {
+                      Navigator.pop(sheetContext);
+                      await repository.addMutedCommunityPost(topic.id);
+                      if (mounted) {
+                        setState(() {});
+                      }
+                    }),
+                    _menuTile(Icons.person_off_outlined, 'Mute user', () async {
+                      Navigator.pop(sheetContext);
+                      await repository.addMutedUser(topic.creatorId);
+                      if (mounted) {
+                        setState(() {});
+                      }
                     }),
                     _menuTile(
                       Icons.remove_circle_outline_rounded,
                       'Not interested',
-                      () => Navigator.pop(sheetContext),
+                      () {
+                        Navigator.pop(sheetContext);
+                      },
                     ),
-                    _menuTile(
-                      Icons.link_rounded,
-                      'Copy post link',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(
-                      Icons.person_outline_rounded,
-                      'Copy user profile link',
-                      () => Navigator.pop(sheetContext),
-                    ),
+                    const Divider(height: 1),
+                    _menuTile(Icons.flag_outlined, 'Report post', () {
+                      Navigator.pop(sheetContext);
+                    }),
+                    _menuTile(Icons.block_rounded, 'Block user', () {
+                      Navigator.pop(sheetContext);
+                    }),
                   ],
           ),
         );
+      },
+    );
+  }
+
+  void _showCommentRestrictionSheet(CommunityTopic topic) {
+    final current = repository.getCommunityCommentRestriction(topic.id);
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ListTile(
+                title: Text(
+                  'Set comment restriction',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              _restrictionTile(sheetContext, topic, 'Everyone', current),
+              _restrictionTile(sheetContext, topic, 'Friends', current),
+              _restrictionTile(sheetContext, topic, 'No one', current),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  ListTile _restrictionTile(
+    BuildContext sheetContext,
+    CommunityTopic topic,
+    String value,
+    String current,
+  ) {
+    return ListTile(
+      title: Text(value),
+      trailing: current == value ? const Icon(Icons.check_rounded) : null,
+      onTap: () async {
+        await repository.setCommunityCommentRestriction(topic.id, value);
+
+        if (sheetContext.mounted) {
+          Navigator.pop(sheetContext);
+        }
+
+        if (mounted) {
+          setState(() {});
+        }
       },
     );
   }
@@ -967,9 +1054,15 @@ class _FeedPostCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 21,
-                    child: Icon(Icons.person_rounded),
+                    backgroundColor: scheme.primaryContainer,
+                    backgroundImage: repository.getProfileImage(topic.creatorId) != null
+                        ? FileImage(File(repository.getProfileImage(topic.creatorId)!))
+                        : null,
+                    child: repository.getProfileImage(topic.creatorId) == null
+                        ? Icon(Icons.person_rounded, color: scheme.primary)
+                        : null,
                   ),
                   const SizedBox(width: 11),
                   Expanded(

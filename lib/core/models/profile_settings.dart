@@ -1,5 +1,4 @@
 class ProfileSettings {
-
   final bool discoverable;
 
   final bool allowEcho;
@@ -8,9 +7,7 @@ class ProfileSettings {
 
   final bool showBadges;
 
-
   const ProfileSettings({
-
     this.discoverable = true,
 
     this.allowEcho = true,
@@ -18,12 +15,9 @@ class ProfileSettings {
     this.showOnlineStatus = true,
 
     this.showBadges = true,
-
   });
 
-
   ProfileSettings copyWith({
-
     bool? discoverable,
 
     bool? allowEcho,
@@ -31,25 +25,15 @@ class ProfileSettings {
     bool? showOnlineStatus,
 
     bool? showBadges,
-
   }) {
-
     return ProfileSettings(
+      discoverable: discoverable ?? this.discoverable,
 
-      discoverable:
-          discoverable ?? this.discoverable,
+      allowEcho: allowEcho ?? this.allowEcho,
 
-      allowEcho:
-          allowEcho ?? this.allowEcho,
+      showOnlineStatus: showOnlineStatus ?? this.showOnlineStatus,
 
-      showOnlineStatus:
-          showOnlineStatus ?? this.showOnlineStatus,
-
-      showBadges:
-          showBadges ?? this.showBadges,
-
+      showBadges: showBadges ?? this.showBadges,
     );
-
   }
-
 }

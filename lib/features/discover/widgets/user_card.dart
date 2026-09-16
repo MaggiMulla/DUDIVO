@@ -31,18 +31,13 @@ class UserCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: Stack(
           children: [
             CircleAvatar(
               radius: 27,
               child: Text(
-                name.isNotEmpty
-                    ? name[0].toUpperCase()
-                    : '?',
+                name.isNotEmpty ? name[0].toUpperCase() : '?',
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 18,
@@ -70,9 +65,7 @@ class UserCard extends StatelessWidget {
         ),
         title: Text(
           name.isNotEmpty ? name : 'Someone',
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -82,11 +75,7 @@ class UserCard extends StatelessWidget {
               Text('@$username'),
               if (bio.trim().isNotEmpty) ...[
                 const SizedBox(height: 3),
-                Text(
-                  bio,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(bio, maxLines: 2, overflow: TextOverflow.ellipsis),
               ],
               if (interests.isNotEmpty) ...[
                 const SizedBox(height: 7),
@@ -103,15 +92,13 @@ class UserCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color: scheme.primaryContainer,
-                            borderRadius:
-                                BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
                             interest,
                             style: TextStyle(
                               fontSize: 11,
-                              color: scheme
-                                  .onPrimaryContainer,
+                              color: scheme.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -120,13 +107,10 @@ class UserCard extends StatelessWidget {
                       .toList(),
                 ),
               ],
-              if (status != null &&
-                  status!.trim().isNotEmpty) ...[
+              if (status != null && status!.trim().isNotEmpty) ...[
                 const SizedBox(height: 5),
                 Text(
-                  isAvailable
-                      ? 'Available to talk'
-                      : status!,
+                  isAvailable ? 'Available to talk' : status!,
                   style: TextStyle(
                     fontSize: 12,
                     color: isAvailable
@@ -143,10 +127,7 @@ class UserCard extends StatelessWidget {
         ),
         trailing: FilledButton.icon(
           onPressed: onTap,
-          icon: const Icon(
-            Icons.chat_bubble_outline_rounded,
-            size: 17,
-          ),
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 17),
           label: const Text('Chat'),
         ),
       ),

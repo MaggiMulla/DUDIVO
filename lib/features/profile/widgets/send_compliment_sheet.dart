@@ -11,14 +11,11 @@ class SendComplimentSheet extends StatefulWidget {
   });
 
   @override
-  State<SendComplimentSheet> createState() =>
-      _SendComplimentSheetState();
+  State<SendComplimentSheet> createState() => _SendComplimentSheetState();
 }
 
-class _SendComplimentSheetState
-    extends State<SendComplimentSheet> {
-  final TextEditingController _controller =
-      TextEditingController();
+class _SendComplimentSheetState extends State<SendComplimentSheet> {
+  final TextEditingController _controller = TextEditingController();
 
   bool _sending = false;
 
@@ -61,19 +58,14 @@ class _SendComplimentSheetState
         left: 20,
         right: 20,
         top: 20,
-        bottom: MediaQuery.of(context)
-                .viewInsets
-                .bottom +
-            20,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             'Send a compliment',
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge,
+            style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
           Text(
@@ -101,14 +93,10 @@ class _SendComplimentSheetState
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.favorite),
-              label: Text(
-                _sending ? 'Sending...' : 'Send compliment',
-              ),
+              label: Text(_sending ? 'Sending...' : 'Send compliment'),
             ),
           ),
         ],

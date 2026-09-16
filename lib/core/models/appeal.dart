@@ -1,5 +1,4 @@
 class Appeal {
-
   final String id;
 
   final String userId;
@@ -8,9 +7,7 @@ class Appeal {
 
   final DateTime createdAt;
 
-
   const Appeal({
-
     required this.id,
 
     required this.userId,
@@ -18,7 +15,5 @@ class Appeal {
     required this.message,
 
     required this.createdAt,
-
   });
-
 }

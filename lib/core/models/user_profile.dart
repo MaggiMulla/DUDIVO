@@ -63,21 +63,17 @@ class UserProfile {
     String? profileImagePath,
     int? echoCount,
     DateTime? lastActive,
-  })  : displayName = _chooseString(
-          displayName,
-          name,
-          fallback: 'DUDIVO User',
-        ),
-        online = online ?? isOnline ?? false,
-        _legacyProfileCode = profileCode,
-        _legacyProfileImagePath = profileImagePath,
-        _legacyEchoCount = echoCount ?? 0,
-        _legacyIsOnline = isOnline ?? online ?? false,
-        _legacyLastActive =
-            lastActive ??
-            updatedAt ??
-            createdAt ??
-            DateTime.fromMillisecondsSinceEpoch(0);
+  }) : displayName = _chooseString(displayName, name, fallback: 'DUDIVO User'),
+       online = online ?? isOnline ?? false,
+       _legacyProfileCode = profileCode,
+       _legacyProfileImagePath = profileImagePath,
+       _legacyEchoCount = echoCount ?? 0,
+       _legacyIsOnline = isOnline ?? online ?? false,
+       _legacyLastActive =
+           lastActive ??
+           updatedAt ??
+           createdAt ??
+           DateTime.fromMillisecondsSinceEpoch(0);
 
   static String _chooseString(
     String? primary,
@@ -151,15 +147,12 @@ class UserProfile {
       location: location ?? this.location,
       avatarUrl: clearProfileImage
           ? null
-          : avatarUrl ??
-              profileImagePath ??
-              this.avatarUrl,
+          : avatarUrl ?? profileImagePath ?? this.avatarUrl,
       languages: languages ?? this.languages,
       interests: interests ?? this.interests,
       online: online ?? isOnline ?? this.online,
       isOnline: isOnline ?? online ?? this.isOnline,
-      availableForCalls:
-          availableForCalls ?? this.availableForCalls,
+      availableForCalls: availableForCalls ?? this.availableForCalls,
       premium: premium ?? this.premium,
       founder: founder ?? this.founder,
       rating: rating ?? this.rating,
@@ -167,12 +160,10 @@ class UserProfile {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       profileCode:
-          profileCode ??
-          (this.profileCode.isEmpty ? null : this.profileCode),
+          profileCode ?? (this.profileCode.isEmpty ? null : this.profileCode),
       profileImagePath: clearProfileImage
           ? null
-          : profileImagePath ??
-              this.profileImagePath,
+          : profileImagePath ?? this.profileImagePath,
       echoCount: echoCount ?? this.echoCount,
       lastActive: lastActive ?? this.lastActive,
     );
@@ -207,10 +198,7 @@ class UserProfile {
     };
   }
 
-  factory UserProfile.fromMap(
-    String id,
-    Map<dynamic, dynamic> data,
-  ) {
+  factory UserProfile.fromMap(String id, Map<dynamic, dynamic> data) {
     List<String> strings(dynamic value) {
       if (value is Iterable) {
         return value
@@ -242,14 +230,10 @@ class UserProfile {
       return DateTime.tryParse(text);
     }
 
-    final displayName =
-        (data['displayName'] ??
-                data['name'] ??
-                'DUDIVO User')
-            .toString();
+    final displayName = (data['displayName'] ?? data['name'] ?? 'DUDIVO User')
+        .toString();
 
-    final legacyLastActive =
-        date(data['lastActive']);
+    final legacyLastActive = date(data['lastActive']);
 
     return UserProfile(
       id: id,
@@ -259,32 +243,21 @@ class UserProfile {
       age: integer(data['age']),
       gender: data['gender']?.toString(),
       location: data['location']?.toString(),
-      avatarUrl:
-          (data['avatarUrl'] ??
-                  data['profileImagePath'])
-              ?.toString(),
+      avatarUrl: (data['avatarUrl'] ?? data['profileImagePath'])?.toString(),
       languages: strings(data['languages']),
       interests: strings(data['interests']),
-      online:
-          data['online'] == true ||
-          data['isOnline'] == true,
-      isOnline:
-          data['isOnline'] == true ||
-          data['online'] == true,
-      availableForCalls:
-          data['availableForCalls'] != false,
+      online: data['online'] == true || data['isOnline'] == true,
+      isOnline: data['isOnline'] == true || data['online'] == true,
+      availableForCalls: data['availableForCalls'] != false,
       premium: data['premium'] == true,
       founder: data['founder'] == true,
       rating: integer(data['rating']) ?? 0,
       badges: strings(data['badges']),
       createdAt: date(data['createdAt']),
       updatedAt: date(data['updatedAt']),
-      profileCode:
-          data['profileCode']?.toString(),
-      profileImagePath:
-          data['profileImagePath']?.toString(),
-      echoCount:
-          integer(data['echoCount']) ?? 0,
+      profileCode: data['profileCode']?.toString(),
+      profileImagePath: data['profileImagePath']?.toString(),
+      echoCount: integer(data['echoCount']) ?? 0,
       lastActive: legacyLastActive,
     );
   }

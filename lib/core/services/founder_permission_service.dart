@@ -9,8 +9,7 @@ import 'founder_service.dart';
 class FounderPermissionService {
   FounderPermissionService._();
 
-  static final FounderPermissionService instance =
-      FounderPermissionService._();
+  static final FounderPermissionService instance = FounderPermissionService._();
 
   final FounderService _founder = FounderService.instance;
 

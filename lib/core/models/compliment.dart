@@ -48,10 +48,7 @@ class Compliment {
     };
   }
 
-  factory Compliment.fromMap(
-    String id,
-    Map<Object?, Object?> map,
-  ) {
+  factory Compliment.fromMap(String id, Map<Object?, Object?> map) {
     return Compliment(
       id: id,
       senderId: map['senderId']?.toString() ?? '',

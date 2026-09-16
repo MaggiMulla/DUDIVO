@@ -27,8 +27,7 @@ class ComplimentService {
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
-  final Map<String, List<Compliment>> _cache =
-      <String, List<Compliment>>{};
+  final Map<String, List<Compliment>> _cache = <String, List<Compliment>>{};
 
   final Map<String, StreamSubscription<DatabaseEvent>> _subscriptions =
       <String, StreamSubscription<DatabaseEvent>>{};
@@ -36,8 +35,7 @@ class ComplimentService {
   final StreamController<String> _changesController =
       StreamController<String>.broadcast();
 
-  final Map<String, DateTime> _recentDuplicateKeys =
-      <String, DateTime>{};
+  final Map<String, DateTime> _recentDuplicateKeys = <String, DateTime>{};
 
   Stream<String> get changes => _changesController.stream;
 
@@ -77,12 +75,10 @@ class ComplimentService {
     final previous = _recentDuplicateKeys[key];
 
     _recentDuplicateKeys.removeWhere(
-      (_, timestamp) =>
-          now.difference(timestamp) > const Duration(hours: 24),
+      (_, timestamp) => now.difference(timestamp) > const Duration(hours: 24),
     );
 
-    if (previous != null &&
-        now.difference(previous) < duplicateWindow) {
+    if (previous != null && now.difference(previous) < duplicateWindow) {
       return true;
     }
 
@@ -94,9 +90,7 @@ class ComplimentService {
     final normalizedUserId = userId.trim();
 
     if (normalizedUserId.isEmpty) {
-      return Stream<List<Compliment>>.value(
-        const <Compliment>[],
-      );
+      return Stream<List<Compliment>>.value(const <Compliment>[]);
     }
 
     _startWatching(normalizedUserId);
@@ -114,36 +108,27 @@ class ComplimentService {
 
     final ref = _database.ref('compliments/$userId');
 
-    _subscriptions[userId] = ref.onValue.listen(
-      (event) {
-        final value = event.snapshot.value;
-        final next = <Compliment>[];
+    _subscriptions[userId] = ref.onValue.listen((event) {
+      final value = event.snapshot.value;
+      final next = <Compliment>[];
 
-        if (value is Map) {
-          final raw = Map<Object?, Object?>.from(value);
+      if (value is Map) {
+        final raw = Map<Object?, Object?>.from(value);
 
-          for (final entry in raw.entries) {
-            if (entry.value is! Map) {
-              continue;
-            }
-
-            final map =
-                Map<Object?, Object?>.from(entry.value as Map);
-
-            next.add(
-              Compliment.fromMap(
-                entry.key.toString(),
-                map,
-              ),
-            );
+        for (final entry in raw.entries) {
+          if (entry.value is! Map) {
+            continue;
           }
-        }
 
-        _cache[userId] = next;
-        _emit(userId);
-      },
-      onError: (_, _) {},
-    );
+          final map = Map<Object?, Object?>.from(entry.value as Map);
+
+          next.add(Compliment.fromMap(entry.key.toString(), map));
+        }
+      }
+
+      _cache[userId] = next;
+      _emit(userId);
+    }, onError: (_, _) {});
   }
 
   Future<Compliment?> send({
@@ -180,8 +165,7 @@ class ComplimentService {
 
     final now = DateTime.now();
 
-    final ref =
-        _database.ref('compliments/$normalizedRecipientId').push();
+    final ref = _database.ref('compliments/$normalizedRecipientId').push();
 
     final compliment = Compliment(
       id: ref.key ?? now.microsecondsSinceEpoch.toString(),
@@ -239,8 +223,7 @@ class ComplimentService {
     final normalizedUserId = userId.trim();
     final normalizedComplimentId = complimentId.trim();
 
-    if (normalizedUserId.isEmpty ||
-        normalizedComplimentId.isEmpty) {
+    if (normalizedUserId.isEmpty || normalizedComplimentId.isEmpty) {
       return;
     }
 
@@ -285,11 +268,10 @@ class ComplimentService {
 
     for (var index = 0; index < list.length; index++) {
       if (!list[index].read) {
-        updates[
-          'compliments/'
-          '$normalizedUserId/'
-          '${list[index].id}/read'
-        ] = true;
+        updates['compliments/'
+                '$normalizedUserId/'
+                '${list[index].id}/read'] =
+            true;
 
         list[index] = list[index].copyWith(read: true);
       }
@@ -313,8 +295,7 @@ class ComplimentService {
     final normalizedUserId = userId.trim();
     final normalizedComplimentId = complimentId.trim();
 
-    if (normalizedUserId.isEmpty ||
-        normalizedComplimentId.isEmpty) {
+    if (normalizedUserId.isEmpty || normalizedComplimentId.isEmpty) {
       return;
     }
 
@@ -338,8 +319,7 @@ class ComplimentService {
   Future<void> stopWatching(String userId) async {
     final normalizedUserId = userId.trim();
 
-    final subscription =
-        _subscriptions.remove(normalizedUserId);
+    final subscription = _subscriptions.remove(normalizedUserId);
 
     await subscription?.cancel();
   }

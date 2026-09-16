@@ -1,21 +1,6 @@
-enum ReportReason {
-
-  harassment,
-
-  spam,
-
-  inappropriateContent,
-
-  fakeAccount,
-
-  other,
-
-}
-
-
+enum ReportReason { harassment, spam, inappropriateContent, fakeAccount, other }
 
 class Report {
-
   final String id;
 
   final String reporterId;
@@ -28,9 +13,7 @@ class Report {
 
   final DateTime createdAt;
 
-
   const Report({
-
     required this.id,
 
     required this.reporterId,
@@ -42,7 +25,5 @@ class Report {
     required this.details,
 
     required this.createdAt,
-
   });
-
 }

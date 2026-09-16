@@ -1,5 +1,4 @@
 class Violation {
-
   final String id;
 
   final String userId;
@@ -10,9 +9,7 @@ class Violation {
 
   final bool active;
 
-
   const Violation({
-
     required this.id,
 
     required this.userId,
@@ -22,7 +19,5 @@ class Violation {
     required this.createdAt,
 
     required this.active,
-
   });
-
 }

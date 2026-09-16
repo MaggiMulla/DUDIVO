@@ -115,7 +115,6 @@ class FirebaseVoiceRoomService {
         .set(_participantToMap(participant));
   }
 
-
   // ================================================================
   // Phase 5 — Batch 7B
   // Moderation-safe participant enforcement
@@ -129,7 +128,6 @@ class FirebaseVoiceRoomService {
   }) async {
     await removeParticipant(roomId, userId);
   }
-
 
   Future<void> removeParticipant(String roomId, String userId) async {
     await _roomsRef.child(roomId).child('participants').child(userId).remove();

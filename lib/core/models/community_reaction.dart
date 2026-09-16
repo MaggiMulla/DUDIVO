@@ -1,5 +1,4 @@
 class CommunityReaction {
-
   final String id;
 
   final String topicId;
@@ -8,9 +7,7 @@ class CommunityReaction {
 
   final String reaction;
 
-
   const CommunityReaction({
-
     required this.id,
 
     required this.topicId,
@@ -18,7 +15,5 @@ class CommunityReaction {
     required this.userId,
 
     required this.reaction,
-
   });
-
 }

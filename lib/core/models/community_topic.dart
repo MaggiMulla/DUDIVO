@@ -1,4 +1,3 @@
-
 class CommunityTopic {
   final String id;
   final String creatorId;

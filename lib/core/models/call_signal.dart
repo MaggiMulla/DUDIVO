@@ -1,9 +1,4 @@
-enum CallSignalType {
-  offer,
-  answer,
-  iceCandidate,
-  end,
-}
+enum CallSignalType { offer, answer, iceCandidate, end }
 
 class CallSignal {
   final String callId;
@@ -42,11 +37,8 @@ class CallSignal {
     };
   }
 
-  factory CallSignal.fromMap(
-    Map<dynamic, dynamic> data,
-  ) {
-    final typeName =
-        data['type']?.toString() ?? 'end';
+  factory CallSignal.fromMap(Map<dynamic, dynamic> data) {
+    final typeName = data['type']?.toString() ?? 'end';
 
     final type = CallSignalType.values.firstWhere(
       (value) => value.name == typeName,
@@ -55,25 +47,17 @@ class CallSignal {
 
     return CallSignal(
       callId: data['callId']?.toString() ?? '',
-      fromUserId:
-          data['fromUserId']?.toString() ?? '',
-      toUserId:
-          data['toUserId']?.toString() ?? '',
+      fromUserId: data['fromUserId']?.toString() ?? '',
+      toUserId: data['toUserId']?.toString() ?? '',
       type: type,
       sdp: data['sdp']?.toString(),
       sdpMid: data['sdpMid']?.toString(),
-      sdpMLineIndex:
-          data['sdpMLineIndex'] is int
-              ? data['sdpMLineIndex'] as int
-              : int.tryParse(
-                  data['sdpMLineIndex']?.toString() ?? '',
-                ),
-      candidate:
-          data['candidate']?.toString(),
+      sdpMLineIndex: data['sdpMLineIndex'] is int
+          ? data['sdpMLineIndex'] as int
+          : int.tryParse(data['sdpMLineIndex']?.toString() ?? ''),
+      candidate: data['candidate']?.toString(),
       createdAt:
-          DateTime.tryParse(
-            data['createdAt']?.toString() ?? '',
-          ) ??
+          DateTime.tryParse(data['createdAt']?.toString() ?? '') ??
           DateTime.now(),
     );
   }

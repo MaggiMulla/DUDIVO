@@ -36,8 +36,7 @@ class Account {
       username: username ?? this.username,
       profileCode: profileCode ?? this.profileCode,
       bio: bio ?? this.bio,
-      profileImagePath:
-          profileImagePath ?? this.profileImagePath,
+      profileImagePath: profileImagePath ?? this.profileImagePath,
       isLoggedIn: isLoggedIn ?? this.isLoggedIn,
     );
   }

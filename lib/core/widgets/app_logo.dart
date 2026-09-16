@@ -1,49 +1,20 @@
 import 'package:flutter/material.dart';
 
-
 class AppLogo extends StatelessWidget {
-
   final double size;
 
-
-  const AppLogo({
-
-    super.key,
-
-    this.size = 80,
-
-  });
-
+  const AppLogo({super.key, this.size = 80});
 
   @override
-  Widget build(BuildContext context){
-
+  Widget build(BuildContext context) {
     return CircleAvatar(
+      radius: size / 2,
 
-      radius:
-      size / 2,
-
-
-      child:
-      Text(
-
+      child: Text(
         'D',
 
-        style:
-        TextStyle(
-
-          fontSize:
-          size / 2,
-
-          fontWeight:
-          FontWeight.bold,
-
-        ),
-
+        style: TextStyle(fontSize: size / 2, fontWeight: FontWeight.bold),
       ),
-
     );
-
   }
-
 }

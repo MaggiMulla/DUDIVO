@@ -23,11 +23,9 @@ import 'premium_access_service.dart';
 class Batch7IntegrationService {
   Batch7IntegrationService._();
 
-  static final Batch7IntegrationService instance =
-      Batch7IntegrationService._();
+  static final Batch7IntegrationService instance = Batch7IntegrationService._();
 
-  final PremiumAccessService _premium =
-      PremiumAccessService.instance;
+  final PremiumAccessService _premium = PremiumAccessService.instance;
 
   final FounderIdentityService _founderIdentity =
       FounderIdentityService.instance;
@@ -40,8 +38,7 @@ class Batch7IntegrationService {
     final userId = profile.id;
 
     final premiumActive = _premium.hasPremium(userId);
-    final founderIdentity =
-        _founderIdentity.shouldShowFounderBadge(profile);
+    final founderIdentity = _founderIdentity.shouldShowFounderBadge(profile);
 
     return Batch7IntegrationState(
       premiumActive: premiumActive,
@@ -57,8 +54,7 @@ class Batch7IntegrationService {
       founderIdentity: founderIdentity,
 
       // Founder tools remain explicitly permission-gated.
-      founderToolsAccess:
-          _founderPermissions.canUseProductTools(profile),
+      founderToolsAccess: _founderPermissions.canUseProductTools(profile),
     );
   }
 

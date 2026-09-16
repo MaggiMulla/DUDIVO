@@ -1,16 +1,6 @@
-enum DudiePostType {
-
-  topic,
-
-  guideline,
-
-  announcement,
-
-}
-
+enum DudiePostType { topic, guideline, announcement }
 
 class DudieTopic {
-
   final String id;
 
   final String title;
@@ -23,9 +13,7 @@ class DudieTopic {
 
   final bool active;
 
-
   const DudieTopic({
-
     required this.id,
 
     required this.title,
@@ -37,7 +25,5 @@ class DudieTopic {
     required this.createdAt,
 
     required this.active,
-
   });
-
 }

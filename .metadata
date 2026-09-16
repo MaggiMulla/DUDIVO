@@ -15,7 +15,7 @@ migration:
     - platform: root
       create_revision: f39cd0b0fe64ebdeb2093c062e1eb3982af29bb4
       base_revision: f39cd0b0fe64ebdeb2093c062e1eb3982af29bb4
-    - platform: android
+    - platform: web
       create_revision: f39cd0b0fe64ebdeb2093c062e1eb3982af29bb4
       base_revision: f39cd0b0fe64ebdeb2093c062e1eb3982af29bb4
 

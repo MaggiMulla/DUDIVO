@@ -50,26 +50,18 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
 
   Future<void> _initialize() async {
     try {
-      debugPrint(
-        'DUDIVO App: FirebaseBootstrap.initialize starting',
-      );
+      debugPrint('DUDIVO App: FirebaseBootstrap.initialize starting');
 
       // Firebase MUST be initialized before FirebaseAuth is accessed.
-      await FirebaseBootstrap.initialize().timeout(
-        const Duration(seconds: 12),
-      );
+      await FirebaseBootstrap.initialize().timeout(const Duration(seconds: 12));
 
-      debugPrint(
-        'DUDIVO App: FirebaseBootstrap.initialize complete',
-      );
+      debugPrint('DUDIVO App: FirebaseBootstrap.initialize complete');
 
       if (!mounted) return;
 
       final user = FirebaseAuth.instance.currentUser;
 
-      debugPrint(
-        'DUDIVO App: currentUser = ${user?.uid ?? 'null'}',
-      );
+      debugPrint('DUDIVO App: currentUser = ${user?.uid ?? 'null'}');
 
       if (user == null) {
         _startupDestination = _AppStage.login;
@@ -84,9 +76,7 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         return;
       }
 
-      debugPrint(
-        'DUDIVO App: loading profile for ${user.uid}',
-      );
+      debugPrint('DUDIVO App: loading profile for ${user.uid}');
 
       final profile = await ProfileService.instance
           .getProfile(user.uid)
@@ -117,13 +107,9 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         '${_startupDestination.name}',
       );
     } catch (error, stackTrace) {
-      debugPrint(
-        'DUDIVO App: startup initialization failed -> $error',
-      );
+      debugPrint('DUDIVO App: startup initialization failed -> $error');
 
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
+      debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
@@ -135,9 +121,7 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         stage = _AppStage.intro;
       });
 
-      debugPrint(
-        'DUDIVO App: startup fallback -> intro -> login',
-      );
+      debugPrint('DUDIVO App: startup fallback -> intro -> login');
     }
   }
 

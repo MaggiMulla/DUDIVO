@@ -1,4 +1,3 @@
-
 class CommunityComment {
   final String id;
   final String topicId;
