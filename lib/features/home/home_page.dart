@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
@@ -11,6 +10,7 @@ import '../../core/services/premium_access_service.dart';
 import '../../core/services/pulse_service.dart';
 import '../../core/services/voice_note_service.dart';
 import '../chat/chat_page.dart';
+import '../profile/profile_page.dart';
 import '../community/community_topic_page.dart';
 import '../dudie/dudie_page.dart';
 import '../rooms/voice_room_page.dart';
@@ -1054,15 +1054,19 @@ class _FeedPostCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  CircleAvatar(
-                    radius: 21,
-                    backgroundColor: scheme.primaryContainer,
-                    backgroundImage: repository.getProfileImage(topic.creatorId) != null
-                        ? FileImage(File(repository.getProfileImage(topic.creatorId)!))
-                        : null,
-                    child: repository.getProfileImage(topic.creatorId) == null
-                        ? Icon(Icons.person_rounded, color: scheme.primary)
-                        : null,
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              ProfilePage(profileUserId: topic.creatorId),
+                        ),
+                      );
+                    },
+                    child: const CircleAvatar(
+                      radius: 21,
+                      child: Icon(Icons.person_rounded),
+                    ),
                   ),
                   const SizedBox(width: 11),
                   Expanded(

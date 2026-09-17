@@ -1,5 +1,6 @@
 import 'dart:async';
 import '../models/circle_membership.dart';
+import '../models/circle_membership_request.dart';
 import '../models/voice_room.dart';
 import '../models/voice_room_speak_request.dart';
 import 'firebase_voice_room_service.dart';
@@ -65,6 +66,14 @@ class VoiceRoomService {
   // Persistent Circle relationships.
   // Live participation and Circle belonging are separate concepts.
   final Map<String, Map<String, CircleMembership>> _memberships = {};
+
+  final Map<String, Map<String, CircleMembershipRequest>> _membershipRequests =
+      {};
+
+  final Map<String, Set<String>> _circleInvitations = {};
+
+  /// Active local presence timers. Key = roomId::userId.
+  final Map<String, DateTime> _circlePresenceStarted = {};
 
   final StreamController<List<VoiceRoom>> _roomsController =
       StreamController<List<VoiceRoom>>.broadcast();
@@ -510,6 +519,320 @@ class VoiceRoomService {
         ),
       );
     }
+  }
+
+  // ============================================================
+  // PUBLIC CIRCLE MEMBERSHIP REQUESTS / INVITATIONS
+  // ============================================================
+
+  bool membershipRequestsEnabled(String roomId) {
+    final room = find(roomId);
+
+    if (room == null || room.isPrivate) {
+      return false;
+    }
+
+    return room.membershipMode == CircleMembershipMode.gravityAndRequests;
+  }
+
+  bool canManageMembershipRequests({
+    required String roomId,
+    required String userId,
+  }) {
+    final room = find(roomId);
+
+    if (room == null || room.isPrivate) {
+      return false;
+    }
+
+    final role = room.roleFor(userId);
+
+    return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
+  }
+
+  bool hasPendingMembershipRequest({
+    required String roomId,
+    required String userId,
+  }) {
+    return _membershipRequests[roomId]?[userId]?.isPending == true;
+  }
+
+  bool hasCircleInvitation({required String roomId, required String userId}) {
+    return _circleInvitations[roomId]?.contains(userId) == true;
+  }
+
+  bool shouldShowClaimYourPlace({
+    required String roomId,
+    required String userId,
+  }) {
+    final currentMembership = membership(roomId, userId);
+
+    if (currentMembership?.isMember == true ||
+        currentMembership?.isCircleTeam == true) {
+      return false;
+    }
+
+    return hasCircleInvitation(roomId: roomId, userId: userId) ||
+        shouldOfferClaimYourPlace(roomId: roomId, userId: userId);
+  }
+
+  bool requestMembership({
+    required String roomId,
+    required String userId,
+    required String userName,
+  }) {
+    final room = find(roomId);
+
+    if (room == null ||
+        room.isPrivate ||
+        room.membershipMode != CircleMembershipMode.gravityAndRequests) {
+      return false;
+    }
+
+    if (canEnterCircle(roomId: roomId, userId: userId) == false) {
+      return false;
+    }
+
+    final existing = membership(roomId, userId);
+
+    if (existing?.isMember == true || existing?.isCircleTeam == true) {
+      return false;
+    }
+
+    if (hasCircleInvitation(roomId: roomId, userId: userId)) {
+      return false;
+    }
+
+    if (hasPendingMembershipRequest(roomId: roomId, userId: userId)) {
+      return false;
+    }
+
+    final request = CircleMembershipRequest(
+      id: '${roomId}_$userId',
+      roomId: roomId,
+      userId: userId,
+      userName: userName,
+      createdAt: DateTime.now(),
+    );
+
+    _membershipRequests.putIfAbsent(
+      roomId,
+      () => <String, CircleMembershipRequest>{},
+    )[userId] = request;
+
+    unawaited(_firebase.upsertMembershipRequest(request));
+    _notifyChange(roomId);
+
+    return true;
+  }
+
+  List<CircleMembershipRequest> membershipRequests(String roomId) {
+    return List.unmodifiable(
+      (_membershipRequests[roomId]?.values.toList() ??
+            <CircleMembershipRequest>[])
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt)),
+    );
+  }
+
+  bool reviewMembershipRequest({
+    required String roomId,
+    required String targetUserId,
+    required String actorId,
+    required bool approve,
+  }) {
+    if (!canManageMembershipRequests(roomId: roomId, userId: actorId)) {
+      return false;
+    }
+
+    final request = _membershipRequests[roomId]?[targetUserId];
+
+    if (request == null || !request.isPending) {
+      return false;
+    }
+
+    if (approve) {
+      final claimed = claimYourPlace(
+        roomId: roomId,
+        userId: request.userId,
+        userName: request.userName,
+      );
+
+      if (!claimed) {
+        return false;
+      }
+    }
+
+    final reviewed = request.copyWith(
+      status: approve
+          ? CircleMembershipRequestStatus.approved
+          : CircleMembershipRequestStatus.rejected,
+      reviewedAt: DateTime.now(),
+      reviewedById: actorId,
+    );
+
+    _membershipRequests[roomId]![targetUserId] = reviewed;
+
+    unawaited(_firebase.updateMembershipRequest(reviewed));
+    _notifyChange(roomId);
+
+    return true;
+  }
+
+  bool inviteUserToClaimPlace({
+    required String roomId,
+    required String actorId,
+    required String targetUserId,
+  }) {
+    final room = find(roomId);
+
+    if (room == null || room.isPrivate) {
+      return false;
+    }
+
+    final actorRole = room.roleFor(actorId);
+
+    if (actorRole != VoiceRoomRole.owner && actorRole != VoiceRoomRole.admin) {
+      return false;
+    }
+
+    final existing = membership(roomId, targetUserId);
+
+    if (existing?.isMember == true || existing?.isCircleTeam == true) {
+      return false;
+    }
+
+    _circleInvitations.putIfAbsent(roomId, () => <String>{}).add(targetUserId);
+
+    unawaited(
+      _firebase.setMembershipInvitation(
+        roomId: roomId,
+        userId: targetUserId,
+        invitedById: actorId,
+      ),
+    );
+
+    _notifyChange(roomId);
+    return true;
+  }
+
+  bool claimInvitedPlace({
+    required String roomId,
+    required String userId,
+    required String userName,
+  }) {
+    if (!hasCircleInvitation(roomId: roomId, userId: userId)) {
+      return false;
+    }
+
+    final claimed = claimYourPlace(
+      roomId: roomId,
+      userId: userId,
+      userName: userName,
+    );
+
+    if (!claimed) {
+      return false;
+    }
+
+    _circleInvitations[roomId]?.remove(userId);
+
+    unawaited(
+      _firebase.removeMembershipInvitation(roomId: roomId, userId: userId),
+    );
+
+    _notifyChange(roomId);
+    return true;
+  }
+
+  // ============================================================
+  // CIRCLE PRESENCE / TIME SPENT
+  // ============================================================
+
+  String _presenceKey(String roomId, String userId) => '$roomId::$userId';
+
+  void startCirclePresence({
+    required String roomId,
+    required String userId,
+    required String userName,
+  }) {
+    if (userId.isEmpty) return;
+
+    _presenceKey(roomId, userId);
+
+    final key = _presenceKey(roomId, userId);
+
+    if (_circlePresenceStarted.containsKey(key)) {
+      return;
+    }
+
+    _circlePresenceStarted[key] = DateTime.now();
+
+    unawaited(
+      _ensureRelationship(roomId: roomId, userId: userId, userName: userName),
+    );
+  }
+
+  Future<void> endCirclePresence({
+    required String roomId,
+    required String userId,
+  }) async {
+    final key = _presenceKey(roomId, userId);
+    final started = _circlePresenceStarted.remove(key);
+
+    if (started == null) {
+      return;
+    }
+
+    final seconds = DateTime.now().difference(started).inSeconds;
+
+    if (seconds <= 0) {
+      return;
+    }
+
+    final existing = membership(roomId, userId);
+
+    if (existing == null) {
+      return;
+    }
+
+    final updated = existing.copyWith(
+      lastActiveAt: DateTime.now(),
+      timeSpentSeconds: existing.timeSpentSeconds + seconds,
+    );
+
+    _storeMembership(updated);
+    _notifyChange(roomId);
+  }
+
+  int timeSpentSeconds({required String roomId, required String userId}) {
+    final currentMembership = membership(roomId, userId);
+
+    if (currentMembership == null) {
+      return 0;
+    }
+
+    var seconds = currentMembership.timeSpentSeconds;
+
+    final started = _circlePresenceStarted[_presenceKey(roomId, userId)];
+
+    if (started != null) {
+      seconds += DateTime.now().difference(started).inSeconds;
+    }
+
+    return seconds;
+  }
+
+  String formattedCircleTime({required String roomId, required String userId}) {
+    final seconds = timeSpentSeconds(roomId: roomId, userId: userId);
+
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+
+    if (hours > 0) {
+      return '$hours hr ${minutes.toString().padLeft(2, '0')} min';
+    }
+
+    return '$minutes min';
   }
 
   // ============================================================
@@ -1035,6 +1358,30 @@ class VoiceRoomService {
     _notifyChange(roomId);
 
     return true;
+  }
+
+  bool enterLiveCircleSession({
+    required String roomId,
+    required String userId,
+    required String userName,
+  }) {
+    _ensureStarted();
+
+    final room = find(roomId);
+
+    if (room == null || room.status != VoiceRoomStatus.live) {
+      return false;
+    }
+
+    if (!canEnterCircle(roomId: roomId, userId: userId)) {
+      return false;
+    }
+
+    return joinAsListener(roomId: roomId, userId: userId, userName: userName);
+  }
+
+  bool exitLiveCircleSession({required String roomId, required String userId}) {
+    return leave(roomId: roomId, userId: userId);
   }
 
   bool leave({required String roomId, required String userId}) {

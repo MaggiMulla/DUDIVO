@@ -63,7 +63,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
   void dispose() {
     final current = room;
     if (current?.status == VoiceRoomStatus.live) {
-      service.leave(roomId: widget.roomId, userId: userId);
+      service.exitLiveCircleSession(roomId: widget.roomId, userId: userId);
     }
     chatController.dispose();
     dmController.dispose();
@@ -1039,61 +1039,182 @@ class _SpeakerPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     if (people.isEmpty) {
-      return const _SoftEmpty(
-        text: 'The stage is quiet. Raise your hand when you want to speak.',
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(26),
+          color: scheme.surfaceContainerHighest.withValues(alpha: .45),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.graphic_eq_rounded, size: 42, color: scheme.primary),
+            const SizedBox(height: 10),
+            const Text(
+              'The Circle stage is quiet',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'Join as a listener and request a place when you are ready to speak.',
+              textAlign: TextAlign.center,
+              style: TextStyle(height: 1.35),
+            ),
+          ],
+        ),
       );
     }
 
-    return Wrap(
-      spacing: 14,
-      runSpacing: 14,
-      children: people
-          .map((person) {
-            return GestureDetector(
-              onTap: () => onTap(person),
-              child: SizedBox(
-                width: 78,
-                child: Column(
-                  children: [
-                    Stack(
-                      children: [
-                        CircleAvatar(
-                          radius: 29,
-                          child: Text(
-                            person.name.isEmpty
-                                ? '?'
-                                : person.name[0].toUpperCase(),
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: CircleAvatar(
-                            radius: 10,
-                            child: Icon(
-                              person.muted
-                                  ? Icons.mic_off_rounded
-                                  : Icons.mic_rounded,
-                              size: 13,
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        color: scheme.primaryContainer.withValues(alpha: .32),
+        border: Border.all(color: scheme.primary.withValues(alpha: .16)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary,
+                ),
+                child: Icon(
+                  Icons.graphic_eq_rounded,
+                  color: scheme.onPrimary,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'On the Circle stage',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                ),
+              ),
+              Text(
+                '${people.length}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 520
+                  ? 4
+                  : constraints.maxWidth >= 360
+                  ? 3
+                  : 2;
+
+              final width =
+                  (constraints.maxWidth - ((columns - 1) * 10)) / columns;
+
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: people
+                    .map((person) {
+                      final initial = person.name.isEmpty
+                          ? '?'
+                          : person.name[0].toUpperCase();
+
+                      return GestureDetector(
+                        onTap: () => onTap(person),
+                        child: SizedBox(
+                          width: width,
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(22),
+                              color: scheme.surface.withValues(alpha: .82),
+                            ),
+                            child: Column(
+                              children: [
+                                Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 30,
+                                      backgroundColor:
+                                          scheme.secondaryContainer,
+                                      child: Text(
+                                        initial,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 21,
+                                          color: scheme.onSecondaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      right: -2,
+                                      bottom: -2,
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: scheme.surface,
+                                          border: Border.all(
+                                            color: scheme.surface,
+                                            width: 2,
+                                          ),
+                                        ),
+                                        child: Icon(
+                                          person.muted
+                                              ? Icons.mic_off_rounded
+                                              : Icons.mic_rounded,
+                                          size: 13,
+                                          color: person.muted
+                                              ? scheme.error
+                                              : scheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  person.name.isEmpty
+                                      ? 'Listener'
+                                      : person.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  person.muted ? 'Muted' : 'Speaking',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      person.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
-            );
-          })
-          .toList(growable: false),
+                      );
+                    })
+                    .toList(growable: false),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1101,24 +1222,124 @@ class _SpeakerPanel extends StatelessWidget {
 class _ListenerStrip extends StatelessWidget {
   final List<VoiceRoomParticipant> people;
   final ValueChanged<VoiceRoomParticipant> onTap;
+
   const _ListenerStrip({required this.people, required this.onTap});
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     if (people.isEmpty) {
-      return const _SoftEmpty(text: 'Nobody is listening yet.');
+      return _SoftEmpty(
+        text: 'Nobody is listening yet. Be the first to join the Circle.',
+      );
     }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: people
-          .map(
-            (p) => ActionChip(
-              avatar: const Icon(Icons.person_outline, size: 17),
-              label: Text(p.name),
-              onPressed: () => onTap(p),
-            ),
-          )
-          .toList(),
+
+    final visible = people.take(12).toList(growable: false);
+    final remaining = people.length - visible.length;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        color: scheme.surfaceContainerHighest.withValues(alpha: .48),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.headphones_rounded, size: 20, color: scheme.primary),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Listening now',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text(
+                '${people.length}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: scheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Wrap(
+            spacing: 9,
+            runSpacing: 9,
+            children: [
+              ...visible.map(
+                (person) => GestureDetector(
+                  onTap: () => onTap(person),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                      color: scheme.surface,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 15,
+                          backgroundColor: scheme.secondaryContainer,
+                          child: Text(
+                            person.name.isEmpty
+                                ? '?'
+                                : person.name[0].toUpperCase(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 120),
+                          child: Text(
+                            person.name.isEmpty ? 'Listener' : person.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              if (remaining > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(30),
+                    color: scheme.primaryContainer,
+                  ),
+                  child: Text(
+                    '+$remaining more',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1126,47 +1347,75 @@ class _ListenerStrip extends StatelessWidget {
 class _PublicMessage extends StatelessWidget {
   final VoiceRoomChatMessage message;
   final bool mine;
+
   const _PublicMessage({required this.message, required this.mine});
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+
+    final name = message.userName.trim().isEmpty
+        ? 'Listener'
+        : message.userName.trim();
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          color: mine
-              ? scheme.primaryContainer
-              : scheme.surfaceContainerHighest,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              radius: 15,
-              child: Text(
-                message.userName.isEmpty
-                    ? '?'
-                    : message.userName[0].toUpperCase(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CircleAvatar(
+            radius: 19,
+            backgroundColor: mine
+                ? scheme.primaryContainer
+                : scheme.secondaryContainer,
+            child: Text(
+              name[0].toUpperCase(),
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                color: mine
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSecondaryContainer,
               ),
             ),
-            const SizedBox(width: 9),
-            Expanded(
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(13, 10, 13, 11),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                color: mine
+                    ? scheme.primaryContainer
+                    : scheme.surfaceContainerHighest,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    message.userName,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          mine ? 'You' : name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      if (mine)
+                        Icon(
+                          Icons.done_rounded,
+                          size: 16,
+                          color: scheme.primary,
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(message.text),
+                  const SizedBox(height: 4),
+                  Text(message.text, style: const TextStyle(height: 1.3)),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1234,6 +1483,7 @@ class _LiveControls extends StatelessWidget {
   final ValueChanged<String> onReaction;
   final TextEditingController controller;
   final VoidCallback onSend;
+
   const _LiveControls({
     required this.me,
     required this.reaction,
@@ -1243,62 +1493,91 @@ class _LiveControls extends StatelessWidget {
     required this.controller,
     required this.onSend,
   });
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+
     return Material(
       color: scheme.surface,
-      elevation: 12,
-      borderRadius: BorderRadius.circular(24),
+      elevation: 14,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-          child: Row(
+          padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton.filled(
-                onPressed: onMute,
-                icon: Icon(
-                  me?.muted == true ? Icons.mic_off_rounded : Icons.mic_rounded,
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: scheme.onSurfaceVariant.withValues(alpha: .25),
                 ),
               ),
-              IconButton(
-                onPressed: onRaise,
-                icon: const Icon(Icons.pan_tool_outlined),
-              ),
-              PopupMenuButton<String>(
-                onSelected: onReaction,
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: '❤️', child: Text('❤️')),
-                  PopupMenuItem(value: '👏', child: Text('👏')),
-                  PopupMenuItem(value: '😂', child: Text('😂')),
-                  PopupMenuItem(value: '✨', child: Text('✨')),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Text(reaction, style: const TextStyle(fontSize: 20)),
-                ),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: controller,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
-                  decoration: InputDecoration(
-                    hintText: 'Say something...',
-                    isDense: true,
-                    filled: true,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  IconButton.filled(
+                    tooltip: me?.muted == true ? 'Unmute' : 'Mute',
+                    onPressed: onMute,
+                    icon: Icon(
+                      me?.muted == true
+                          ? Icons.mic_off_rounded
+                          : Icons.mic_rounded,
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 7),
-              IconButton(
-                onPressed: onSend,
-                icon: const Icon(Icons.send_rounded),
+                  IconButton(
+                    tooltip: 'Request to speak',
+                    onPressed: onRaise,
+                    icon: const Icon(Icons.pan_tool_outlined),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'React',
+                    onSelected: onReaction,
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: '❤️', child: Text('❤️')),
+                      PopupMenuItem(value: '👏', child: Text('👏')),
+                      PopupMenuItem(value: '😂', child: Text('😂')),
+                      PopupMenuItem(value: '✨', child: Text('✨')),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Text(
+                        reaction,
+                        style: const TextStyle(fontSize: 20),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => onSend(),
+                      decoration: InputDecoration(
+                        hintText: 'Join the conversation...',
+                        isDense: true,
+                        filled: true,
+                        prefixIcon: const Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 19,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(22),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Send',
+                    onPressed: onSend,
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                ],
               ),
             ],
           ),

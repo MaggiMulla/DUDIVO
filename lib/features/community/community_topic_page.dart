@@ -29,7 +29,9 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     final profile = repository.currentProfile;
     if (profile?.premium == true) return true;
     try {
-      return PremiumAccessService.instance.hasPremium(AppRepository.currentUserId);
+      return PremiumAccessService.instance.hasPremium(
+        AppRepository.currentUserId,
+      );
     } catch (_) {
       return false;
     }
@@ -66,7 +68,9 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     } catch (e) {
       if (mounted) {
         setState(() => recording = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Voice reply unavailable: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Voice reply unavailable: $e')));
       }
     }
   }
@@ -98,7 +102,9 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     final mention = '@$username ';
     controller.text = mention + controller.text;
     focusNode.requestFocus();
-    controller.selection = TextSelection.fromPosition(TextPosition(offset: controller.text.length));
+    controller.selection = TextSelection.fromPosition(
+      TextPosition(offset: controller.text.length),
+    );
   }
 
   @override
@@ -108,7 +114,10 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Conversation', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text(
+          'Conversation',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
         titleSpacing: 0,
       ),
       body: SafeArea(
@@ -116,7 +125,10 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 children: [
                   // Original Post
                   Row(
@@ -125,10 +137,24 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                       CircleAvatar(
                         radius: 22,
                         backgroundColor: scheme.primaryContainer,
-                        backgroundImage: repository.getProfileImage(widget.topic.creatorId) != null
-                            ? FileImage(File(repository.getProfileImage(widget.topic.creatorId)!))
+                        backgroundImage:
+                            repository.getProfileImage(
+                                  widget.topic.creatorId,
+                                ) !=
+                                null
+                            ? FileImage(
+                                File(
+                                  repository.getProfileImage(
+                                    widget.topic.creatorId,
+                                  )!,
+                                ),
+                              )
                             : null,
-                        child: repository.getProfileImage(widget.topic.creatorId) == null
+                        child:
+                            repository.getProfileImage(
+                                  widget.topic.creatorId,
+                                ) ==
+                                null
                             ? Icon(Icons.person_rounded, color: scheme.primary)
                             : null,
                       ),
@@ -140,25 +166,43 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                             Row(
                               children: [
                                 Text(
-                                  repository.getUserName(widget.topic.creatorId),
-                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                                  repository.getUserName(
+                                    widget.topic.creatorId,
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 16,
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
                                   repository.timeAgo(widget.topic.createdAt),
-                                  style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              widget.topic.content.isEmpty ? widget.topic.title : widget.topic.content,
-                              style: const TextStyle(fontSize: 17, height: 1.4, fontWeight: FontWeight.w600),
+                              widget.topic.content.isEmpty
+                                  ? widget.topic.title
+                                  : widget.topic.content,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                height: 1.4,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                             if (widget.topic.voicePath != null) ...[
-                               const SizedBox(height: 12),
-                               _VoicePlayerBubble(path: widget.topic.voicePath!, onPlay: () => voice.play(widget.topic.voicePath!)),
-                            ]
+                              const SizedBox(height: 12),
+                              _VoicePlayerBubble(
+                                path: widget.topic.voicePath!,
+                                onPlay: () =>
+                                    voice.play(widget.topic.voicePath!),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -170,7 +214,10 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                   ),
                   Text(
                     '${comments.length} Comments',
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (comments.isEmpty)
@@ -179,17 +226,32 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                       alignment: Alignment.center,
                       child: Column(
                         children: [
-                          Icon(Icons.forum_outlined, size: 48, color: scheme.outline),
+                          Icon(
+                            Icons.forum_outlined,
+                            size: 48,
+                            color: scheme.outline,
+                          ),
                           const SizedBox(height: 12),
-                          Text('No replies yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant)),
+                          Text(
+                            'No replies yet',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: 4),
-                          Text('Be the first to join the conversation.', style: TextStyle(color: scheme.onSurfaceVariant)),
+                          Text(
+                            'Be the first to join the conversation.',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
                         ],
                       ),
                     )
                   else
                     ...comments.map((comment) {
-                      final isMine = comment.userId == AppRepository.currentUserId;
+                      final isMine =
+                          comment.userId == AppRepository.currentUserId;
                       final authorName = repository.getUserName(comment.userId);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 20),
@@ -199,11 +261,25 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                             CircleAvatar(
                               radius: 18,
                               backgroundColor: scheme.surfaceContainerHighest,
-                              backgroundImage: repository.getProfileImage(comment.userId) != null
-                                  ? FileImage(File(repository.getProfileImage(comment.userId)!))
+                              backgroundImage:
+                                  repository.getProfileImage(comment.userId) !=
+                                      null
+                                  ? FileImage(
+                                      File(
+                                        repository.getProfileImage(
+                                          comment.userId,
+                                        )!,
+                                      ),
+                                    )
                                   : null,
-                              child: repository.getProfileImage(comment.userId) == null
-                                  ? Icon(Icons.person, size: 20, color: scheme.onSurfaceVariant)
+                              child:
+                                  repository.getProfileImage(comment.userId) ==
+                                      null
+                                  ? Icon(
+                                      Icons.person,
+                                      size: 20,
+                                      color: scheme.onSurfaceVariant,
+                                    )
                                   : null,
                             ),
                             const SizedBox(width: 12),
@@ -213,33 +289,72 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                                 children: [
                                   Row(
                                     children: [
-                                      Text(authorName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                      Text(
+                                        authorName,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 15,
+                                        ),
+                                      ),
                                       const SizedBox(width: 8),
-                                      Text(repository.timeAgo(comment.createdAt), style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                                      Text(
+                                        repository.timeAgo(comment.createdAt),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
                                       const Spacer(),
                                       if (isMine)
                                         InkWell(
                                           onTap: () async {
-                                            await repository.deleteCommunityComment(comment.id);
+                                            await repository
+                                                .deleteCommunityComment(
+                                                  comment.id,
+                                                );
                                             if (mounted) setState(() {});
                                           },
-                                          child: Icon(Icons.delete_outline_rounded, size: 18, color: scheme.error),
+                                          child: Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 18,
+                                            color: scheme.error,
+                                          ),
                                         ),
                                     ],
                                   ),
                                   const SizedBox(height: 4),
                                   if (comment.text.isNotEmpty)
-                                    Text(comment.text, style: const TextStyle(fontSize: 15, height: 1.35)),
+                                    Text(
+                                      comment.text,
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        height: 1.35,
+                                      ),
+                                    ),
                                   if (comment.voicePath != null) ...[
                                     const SizedBox(height: 8),
-                                    _VoicePlayerBubble(path: comment.voicePath!, onPlay: () => voice.play(comment.voicePath!)),
+                                    _VoicePlayerBubble(
+                                      path: comment.voicePath!,
+                                      onPlay: () =>
+                                          voice.play(comment.voicePath!),
+                                    ),
                                   ],
                                   const SizedBox(height: 8),
                                   InkWell(
                                     onTap: () => _replyTo(authorName),
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                      child: Text('Reply', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: scheme.primary)),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                        horizontal: 2,
+                                      ),
+                                      child: Text(
+                                        'Reply',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: scheme.primary,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -256,22 +371,42 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
               decoration: BoxDecoration(
                 color: scheme.surface,
                 boxShadow: [
-                  BoxShadow(color: scheme.shadow.withValues(alpha: 0.05), offset: const Offset(0, -4), blurRadius: 16),
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.05),
+                    offset: const Offset(0, -4),
+                    blurRadius: 16,
+                  ),
                 ],
               ),
-              padding: EdgeInsets.fromLTRB(16, 12, 16, MediaQuery.of(context).viewInsets.bottom + 12),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                12,
+                16,
+                MediaQuery.of(context).viewInsets.bottom + 12,
+              ),
               child: Column(
                 children: [
                   if (voicePath != null)
                     Container(
                       margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       child: Row(
                         children: [
                           Icon(Icons.graphic_eq_rounded, color: scheme.primary),
                           const SizedBox(width: 12),
-                          const Expanded(child: Text('Voice reply attached', style: TextStyle(fontWeight: FontWeight.w700))),
+                          const Expanded(
+                            child: Text(
+                              'Voice reply attached',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
                           IconButton(
                             icon: const Icon(Icons.close_rounded, size: 20),
                             onPressed: () => setState(() => voicePath = null),
@@ -286,14 +421,20 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                     children: [
                       Container(
                         decoration: BoxDecoration(
-                          color: recording ? scheme.errorContainer : scheme.surfaceContainerHighest,
+                          color: recording
+                              ? scheme.errorContainer
+                              : scheme.surfaceContainerHighest,
                           shape: BoxShape.circle,
                         ),
                         child: IconButton(
                           onPressed: sending ? null : toggleRecording,
                           icon: Icon(
-                            recording ? Icons.stop_rounded : Icons.mic_none_rounded,
-                            color: recording ? scheme.onErrorContainer : scheme.onSurfaceVariant,
+                            recording
+                                ? Icons.stop_rounded
+                                : Icons.mic_none_rounded,
+                            color: recording
+                                ? scheme.onErrorContainer
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -301,7 +442,9 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                            color: scheme.surfaceContainerHighest.withValues(
+                              alpha: 0.5,
+                            ),
                             borderRadius: BorderRadius.circular(24),
                           ),
                           child: TextField(
@@ -313,19 +456,35 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                             decoration: const InputDecoration(
                               hintText: 'Add a comment...',
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Container(
-                        decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          shape: BoxShape.circle,
+                        ),
                         child: IconButton(
                           onPressed: sending ? null : addComment,
                           icon: sending
-                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: scheme.onPrimary, strokeWidth: 2))
-                              : Icon(Icons.arrow_upward_rounded, color: scheme.onPrimary),
+                              ? SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: scheme.onPrimary,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Icon(
+                                  Icons.arrow_upward_rounded,
+                                  color: scheme.onPrimary,
+                                ),
                         ),
                       ),
                     ],
@@ -361,8 +520,15 @@ class _VoicePlayerBubble extends StatelessWidget {
             onTap: onPlay,
             child: Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: scheme.primary, shape: BoxShape.circle),
-              child: Icon(Icons.play_arrow_rounded, size: 20, color: scheme.onPrimary),
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.play_arrow_rounded,
+                size: 20,
+                color: scheme.onPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -370,7 +536,10 @@ class _VoicePlayerBubble extends StatelessWidget {
           Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20),
           Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20),
           const SizedBox(width: 8),
-          const Text('Voice', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          const Text(
+            'Voice',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
         ],
       ),
     );

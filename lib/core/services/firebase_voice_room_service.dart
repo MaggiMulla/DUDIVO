@@ -5,6 +5,7 @@ import 'package:firebase_database/firebase_database.dart';
 import '../models/voice_room.dart';
 import '../models/voice_room_speak_request.dart';
 import '../models/circle_membership.dart';
+import '../models/circle_membership_request.dart';
 
 /// Firebase-backed persistence layer for DUDIVO Circles.
 ///
@@ -460,6 +461,85 @@ class FirebaseVoiceRoomService {
   }
 
   Future<void> closeRoom(String roomId) => endRoom(roomId);
+
+  // ================================================================
+  // PUBLIC CIRCLE MEMBERSHIP REQUESTS / INVITATIONS
+  // ================================================================
+
+  Stream<List<CircleMembershipRequest>> membershipRequestsStream(
+    String roomId,
+  ) {
+    return _roomsRef.child(roomId).child('membershipRequests').onValue.map((
+      event,
+    ) {
+      final raw = event.snapshot.value;
+
+      if (raw is! Map) {
+        return <CircleMembershipRequest>[];
+      }
+
+      final requests = <CircleMembershipRequest>[];
+
+      for (final entry in raw.entries) {
+        if (entry.value is Map) {
+          try {
+            requests.add(
+              CircleMembershipRequest.fromMap(
+                Map<dynamic, dynamic>.from(entry.value as Map),
+              ),
+            );
+          } catch (_) {}
+        }
+      }
+
+      requests.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+      return requests;
+    });
+  }
+
+  Future<void> upsertMembershipRequest(CircleMembershipRequest request) async {
+    await _roomsRef
+        .child(request.roomId)
+        .child('membershipRequests')
+        .child(request.userId)
+        .set(request.toMap());
+  }
+
+  Future<void> updateMembershipRequest(CircleMembershipRequest request) async {
+    await _roomsRef
+        .child(request.roomId)
+        .child('membershipRequests')
+        .child(request.userId)
+        .update(request.toMap());
+  }
+
+  Future<void> setMembershipInvitation({
+    required String roomId,
+    required String userId,
+    required String invitedById,
+  }) async {
+    await _roomsRef
+        .child(roomId)
+        .child('membershipInvitations')
+        .child(userId)
+        .set({
+          'userId': userId,
+          'invitedById': invitedById,
+          'createdAt': ServerValue.timestamp,
+        });
+  }
+
+  Future<void> removeMembershipInvitation({
+    required String roomId,
+    required String userId,
+  }) async {
+    await _roomsRef
+        .child(roomId)
+        .child('membershipInvitations')
+        .child(userId)
+        .remove();
+  }
 
   // ================================================================
   // CIRCLE MEMBERSHIP API

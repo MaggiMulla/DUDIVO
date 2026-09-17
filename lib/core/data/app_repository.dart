@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/app_constants.dart';
@@ -115,7 +116,7 @@ class AppRepository {
   final List<Person> _people = const [
     Person(
       id: 'riya',
-      profileCode: 'A7kP29mQ4X8B',
+      profileCode: 'A7kP29mQ4X8B1Z7C',
       username: '@riya',
       name: 'Riya',
       status: 'Online',
@@ -125,7 +126,7 @@ class AppRepository {
 
     Person(
       id: 'arjun',
-      profileCode: 'K4vN8xT2P6Qa',
+      profileCode: 'K4vN8xT2P6Qa5R9M',
       username: '@arjun',
       name: 'Arjun',
       status: 'Available',
@@ -135,7 +136,7 @@ class AppRepository {
 
     Person(
       id: 'ananya',
-      profileCode: 'M9rC3Wq7L2Yp',
+      profileCode: 'M9rC3Wq7L2Yp8D4F',
       username: '@ananya',
       name: 'Ananya',
       status: 'Online',
@@ -147,6 +148,7 @@ class AppRepository {
   Future<void> initialize() async {
     _box = Hive.box(AppConstants.boxName);
     _loadAccount();
+    await _ensureProfileCode();
     await _loadProfileSettings();
     _loadEchoes();
     _loadCommunity();
@@ -365,11 +367,65 @@ class AppRepository {
   bool get isLoggedIn => _account?.isLoggedIn == true;
 
   String _generateProfileCode() {
-    final timestamp = DateTime.now().millisecondsSinceEpoch.toString();
+    const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-    final value = timestamp.substring(timestamp.length - 10);
+    final random = math.Random.secure();
 
-    return value.padLeft(10, '0');
+    String createCandidate() {
+      return String.fromCharCodes(
+        List<int>.generate(
+          16,
+          (_) => alphabet.codeUnitAt(
+            random.nextInt(alphabet.length),
+          ),
+        ),
+      );
+    }
+
+    final usedCodes = <String>{
+      ..._people.map((person) => person.profileCode),
+      if (_account != null) _account!.profileCode,
+      if (_profile != null) _profile!.profileCode,
+    };
+
+    String candidate;
+
+    do {
+      candidate = createCandidate();
+    } while (usedCodes.contains(candidate));
+
+    return candidate;
+  }
+
+  Future<void> _ensureProfileCode() async {
+    final account = _account;
+
+    if (account == null) {
+      return;
+    }
+
+    final valid = RegExp(
+      r'^[A-Za-z0-9]{16}$',
+    ).hasMatch(account.profileCode);
+
+    if (valid) {
+      return;
+    }
+
+    final code = _generateProfileCode();
+
+    _account = account.copyWith(
+      profileCode: code,
+    );
+
+    if (_profile != null) {
+      _profile = _profile!.copyWith(
+        profileCode: code,
+      );
+    }
+
+    await _saveAccountAndProfile();
   }
 
   Future<void> logIn({
@@ -1105,7 +1161,15 @@ class AppRepository {
     await _saveCommunityReactions();
   }
 
-  int getReactionCount(String topicId, String reaction) {
+  Map<String, List<String>> getTopicReactions(String topicId) {
+    final map = <String, List<String>>{};
+    for (final r in _communityReactions.where((item) => item.topicId == topicId)) {
+      map.putIfAbsent(r.reaction, () => []).add(r.userId);
+    }
+    return map;
+  }
+
+    int getReactionCount(String topicId, String reaction) {
     return _communityReactions
         .where((item) => item.topicId == topicId && item.reaction == reaction)
         .length;
@@ -1762,6 +1826,54 @@ Keep making DUDIVO a better place!
 
   bool get hasProfile {
     return _profile != null;
+  }
+
+  String profileCodeForUser(String userId) {
+    if (_account?.id == userId) {
+      final code = _account?.profileCode.trim() ?? '';
+
+      if (code.isNotEmpty) {
+        return code;
+      }
+    }
+
+    if (_profile?.id == userId) {
+      final code = _profile?.profileCode.trim() ?? '';
+
+      if (code.isNotEmpty) {
+        return code;
+      }
+    }
+
+    final person = personForUserId(userId);
+
+    return person?.profileCode.trim() ?? '';
+  }
+
+  String profileLinkForUser(String userId) {
+    final code = profileCodeForUser(userId);
+
+    if (code.isEmpty) {
+      return '';
+    }
+
+    return 'dudivo://profile/$code';
+  }
+
+  String communityPostLink(String topicId) {
+    return 'dudivo://post/${topicId.trim()}';
+  }
+
+  String? profileImagePathForUser(String userId) {
+    if (_account?.id == userId) {
+      return _account?.profileImagePath;
+    }
+
+    if (_profile?.id == userId) {
+      return _profile?.profileImagePath;
+    }
+
+    return null;
   }
 
   String get profileDisplayName {

@@ -449,6 +449,14 @@ class _CircleCard extends StatelessWidget {
                       icon: Icons.auto_awesome_rounded,
                       text: relationshipText,
                     ),
+                    if (spotlight && live) ...[
+                      const SizedBox(width: 7),
+                      _Pill(
+                        icon: Icons.graphic_eq_rounded,
+                        text:
+                            '${room.speakerCount} panel • ${room.listenerCount} listening',
+                      ),
+                    ],
                     const Spacer(),
                     const Icon(Icons.arrow_forward_rounded, size: 19),
                   ],

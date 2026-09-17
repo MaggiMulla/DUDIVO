@@ -2,6 +2,8 @@ enum VoiceRoomRole { owner, admin, callMod, speaker, listener }
 
 enum VoiceRoomStatus { live, ended }
 
+enum CircleMembershipMode { gravityOnly, gravityAndRequests }
+
 class VoiceRoom {
   final String id;
   final String title;
@@ -15,6 +17,12 @@ class VoiceRoom {
   final String? topic;
 
   final bool isPrivate;
+
+  /// Public-Circle membership path.
+  ///
+  /// Private Circles ignore this setting and continue using their
+  /// invitation/access rules.
+  final CircleMembershipMode membershipMode;
   final bool slowChatEnabled;
   final VoiceRoomStatus status;
   final DateTime createdAt;
@@ -34,6 +42,7 @@ class VoiceRoom {
     required this.hostName,
     this.topic,
     this.isPrivate = false,
+    this.membershipMode = CircleMembershipMode.gravityOnly,
     this.slowChatEnabled = false,
     this.status = VoiceRoomStatus.live,
     required this.createdAt,
@@ -155,6 +164,7 @@ class VoiceRoom {
     String? hostName,
     String? topic,
     bool? isPrivate,
+    CircleMembershipMode? membershipMode,
     bool? slowChatEnabled,
     VoiceRoomStatus? status,
     DateTime? createdAt,
@@ -172,6 +182,7 @@ class VoiceRoom {
       hostName: hostName ?? this.hostName,
       topic: topic ?? this.topic,
       isPrivate: isPrivate ?? this.isPrivate,
+      membershipMode: membershipMode ?? this.membershipMode,
       slowChatEnabled: slowChatEnabled ?? this.slowChatEnabled,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,

@@ -11,6 +11,10 @@ class UserProfile {
   final String? gender;
   final String? location;
   final String? avatarUrl;
+
+  /// Base64 avatar data used when a local file path is not available
+  /// on the current device.
+  final String? avatarData;
   final List<String> languages;
   final List<String> interests;
   final bool online;
@@ -46,6 +50,7 @@ class UserProfile {
     this.gender,
     this.location,
     this.avatarUrl,
+    this.avatarData,
     this.languages = const [],
     this.interests = const [],
     bool? online,
@@ -118,6 +123,7 @@ class UserProfile {
     String? gender,
     String? location,
     String? avatarUrl,
+    String? avatarData,
     List<String>? languages,
     List<String>? interests,
     bool? online,

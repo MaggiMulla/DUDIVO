@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -609,16 +610,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       badge: _profileBadge(current, size: 42),
                     ),
 
-                    const SizedBox(height: 20),
-
-                    _ModernIdentityCard(
-                      profile: current,
-                      isOnline: current.isOnline,
-                      availableForCalls: current.availableForCalls,
-                    ),
-
-                    const SizedBox(height: 14),
-
                     if ((current.bio ?? '').trim().isNotEmpty)
                       _ModernProfileSection(
                         title: 'About',
@@ -697,29 +688,32 @@ class _ProfilePageState extends State<ProfilePage> {
                           Expanded(
                             child: _ModernActivityTile(
                               icon: Icons.forum_outlined,
-                              label: 'Topics',
-                              value: '—',
+                              label: 'Posts',
+                              value:
+                                  '${AppRepository.instance.communityTopics.where((t) => t.creatorId == current.id).length}',
                             ),
                           ),
                           Expanded(
                             child: _ModernActivityTile(
                               icon: Icons.graphic_eq_rounded,
-                              label: 'Clubs',
-                              value: '—',
+                              label: 'Circles',
+                              value:
+                                  '${AppRepository.instance.communityTopics.where((t) => t.isCircle && t.creatorId == current.id).length}',
                             ),
                           ),
                           Expanded(
                             child: _ModernActivityTile(
                               icon: Icons.favorite_border_rounded,
                               label: 'Favorites',
-                              value: '—',
+                              value:
+                                  '${AppRepository.instance.favoriteTopics.length}',
                             ),
                           ),
                           Expanded(
                             child: _ModernActivityTile(
                               icon: Icons.person_add_alt_1_outlined,
-                              label: 'Faved you',
-                              value: '—',
+                              label: 'Echoes',
+                              value: '${current.echoCount}',
                             ),
                           ),
                         ],
@@ -733,28 +727,9 @@ class _ProfilePageState extends State<ProfilePage> {
                     const SizedBox(height: 14),
 
                     if (_resolvedBadges(current).isNotEmpty)
-                      _ModernProfileSection(
-                        title: 'Badges',
-                        icon: Icons.workspace_premium_outlined,
-                        trailing: Text(
-                          '${_resolvedBadges(current).length}',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                        child: Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: _resolvedBadges(current)
-                              .take(6)
-                              .map((badge) => _ModernBadgePill(label: badge))
-                              .toList(),
-                        ),
-                      ),
+                      _UnlockedBadgesGrid(current),
 
-                    if (_resolvedBadges(current).isNotEmpty)
-                      const SizedBox(height: 14),
+                    if (isOwnProfile) _PrivateInsightsCard(current),
 
                     _buildVisitorsCard(current),
 
@@ -1203,6 +1178,16 @@ class _ModernProfileHero extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   onTap: onProfilePictureTap,
+                  onLongPress: () {
+                    Clipboard.setData(ClipboardData(text: profile.profileCode));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Profile code copied: ${profile.profileCode}',
+                        ),
+                      ),
+                    );
+                  },
                   child: SizedBox(
                     width: 112,
                     height: 112,
@@ -1220,6 +1205,27 @@ class _ModernProfileHero extends StatelessWidget {
                 ),
               ),
               Positioned(bottom: -9, right: -7, child: badge),
+              Positioned(
+                bottom: -2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    profile.profileCode,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
               if (profile.isOnline)
                 Positioned(
                   right: 6,
@@ -1418,130 +1424,6 @@ class _InitialAvatar extends StatelessWidget {
   }
 }
 
-class _ModernIdentityCard extends StatelessWidget {
-  final UserProfile profile;
-  final bool isOnline;
-  final bool availableForCalls;
-
-  const _ModernIdentityCard({
-    required this.profile,
-    required this.isOnline,
-    required this.availableForCalls,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.primaryContainer.withValues(alpha: .52),
-            scheme.surfaceContainerHighest.withValues(alpha: .42),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Your DUDIVO presence',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _IdentityMetric(
-                  icon: isOnline ? Icons.circle : Icons.circle_outlined,
-                  label: 'Presence',
-                  value: isOnline ? 'Online' : 'Away',
-                ),
-              ),
-              _VerticalDivider(),
-              Expanded(
-                child: _IdentityMetric(
-                  icon: Icons.graphic_eq_rounded,
-                  label: 'Voice',
-                  value: availableForCalls ? 'Open' : 'Closed',
-                ),
-              ),
-              _VerticalDivider(),
-              Expanded(
-                child: _IdentityMetric(
-                  icon: Icons.auto_awesome_rounded,
-                  label: 'Identity',
-                  value: profile.premium ? 'Premium' : 'DUDIVO',
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IdentityMetric extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _IdentityMetric({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      children: [
-        Icon(icon, size: 19, color: theme.colorScheme.primary),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VerticalDivider extends StatelessWidget {
-  const _VerticalDivider();
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 42,
-      color: Theme.of(context).colorScheme.outlineVariant,
-    );
-  }
-}
-
 class _ProfilePostsSection extends StatefulWidget {
   final String profileId;
 
@@ -1706,13 +1588,11 @@ class _ModernProfileSection extends StatelessWidget {
   final String title;
   final IconData icon;
   final Widget child;
-  final Widget? trailing;
 
   const _ModernProfileSection({
     required this.title,
     required this.icon,
     required this.child,
-    this.trailing,
   });
 
   @override
@@ -1753,7 +1633,6 @@ class _ModernProfileSection extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) trailing!,
             ],
           ),
           const SizedBox(height: 16),
@@ -1883,37 +1762,283 @@ class _ModernActivityTile extends StatelessWidget {
   }
 }
 
-class _ModernBadgePill extends StatelessWidget {
-  final String label;
+class _UnlockedBadgesGrid extends StatelessWidget {
+  final UserProfile profile;
+  const _UnlockedBadgesGrid(this.profile);
 
-  const _ModernBadgePill({required this.label});
+  @override
+  Widget build(BuildContext context) {
+    final badgeStrings = FounderService.instance.resolvedBadges(profile);
+    if (badgeStrings.isEmpty) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.military_tech_outlined,
+              color: theme.colorScheme.primary,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Unlocked Badges',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${badgeStrings.length} earned',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.8,
+          ),
+          itemCount: badgeStrings.length,
+          itemBuilder: (context, index) {
+            final badge = badgeStrings[index];
+            return _BadgeCard(name: badge);
+          },
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+}
+
+class _BadgeCard extends StatelessWidget {
+  final String name;
+  const _BadgeCard({required this.name});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    IconData icon = Icons.workspace_premium_outlined;
+    String desc = 'Earned badge';
+    Color color = theme.colorScheme.primary;
+
+    if (name.toLowerCase().contains('founder')) {
+      icon = Icons.workspace_premium_rounded;
+      desc = 'Early voice pioneer';
+      color = Colors.amber;
+    } else if (name.toLowerCase().contains('maestro')) {
+      icon = Icons.equalizer_rounded;
+      desc = 'Acoustic curator';
+      color = theme.colorScheme.secondary;
+    } else if (name.toLowerCase().contains('host')) {
+      icon = Icons.podcasts_rounded;
+      desc = 'Vibrant circles';
+      color = Colors.green;
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(14),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.55),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.workspace_premium_outlined,
-            size: 17,
-            color: theme.colorScheme.primary,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 20),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  desc,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PrivateInsightsCard extends StatelessWidget {
+  final UserProfile profile;
+  const _PrivateInsightsCard(this.profile);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  size: 16,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Private Voice Insights',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Visible only to you',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Confidential',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _InsightRow(
+            icon: Icons.favorite_rounded,
+            title: 'Appreciations',
+            value: '1,240',
+            color: scheme.tertiary,
+          ),
+          const SizedBox(height: 8),
+          _InsightRow(
+            icon: Icons.phone_in_talk_rounded,
+            title: 'Calls Hosted',
+            value: '42 sessions',
+            color: scheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InsightRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+  final Color color;
+
+  const _InsightRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+            ),
+          ),
           Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
+            value,
+            style: TextStyle(
               fontWeight: FontWeight.w800,
+              color: color,
+              fontSize: 14,
             ),
           ),
         ],
