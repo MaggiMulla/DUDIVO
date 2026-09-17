@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 class FounderBadge extends StatelessWidget {
   final bool compact;
 
-  const FounderBadge({super.key, this.compact = false});
+  const FounderBadge({
+    super.key,
+    this.compact = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +27,10 @@ class FounderBadge extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 5,
+      ),
       decoration: BoxDecoration(
         color: theme.colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(999),

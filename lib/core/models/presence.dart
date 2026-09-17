@@ -3,9 +3,16 @@ class Presence {
   final bool online;
   final DateTime? updatedAt;
 
-  const Presence({required this.userId, required this.online, this.updatedAt});
+  const Presence({
+    required this.userId,
+    required this.online,
+    this.updatedAt,
+  });
 
-  factory Presence.fromMap(String userId, Map<String, dynamic> map) {
+  factory Presence.fromMap(
+    String userId,
+    Map<String, dynamic> map,
+  ) {
     final rawUpdatedAt = map['updatedAt'];
 
     DateTime? updatedAt;
@@ -39,7 +46,11 @@ class Presence {
     };
   }
 
-  Presence copyWith({String? userId, bool? online, DateTime? updatedAt}) {
+  Presence copyWith({
+    String? userId,
+    bool? online,
+    DateTime? updatedAt,
+  }) {
     return Presence(
       userId: userId ?? this.userId,
       online: online ?? this.online,

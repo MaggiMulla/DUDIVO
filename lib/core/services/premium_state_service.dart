@@ -6,12 +6,23 @@ import '../models/premium_profile.dart';
 ///
 /// Stored in [PremiumProfile] as strings to preserve compatibility with
 /// existing profile persistence.
-enum PremiumAvatarShape { circle, rounded, squircle, hexagon }
+enum PremiumAvatarShape {
+  circle,
+  rounded,
+  squircle,
+  hexagon,
+}
 
 /// Supported Premium badge appearances.
 ///
 /// Stored in [PremiumProfile] as strings for backwards compatibility.
-enum PremiumBadgeStyle { none, orbit, crown, diamond, founder }
+enum PremiumBadgeStyle {
+  none,
+  orbit,
+  crown,
+  diamond,
+  founder,
+}
 
 /// Central Premium entitlement and appearance state.
 ///
@@ -26,7 +37,8 @@ class PremiumStateService {
   /// Batch 7D requirement: Premium name color changes have a 30-day cooldown.
   static const Duration nameColorCooldown = Duration(days: 30);
 
-  final Map<String, PremiumProfile> _profiles = <String, PremiumProfile>{};
+  final Map<String, PremiumProfile> _profiles =
+      <String, PremiumProfile>{};
 
   PremiumProfile profileFor(String userId) {
     return _profiles[userId] ?? const PremiumProfile();
@@ -36,12 +48,17 @@ class PremiumStateService {
     return profileFor(userId).isPremium;
   }
 
-  PremiumProfile setPremium({required String userId, bool enabled = true}) {
+  PremiumProfile setPremium({
+    required String userId,
+    bool enabled = true,
+  }) {
     final current = profileFor(userId);
 
     final updated = current.copyWith(
       isPremium: enabled,
-      showProfileVisitors: enabled ? current.showProfileVisitors : false,
+      showProfileVisitors: enabled
+          ? current.showProfileVisitors
+          : false,
       circlePasswordProtection: enabled
           ? current.circlePasswordProtection
           : false,
@@ -59,7 +76,9 @@ class PremiumStateService {
 
     if (!current.isPremium) return current;
 
-    final updated = current.copyWith(avatarShape: shape.name);
+    final updated = current.copyWith(
+      avatarShape: shape.name,
+    );
 
     _profiles[userId] = updated;
     return updated;
@@ -86,7 +105,9 @@ class PremiumStateService {
       return current;
     }
 
-    final updated = current.copyWith(badgeStyle: style.name);
+    final updated = current.copyWith(
+      badgeStyle: style.name,
+    );
 
     _profiles[userId] = updated;
     return updated;
@@ -158,7 +179,9 @@ class PremiumStateService {
 
     if (!current.isPremium) return current;
 
-    final updated = current.copyWith(dmChatColor: color);
+    final updated = current.copyWith(
+      dmChatColor: color,
+    );
 
     _profiles[userId] = updated;
     return updated;

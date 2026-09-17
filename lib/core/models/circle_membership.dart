@@ -106,12 +106,6 @@ class CircleMembership {
   final int messagesSent;
   final int speakingSessions;
 
-  /// Cumulative active time spent inside this specific Circle.
-  ///
-  /// This is not a public engagement score. It exists for Circle
-  /// continuity and the user's Circle Story.
-  final int timeSpentSeconds;
-
   /// Explicit membership consent moment.
   final DateTime? claimedAt;
 
@@ -135,7 +129,6 @@ class CircleMembership {
     this.sessionsJoined = 0,
     this.messagesSent = 0,
     this.speakingSessions = 0,
-    this.timeSpentSeconds = 0,
     this.claimedAt,
     this.showClaimedDate = true,
     this.story = const [],
@@ -209,7 +202,6 @@ class CircleMembership {
     int? sessionsJoined,
     int? messagesSent,
     int? speakingSessions,
-    int? timeSpentSeconds,
     DateTime? claimedAt,
     bool clearClaimedAt = false,
     bool? showClaimedDate,
@@ -226,7 +218,6 @@ class CircleMembership {
       sessionsJoined: sessionsJoined ?? this.sessionsJoined,
       messagesSent: messagesSent ?? this.messagesSent,
       speakingSessions: speakingSessions ?? this.speakingSessions,
-      timeSpentSeconds: timeSpentSeconds ?? this.timeSpentSeconds,
       claimedAt: clearClaimedAt ? null : claimedAt ?? this.claimedAt,
       showClaimedDate: showClaimedDate ?? this.showClaimedDate,
       story: story ?? this.story,
@@ -245,7 +236,6 @@ class CircleMembership {
       'sessionsJoined': sessionsJoined,
       'messagesSent': messagesSent,
       'speakingSessions': speakingSessions,
-      'timeSpentSeconds': timeSpentSeconds,
       'claimedAt': claimedAt?.millisecondsSinceEpoch,
       'showClaimedDate': showClaimedDate,
       'story': story.map((item) => item.toMap()).toList(),
@@ -325,7 +315,6 @@ class CircleMembership {
       sessionsJoined: (map['sessionsJoined'] as num?)?.toInt() ?? 0,
       messagesSent: (map['messagesSent'] as num?)?.toInt() ?? 0,
       speakingSessions: (map['speakingSessions'] as num?)?.toInt() ?? 0,
-      timeSpentSeconds: (map['timeSpentSeconds'] as num?)?.toInt() ?? 0,
       claimedAt: claimedAt,
       showClaimedDate: map['showClaimedDate'] as bool? ?? true,
       story: List.unmodifiable(story),

@@ -1,6 +1,9 @@
 import 'premium_access_service.dart';
 
-enum CircleProtectionLevel { none, premium }
+enum CircleProtectionLevel {
+  none,
+  premium,
+}
 
 /// Premium Circle protection foundation.
 ///
@@ -9,9 +12,11 @@ enum CircleProtectionLevel { none, premium }
 class CircleProtectionService {
   CircleProtectionService._();
 
-  static final CircleProtectionService instance = CircleProtectionService._();
+  static final CircleProtectionService instance =
+      CircleProtectionService._();
 
-  final PremiumAccessService _premium = PremiumAccessService.instance;
+  final PremiumAccessService _premium =
+      PremiumAccessService.instance;
 
   final Map<String, CircleProtectionLevel> _levels =
       <String, CircleProtectionLevel>{};
@@ -39,7 +44,10 @@ class CircleProtectionService {
     return levelFor(roomId) == CircleProtectionLevel.premium;
   }
 
-  bool canEnter({required String roomId, required String userId}) {
+  bool canEnter({
+    required String roomId,
+    required String userId,
+  }) {
     if (!requiresPremium(roomId)) {
       return true;
     }

@@ -1,4 +1,5 @@
 class MatchResult {
+
   final String userId;
 
   final String name;
@@ -7,7 +8,9 @@ class MatchResult {
 
   final List<String> interests;
 
+
   const MatchResult({
+
     required this.userId,
 
     required this.name,
@@ -15,5 +18,7 @@ class MatchResult {
     required this.username,
 
     required this.interests,
+
   });
+
 }

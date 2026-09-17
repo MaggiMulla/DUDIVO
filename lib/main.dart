@@ -14,7 +14,9 @@ void main() {
   FlutterError.onError = (FlutterErrorDetails details) {
     FlutterError.presentError(details);
 
-    AppErrorService.set(details.exceptionAsString());
+    AppErrorService.set(
+      details.exceptionAsString(),
+    );
   };
 
   // Start the UI immediately.
@@ -22,6 +24,8 @@ void main() {
   // Firebase/session initialization must never prevent the Flutter
   // application from reaching runApp().
   runApp(const DUDIVOApp());
+
+  
 
   // Continue startup work in the background.
   unawaited(
@@ -43,7 +47,9 @@ void main() {
 
 Future<void> _initializeDUDIVO() async {
   try {
-    await FirebaseBootstrap.initialize().timeout(const Duration(seconds: 12));
+    await FirebaseBootstrap.initialize().timeout(
+      const Duration(seconds: 12),
+    );
 
     await AppInitializer.initialize();
   } catch (error, stack) {

@@ -26,7 +26,8 @@ class VisitorService {
   static final Map<String, StreamSubscription<DatabaseEvent>> _subscriptions =
       <String, StreamSubscription<DatabaseEvent>>{};
 
-  static final Map<String, DateTime> _recentVisits = <String, DateTime>{};
+  static final Map<String, DateTime> _recentVisits =
+      <String, DateTime>{};
 
   static final StreamController<String> _changes =
       StreamController<String>.broadcast();
@@ -72,7 +73,8 @@ class VisitorService {
     _recentVisits[dedupeKey] = now;
 
     _recentVisits.removeWhere(
-      (_, timestamp) => now.difference(timestamp) > const Duration(hours: 24),
+      (_, timestamp) =>
+          now.difference(timestamp) > const Duration(hours: 24),
     );
 
     final record = VisitorRecord(
@@ -119,40 +121,47 @@ class VisitorService {
       return;
     }
 
-    final subscription = _profileRef(profileId).onValue.listen((event) {
-      final records = <String, VisitorRecord>{};
-      final value = event.snapshot.value;
+    final subscription = _profileRef(profileId).onValue.listen(
+      (event) {
+        final records = <String, VisitorRecord>{};
+        final value = event.snapshot.value;
 
-      if (value is Map) {
-        final raw = Map<Object?, Object?>.from(value);
+        if (value is Map) {
+          final raw = Map<Object?, Object?>.from(value);
 
-        for (final entry in raw.entries) {
-          if (entry.value is! Map) {
-            continue;
-          }
-
-          try {
-            final map = Map<Object?, Object?>.from(entry.value as Map);
-
-            final record = VisitorRecord.fromMap(entry.key.toString(), map);
-
-            if (record.profileUserId.isEmpty || record.visitorUserId.isEmpty) {
+          for (final entry in raw.entries) {
+            if (entry.value is! Map) {
               continue;
             }
 
-            records[record.visitorUserId] = record;
-          } catch (_) {
-            // Ignore malformed visitor records.
+            try {
+              final map = Map<Object?, Object?>.from(entry.value as Map);
+
+              final record = VisitorRecord.fromMap(
+                entry.key.toString(),
+                map,
+              );
+
+              if (record.profileUserId.isEmpty ||
+                  record.visitorUserId.isEmpty) {
+                continue;
+              }
+
+              records[record.visitorUserId] = record;
+            } catch (_) {
+              // Ignore malformed visitor records.
+            }
           }
         }
-      }
 
-      _visitors[profileId] = records;
+        _visitors[profileId] = records;
 
-      if (!_changes.isClosed) {
-        _changes.add(profileId);
-      }
-    }, onError: (_, _) {});
+        if (!_changes.isClosed) {
+          _changes.add(profileId);
+        }
+      },
+      onError: (_, _) {},
+    );
 
     _subscriptions[profileId] = subscription;
   }
@@ -182,9 +191,13 @@ class VisitorService {
           try {
             final map = Map<Object?, Object?>.from(entry.value as Map);
 
-            final record = VisitorRecord.fromMap(entry.key.toString(), map);
+            final record = VisitorRecord.fromMap(
+              entry.key.toString(),
+              map,
+            );
 
-            if (record.profileUserId.isEmpty || record.visitorUserId.isEmpty) {
+            if (record.profileUserId.isEmpty ||
+                record.visitorUserId.isEmpty) {
               continue;
             }
 
@@ -224,7 +237,9 @@ class VisitorService {
       _visitors[userId]?.values ?? const <VisitorRecord>[],
     );
 
-    records.sort((a, b) => b.visitedAt.compareTo(a.visitedAt));
+    records.sort(
+      (a, b) => b.visitedAt.compareTo(a.visitedAt),
+    );
 
     return List.unmodifiable(records);
   }
@@ -291,7 +306,10 @@ class VisitorService {
 
     return List.unmodifiable(
       records.map(
-        (record) => record.copyWith(visitorUserId: '', anonymous: true),
+        (record) => record.copyWith(
+          visitorUserId: '',
+          anonymous: true,
+        ),
       ),
     );
   }

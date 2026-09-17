@@ -1,4 +1,5 @@
 class UserBadge {
+
   final String id;
 
   final String userId;
@@ -9,7 +10,9 @@ class UserBadge {
 
   final DateTime receivedAt;
 
+
   const UserBadge({
+
     required this.id,
 
     required this.userId,
@@ -19,5 +22,7 @@ class UserBadge {
     required this.reason,
 
     required this.receivedAt,
+
   });
+
 }

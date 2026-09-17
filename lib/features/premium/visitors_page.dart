@@ -6,7 +6,10 @@ import '../../core/services/visitor_service.dart';
 class VisitorsPage extends StatelessWidget {
   final String userId;
 
-  const VisitorsPage({super.key, required this.userId});
+  const VisitorsPage({
+    super.key,
+    required this.userId,
+  });
 
   @override
   Widget build(BuildContext context) {

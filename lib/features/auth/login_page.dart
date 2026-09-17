@@ -9,7 +9,11 @@ class LoginPage extends StatefulWidget {
   final VoidCallback? onContinue;
   final Future<void> Function(User user)? onAuthenticated;
 
-  const LoginPage({super.key, this.onContinue, this.onAuthenticated});
+  const LoginPage({
+    super.key,
+    this.onContinue,
+    this.onAuthenticated,
+  });
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -41,7 +45,9 @@ class _LoginPageState extends State<LoginPage> {
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(content: Text(message)),
+      );
   }
 
   Future<void> _submitEmailLogin() async {
@@ -83,7 +89,9 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> _startPhoneVerification({bool resend = false}) async {
+  Future<void> _startPhoneVerification({
+    bool resend = false,
+  }) async {
     if (loading) return;
 
     final phone = phoneController.text.trim();
@@ -116,7 +124,8 @@ class _LoginPageState extends State<LoginPage> {
         },
         onVerificationCompleted: (credential) async {
           try {
-            final result = await AuthService.instance.signInWithPhoneCredential(
+            final result =
+                await AuthService.instance.signInWithPhoneCredential(
               credential,
             );
 
@@ -171,13 +180,16 @@ class _LoginPageState extends State<LoginPage> {
         smsCode: smsCode,
       );
 
-      final result = await AuthService.instance.signInWithPhoneCredential(
+      final result =
+          await AuthService.instance.signInWithPhoneCredential(
         credential,
       );
 
       final user = result.user;
 
       if (user != null) {
+
+
         await _finishLogin(user);
       }
     } on FirebaseAuthException catch (error) {

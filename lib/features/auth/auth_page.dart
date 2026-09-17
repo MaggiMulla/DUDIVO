@@ -11,7 +11,10 @@ import 'login_page.dart';
 class AuthPage extends StatefulWidget {
   final Future<void> Function(User user)? onAuthenticated;
 
-  const AuthPage({super.key, this.onAuthenticated});
+  const AuthPage({
+    super.key,
+    this.onAuthenticated,
+  });
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -112,7 +115,8 @@ class _AuthPageState extends State<AuthPage>
     });
 
     try {
-      final credential = await AuthService.instance.signInWithGoogle();
+      final credential =
+          await AuthService.instance.signInWithGoogle();
 
       final user = credential.user;
 
@@ -140,7 +144,8 @@ class _AuthPageState extends State<AuthPage>
     });
 
     try {
-      final credential = await AuthService.instance.signInWithApple();
+      final credential =
+          await AuthService.instance.signInWithApple();
 
       final user = credential.user;
 
@@ -153,7 +158,9 @@ class _AuthPageState extends State<AuthPage>
       if (error.code == AuthorizationErrorCode.canceled) {
         showMessage('Apple Sign-In was cancelled.');
       } else {
-        showMessage('Apple Sign-In failed: ${error.message}');
+        showMessage(
+          'Apple Sign-In failed: ${error.message}',
+        );
       }
     } catch (error) {
       showMessage('Apple Sign-In failed: $error');
@@ -223,7 +230,9 @@ class _AuthPageState extends State<AuthPage>
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(content: Text(message)),
+      );
   }
 
   @override
@@ -241,16 +250,29 @@ class _AuthPageState extends State<AuthPage>
 
           return Stack(
             children: [
-              _AuthBackground(progress: value, scheme: scheme),
+              _AuthBackground(
+                progress: value,
+                scheme: scheme,
+              ),
               SafeArea(
                 child: Center(
                   child: SingleChildScrollView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                    padding: const EdgeInsets.fromLTRB(
+                      20,
+                      24,
+                      20,
+                      32,
+                    ),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 470),
-                      child: _authContent(theme: theme, scheme: scheme),
+                      constraints: const BoxConstraints(
+                        maxWidth: 470,
+                      ),
+                      child: _authContent(
+                        theme: theme,
+                        scheme: scheme,
+                      ),
                     ),
                   ),
                 ),
@@ -262,7 +284,10 @@ class _AuthPageState extends State<AuthPage>
     );
   }
 
-  Widget _authContent({required ThemeData theme, required ColorScheme scheme}) {
+  Widget _authContent({
+    required ThemeData theme,
+    required ColorScheme scheme,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -283,11 +308,16 @@ class _AuthPageState extends State<AuthPage>
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [scheme.primary, scheme.secondary],
+                    colors: [
+                      scheme.primary,
+                      scheme.secondary,
+                    ],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: scheme.primary.withValues(alpha: 0.30),
+                      color: scheme.primary.withValues(
+                        alpha: 0.30,
+                      ),
                       blurRadius: 30,
                       spreadRadius: 3,
                     ),
@@ -314,7 +344,9 @@ class _AuthPageState extends State<AuthPage>
               'Where conversations become connections.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge?.copyWith(
-                color: scheme.onSurface.withValues(alpha: 0.72),
+                color: scheme.onSurface.withValues(
+                  alpha: 0.72,
+                ),
               ),
             ),
           ],
@@ -328,35 +360,56 @@ class _AuthPageState extends State<AuthPage>
         ClipRRect(
           borderRadius: BorderRadius.circular(32),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            filter: ImageFilter.blur(
+              sigmaX: 18,
+              sigmaY: 18,
+            ),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(22, 25, 22, 22),
+              padding: const EdgeInsets.fromLTRB(
+                22,
+                25,
+                22,
+                22,
+              ),
               decoration: BoxDecoration(
-                color: scheme.surface.withValues(alpha: 0.78),
+                color: scheme.surface.withValues(
+                  alpha: 0.78,
+                ),
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(
-                  color: scheme.outlineVariant.withValues(alpha: 0.42),
+                  color: scheme.outlineVariant.withValues(
+                    alpha: 0.42,
+                  ),
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
+                    color: Colors.black.withValues(
+                      alpha: 0.08,
+                    ),
                     blurRadius: 35,
                     offset: const Offset(0, 16),
                   ),
                 ],
               ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment:
+                    CrossAxisAlignment.stretch,
                 children: [
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
+                    duration: const Duration(
+                      milliseconds: 250,
+                    ),
                     child: Column(
                       key: ValueKey(register),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment:
+                          CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          register ? 'Create your account' : 'Welcome back',
-                          style: theme.textTheme.headlineSmall?.copyWith(
+                          register
+                              ? 'Create your account'
+                              : 'Welcome back',
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -366,7 +419,9 @@ class _AuthPageState extends State<AuthPage>
                               ? 'Start your DUDIVO journey in a few simple steps.'
                               : 'Your conversations are waiting for you.',
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurface.withValues(alpha: 0.68),
+                            color: scheme.onSurface.withValues(
+                              alpha: 0.68,
+                            ),
                           ),
                         ),
                       ],
@@ -377,8 +432,10 @@ class _AuthPageState extends State<AuthPage>
 
                   _ModernTextField(
                     controller: emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
+                    keyboardType:
+                        TextInputType.emailAddress,
+                    textInputAction:
+                        TextInputAction.next,
                     label: 'Email address',
                     icon: Icons.mail_outline_rounded,
                   ),
@@ -388,7 +445,8 @@ class _AuthPageState extends State<AuthPage>
                   _ModernTextField(
                     controller: passwordController,
                     obscureText: obscurePassword,
-                    textInputAction: TextInputAction.done,
+                    textInputAction:
+                        TextInputAction.done,
                     onSubmitted: (_) {
                       if (!loading) submit();
                     },
@@ -399,7 +457,8 @@ class _AuthPageState extends State<AuthPage>
                           ? null
                           : () {
                               setState(() {
-                                obscurePassword = !obscurePassword;
+                                obscurePassword =
+                                    !obscurePassword;
                               });
                             },
                       icon: Icon(
@@ -415,8 +474,11 @@ class _AuthPageState extends State<AuthPage>
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: loading ? null : resetPassword,
-                        child: const Text('Forgot password?'),
+                        onPressed:
+                            loading ? null : resetPassword,
+                        child: const Text(
+                          'Forgot password?',
+                        ),
                       ),
                     ),
                   ] else
@@ -430,25 +492,31 @@ class _AuthPageState extends State<AuthPage>
                       onPressed: loading ? null : submit,
                       style: FilledButton.styleFrom(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius:
+                              BorderRadius.circular(18),
                         ),
                       ),
                       child: loading
                           ? const SizedBox(
                               height: 22,
                               width: 22,
-                              child: CircularProgressIndicator(
+                              child:
+                                  CircularProgressIndicator(
                                 strokeWidth: 2.2,
                                 color: Colors.white,
                               ),
                             )
                           : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisAlignment:
+                                  MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  register ? 'Create account' : 'Continue',
+                                  register
+                                      ? 'Create account'
+                                      : 'Continue',
                                   style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight:
+                                        FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -465,33 +533,50 @@ class _AuthPageState extends State<AuthPage>
 
                   Row(
                     children: [
-                      Expanded(child: Divider(color: scheme.outlineVariant)),
+                      Expanded(
+                        child: Divider(
+                          color: scheme.outlineVariant,
+                        ),
+                      ),
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        padding:
+                            const EdgeInsets.symmetric(
+                          horizontal: 14,
+                        ),
                         child: Text(
                           'OR CONTINUE WITH',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                          style: theme.textTheme.labelSmall
+                              ?.copyWith(
                             letterSpacing: 1.1,
-                            color: scheme.onSurface.withValues(alpha: 0.55),
+                            color: scheme.onSurface.withValues(
+                              alpha: 0.55,
+                            ),
                           ),
                         ),
                       ),
-                      Expanded(child: Divider(color: scheme.outlineVariant)),
+                      Expanded(
+                        child: Divider(
+                          color: scheme.outlineVariant,
+                        ),
+                      ),
                     ],
                   ),
 
                   const SizedBox(height: 18),
 
                   _SocialButton(
-                    onPressed: loading ? null : signInWithGoogle,
-                    icon: Icons.account_circle_outlined,
+                    onPressed:
+                        loading ? null : signInWithGoogle,
+                    icon:
+                        Icons.account_circle_outlined,
                     label: 'Continue with Google',
                   ),
 
                   const SizedBox(height: 10),
 
                   _SocialButton(
-                    onPressed: loading ? null : signInWithApple,
+                    onPressed:
+                        loading ? null : signInWithApple,
                     icon: Icons.apple,
                     label: 'Continue with Apple',
                   ),
@@ -499,7 +584,8 @@ class _AuthPageState extends State<AuthPage>
                   const SizedBox(height: 10),
 
                   _SocialButton(
-                    onPressed: loading ? null : openPhoneLogin,
+                    onPressed:
+                        loading ? null : openPhoneLogin,
                     icon: Icons.phone_outlined,
                     label: 'Continue with phone',
                   ),
@@ -508,8 +594,11 @@ class _AuthPageState extends State<AuthPage>
 
                   Container(
                     decoration: BoxDecoration(
-                      color: scheme.primaryContainer.withValues(alpha: 0.42),
-                      borderRadius: BorderRadius.circular(18),
+                      color: scheme.primaryContainer.withValues(
+                        alpha: 0.42,
+                      ),
+                      borderRadius:
+                          BorderRadius.circular(18),
                     ),
                     child: TextButton(
                       onPressed: loading
@@ -520,7 +609,8 @@ class _AuthPageState extends State<AuthPage>
                               });
                             },
                       style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
+                        padding:
+                            const EdgeInsets.symmetric(
                           vertical: 13,
                           horizontal: 16,
                         ),
@@ -529,7 +619,9 @@ class _AuthPageState extends State<AuthPage>
                         register
                             ? 'Already have an account? Sign in'
                             : 'New to DUDIVO? Create an account',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -545,7 +637,9 @@ class _AuthPageState extends State<AuthPage>
           'By continuing, you agree to use DUDIVO respectfully and follow our community safety standards.',
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: scheme.onSurface.withValues(alpha: 0.52),
+            color: scheme.onSurface.withValues(
+              alpha: 0.52,
+            ),
             height: 1.45,
           ),
         ),
@@ -558,15 +652,20 @@ class _AuthBackground extends StatelessWidget {
   final double progress;
   final ColorScheme scheme;
 
-  const _AuthBackground({required this.progress, required this.scheme});
+  const _AuthBackground({
+    required this.progress,
+    required this.scheme,
+  });
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
 
-    final firstX = math.sin(progress * math.pi * 2) * 55;
+    final firstX =
+        math.sin(progress * math.pi * 2) * 55;
 
-    final secondY = math.cos(progress * math.pi * 2) * 45;
+    final secondY =
+        math.cos(progress * math.pi * 2) * 45;
 
     return IgnorePointer(
       child: SizedBox.expand(
@@ -579,7 +678,11 @@ class _AuthBackground extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [
                     scheme.surface,
-                    Color.lerp(scheme.surface, scheme.primaryContainer, 0.42)!,
+                    Color.lerp(
+                      scheme.surface,
+                      scheme.primaryContainer,
+                      0.42,
+                    )!,
                     Color.lerp(
                       scheme.surface,
                       scheme.secondaryContainer,
@@ -613,13 +716,19 @@ class _AuthBackground extends StatelessWidget {
             Positioned(
               top: size.height * 0.40,
               right: -60 - firstX,
-              child: _GlowOrb(size: 190, color: scheme.tertiary, opacity: 0.09),
+              child: _GlowOrb(
+                size: 190,
+                color: scheme.tertiary,
+                opacity: 0.09,
+              ),
             ),
 
             Positioned.fill(
               child: CustomPaint(
                 painter: _BackgroundLinePainter(
-                  color: scheme.primary.withValues(alpha: 0.035),
+                  color: scheme.primary.withValues(
+                    alpha: 0.035,
+                  ),
                 ),
               ),
             ),
@@ -644,7 +753,10 @@ class _GlowOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 45, sigmaY: 45),
+      imageFilter: ImageFilter.blur(
+        sigmaX: 45,
+        sigmaY: 45,
+      ),
       child: Container(
         width: size,
         height: size,
@@ -660,7 +772,9 @@ class _GlowOrb extends StatelessWidget {
 class _BackgroundLinePainter extends CustomPainter {
   final Color color;
 
-  const _BackgroundLinePainter({required this.color});
+  const _BackgroundLinePainter({
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -680,7 +794,9 @@ class _BackgroundLinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BackgroundLinePainter oldDelegate) {
+  bool shouldRepaint(
+    covariant _BackgroundLinePainter oldDelegate,
+  ) {
     return oldDelegate.color != color;
   }
 }
@@ -721,24 +837,34 @@ class _ModernTextField extends StatelessWidget {
         prefixIcon: Icon(icon),
         suffixIcon: suffix,
         filled: true,
-        fillColor: scheme.surface.withValues(alpha: 0.70),
-        contentPadding: const EdgeInsets.symmetric(
+        fillColor: scheme.surface.withValues(
+          alpha: 0.70,
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 17,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.outlineVariant),
+          borderSide: BorderSide(
+            color: scheme.outlineVariant,
+          ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.72),
+            color: scheme.outlineVariant.withValues(
+              alpha: 0.72,
+            ),
           ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(18),
-          borderSide: BorderSide(color: scheme.primary, width: 1.8),
+          borderSide: BorderSide(
+            color: scheme.primary,
+            width: 1.8,
+          ),
         ),
       ),
     );
@@ -765,11 +891,18 @@ class _SocialButton extends StatelessWidget {
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon),
-        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        label: Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         style: OutlinedButton.styleFrom(
           foregroundColor: scheme.onSurface,
           side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.80),
+            color: scheme.outlineVariant.withValues(
+              alpha: 0.80,
+            ),
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),

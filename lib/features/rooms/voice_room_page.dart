@@ -1,14 +1,9 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import '../../core/widgets/dudivo_reaction_picker.dart';
-import '../../core/widgets/dudivo_reaction_bar.dart';
 
 import '../../core/data/app_repository.dart';
 import '../../core/models/circle_membership.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
-import '../../core/services/circle_voice_service.dart';
 
 import '../../core/models/circle_governance.dart';
 import '../../core/services/circle_governance_service.dart';
@@ -56,10 +51,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   final service = VoiceRoomService.instance;
   final governance = CircleGovernanceService.instance;
-
-  late final CircleVoiceService _circleVoice;
-  StreamSubscription<dynamic>? _circleChangesSubscription;
-  bool _circleVoiceConnected = false;
   final messageController = TextEditingController();
   final scrollController = ScrollController();
 
@@ -96,44 +87,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     circleName: widget.title,
   );
 
-  void requestCircleMembership() {
-    final requested = service.requestMembership(
-      roomId: widget.roomId,
-      userId: currentUserId,
-      userName: currentUserName,
-    );
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          requested
-              ? 'Membership request sent.'
-              : 'Your membership request could not be sent.',
-        ),
-      ),
-    );
-
-    refresh();
-  }
-
-  void claimInvitedPlace() {
-    final claimed = service.claimInvitedPlace(
-      roomId: widget.roomId,
-      userId: currentUserId,
-      userName: currentUserName,
-    );
-
-    if (!claimed || !mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('✨ Your place in ${widget.title} is now yours.')),
-    );
-
-    refresh();
-  }
-
   void claimYourPlace() {
     final claimed = service.claimYourPlace(
       roomId: widget.roomId,
@@ -166,22 +119,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
       }
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      try {
-        final userId = currentUserId;
-
-        if (userId.isNotEmpty) {
-          service.startCirclePresence(
-            roomId: widget.roomId,
-            userId: userId,
-            userName: currentUserName,
-          );
-        }
-      } catch (_) {
-        // Presence tracking must never prevent Circle entry.
-      }
-    });
-
     super.initState();
 
     if (!governance.canEnter(roomId: widget.roomId, userId: currentUserId)) {
@@ -206,52 +143,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
       userId: currentUserId,
       userName: currentUserName,
     );
-
-    _circleVoice = CircleVoiceService(
-      roomId: widget.roomId,
-      userId: currentUserId,
-    );
-
-    _circleVoice.onPeerStateChanged = (peerId, state) {
-      if (!mounted) return;
-
-      setState(() {
-        _circleVoiceConnected = state.name == 'connected';
-      });
-    };
-
-    _circleChangesSubscription = service.changes.listen((changedRoomId) {
-      if (changedRoomId != widget.roomId || !mounted) {
-        return;
-      }
-
-      unawaited(_circleVoice.synchronize(service.participants(widget.roomId)));
-
-      setState(() {});
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await _circleVoice.start();
-
-      if (!mounted) return;
-
-      await _circleVoice.synchronize(service.participants(widget.roomId));
-    });
   }
 
   @override
   void dispose() {
-    final userId = currentUserId;
-
-    if (userId.isNotEmpty) {
-      unawaited(
-        service.endCirclePresence(roomId: widget.roomId, userId: userId),
-      );
-    }
-
-    _circleChangesSubscription?.cancel();
-    unawaited(_circleVoice.dispose());
-
     service.leave(roomId: widget.roomId, userId: currentUserId);
     governance.clearSessionRoles(widget.roomId);
 
@@ -317,12 +212,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   void toggleMute() {
     service.toggleMute(roomId: widget.roomId, userId: currentUserId);
-
-    final participant = service.participant(widget.roomId, currentUserId);
-
-    if (participant != null) {
-      unawaited(_circleVoice.setMicrophoneMuted(participant.muted));
-    }
 
     refresh();
   }
@@ -629,24 +518,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                 speakerCount: panel.length,
                 listenerCount: listeners.length,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(
-                    _circleVoiceConnected
-                        ? Icons.graphic_eq_rounded
-                        : Icons.hearing_rounded,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _circleVoiceConnected
-                        ? 'Live audio connected'
-                        : 'Live audio connecting…',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
               if (widget.subtitle?.trim().isNotEmpty == true) ...[
                 const SizedBox(height: 8),
                 Text(widget.subtitle!, style: theme.textTheme.bodyMedium),
@@ -778,15 +649,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                     ),
                   ),
 
-                _CircleMembershipAction(
-                  service: service,
-                  roomId: widget.roomId,
-                  userId: currentUserId,
-                  onRequest: requestCircleMembership,
-                  onClaimInvite: claimInvitedPlace,
-                  onClaimGravity: claimYourPlace,
-                ),
-
                 if (chatOpen)
                   _MessageComposer(
                     controller: messageController,
@@ -812,115 +674,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
         ],
       ),
     );
-  }
-}
-
-class _CircleMembershipAction extends StatelessWidget {
-  final VoiceRoomService service;
-  final String roomId;
-  final String userId;
-  final VoidCallback onRequest;
-  final VoidCallback onClaimInvite;
-  final VoidCallback onClaimGravity;
-
-  const _CircleMembershipAction({
-    required this.service,
-    required this.roomId,
-    required this.userId,
-    required this.onRequest,
-    required this.onClaimInvite,
-    required this.onClaimGravity,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final room = service.find(roomId);
-
-    if (room == null || room.isPrivate) {
-      return const SizedBox.shrink();
-    }
-
-    final membership = service.membership(roomId, userId);
-
-    if (membership?.isMember == true || membership?.isCircleTeam == true) {
-      return const SizedBox.shrink();
-    }
-
-    final invited = service.hasCircleInvitation(roomId: roomId, userId: userId);
-
-    if (invited) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: FilledButton.icon(
-            onPressed: onClaimInvite,
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text(
-              'CLAIM YOUR PLACE ✨',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (room.membershipMode == CircleMembershipMode.gravityAndRequests &&
-        !service.hasPendingMembershipRequest(roomId: roomId, userId: userId)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: OutlinedButton.icon(
-            onPressed: onRequest,
-            icon: const Icon(Icons.person_add_alt_1_rounded),
-            label: const Text(
-              'Request Membership',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (room.membershipMode == CircleMembershipMode.gravityAndRequests &&
-        service.hasPendingMembershipRequest(roomId: roomId, userId: userId)) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: Center(
-            child: Text(
-              'Membership request pending',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (service.shouldOfferClaimYourPlace(roomId: roomId, userId: userId)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: SizedBox(
-          width: double.infinity,
-          height: 50,
-          child: FilledButton.icon(
-            onPressed: onClaimGravity,
-            icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text(
-              'CLAIM YOUR PLACE ✨',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return const SizedBox.shrink();
   }
 }
 
@@ -1379,23 +1132,53 @@ class _ChatMessage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: DudivoReactionBar(
-                          reactions: message.reactions,
-                          currentUserId: AppRepository.currentUserId,
-                          onReact: onReaction,
+                  if (message.reactions.isNotEmpty)
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 4,
+                      children: message.reactions.entries.map((entry) {
+                        final count = entry.value.length;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => onReaction(entry.key),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              color: scheme.surface,
+                            ),
+                            child: Text(
+                              '${entry.key} $count',
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  const SizedBox(height: 3),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: PopupMenuButton<String>(
+                      tooltip: 'React',
+                      onSelected: onReaction,
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: '❤️', child: Text('❤️  Like')),
+                        PopupMenuItem(value: '👏', child: Text('👏  Applause')),
+                        PopupMenuItem(value: '😂', child: Text('😂  Funny')),
+                        PopupMenuItem(value: '🔥', child: Text('🔥  Fire')),
+                        PopupMenuItem(
+                          value: '🎉',
+                          child: Text('🎉  Celebrate'),
                         ),
+                      ],
+                      child: const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: Icon(Icons.add_reaction_outlined, size: 20),
                       ),
-                      DudivoReactionTrigger(
-                        hasReacted: message.reactions.values.any(
-                          (list) => list.contains(AppRepository.currentUserId),
-                        ),
-                        onReact: onReaction,
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -1468,23 +1251,20 @@ class _BottomControls extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton(
+              PopupMenuButton<String>(
                 tooltip: 'React',
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      contentPadding: EdgeInsets.zero,
-                      content: DudivoReactionPicker(
-                        onReact: (emoji) {
-                          Navigator.pop(context);
-                          onReaction(emoji);
-                        },
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.emoji_emotions_rounded),
+                onSelected: onReaction,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: '❤️', child: Text('❤️  Like')),
+                  PopupMenuItem(value: '👏', child: Text('👏  Applause')),
+                  PopupMenuItem(value: '😂', child: Text('😂  Funny')),
+                  PopupMenuItem(value: '🔥', child: Text('🔥  Fire')),
+                  PopupMenuItem(value: '🎉', child: Text('🎉  Celebrate')),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.all(10),
+                  child: Icon(Icons.emoji_emotions_rounded),
+                ),
               ),
             ],
           ),

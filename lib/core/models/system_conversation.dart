@@ -1,4 +1,5 @@
 class SystemConversation {
+
   final String id;
 
   final String userId;
@@ -9,7 +10,9 @@ class SystemConversation {
 
   final String lastMessage;
 
+
   const SystemConversation({
+
     required this.id,
 
     required this.userId,
@@ -19,5 +22,7 @@ class SystemConversation {
     required this.avatar,
 
     required this.lastMessage,
+
   });
+
 }

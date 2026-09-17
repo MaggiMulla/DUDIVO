@@ -23,7 +23,10 @@ class ProfileComplimentsSection extends StatelessWidget {
     final visible = compliments.take(3).toList();
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: const EdgeInsets.symmetric(
+        horizontal: 16,
+        vertical: 8,
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -36,7 +39,9 @@ class ProfileComplimentsSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Compliments',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium,
                   ),
                 ),
                 if (onViewAll != null)
@@ -48,7 +53,9 @@ class ProfileComplimentsSection extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             ...visible.map(
-              (compliment) => _ComplimentTile(compliment: compliment),
+              (compliment) => _ComplimentTile(
+                compliment: compliment,
+              ),
             ),
           ],
         ),
@@ -60,7 +67,9 @@ class ProfileComplimentsSection extends StatelessWidget {
 class _ComplimentTile extends StatelessWidget {
   final Compliment compliment;
 
-  const _ComplimentTile({required this.compliment});
+  const _ComplimentTile({
+    required this.compliment,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -74,19 +83,25 @@ class _ComplimentTile extends StatelessWidget {
             child: Text(
               compliment.senderName.isEmpty
                   ? '?'
-                  : compliment.senderName.trim().substring(0, 1).toUpperCase(),
+                  : compliment.senderName
+                      .trim()
+                      .substring(0, 1)
+                      .toUpperCase(),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
               children: [
                 Text(
                   compliment.senderName.isEmpty
                       ? 'Someone'
                       : compliment.senderName,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(compliment.message),

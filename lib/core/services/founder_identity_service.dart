@@ -6,7 +6,8 @@ import 'founder_service.dart';
 class FounderIdentityService {
   FounderIdentityService._();
 
-  static final FounderIdentityService instance = FounderIdentityService._();
+  static final FounderIdentityService instance =
+      FounderIdentityService._();
 
   final FounderService _founder = FounderService.instance;
 

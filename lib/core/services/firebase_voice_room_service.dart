@@ -5,7 +5,6 @@ import 'package:firebase_database/firebase_database.dart';
 import '../models/voice_room.dart';
 import '../models/voice_room_speak_request.dart';
 import '../models/circle_membership.dart';
-import '../models/circle_membership_request.dart';
 
 /// Firebase-backed persistence layer for DUDIVO Circles.
 ///
@@ -41,7 +40,7 @@ class FirebaseVoiceRoomService {
     _liveRoomsSubscription = null;
   }
 
-  Stream<List<VoiceRoom>> allRoomsStream() {
+  Stream<List<VoiceRoom>> liveRoomsStream() {
     return _roomsRef.onValue.map((event) {
       final raw = event.snapshot.value;
 
@@ -58,7 +57,9 @@ class FirebaseVoiceRoomService {
           try {
             final room = _roomFromMap(entry.key.toString(), data);
 
-            rooms.add(room);
+            if (room.status == VoiceRoomStatus.live) {
+              rooms.add(room);
+            }
           } catch (_) {
             // Ignore malformed legacy room records.
           }
@@ -68,14 +69,6 @@ class FirebaseVoiceRoomService {
       rooms.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return rooms;
     });
-  }
-
-  Stream<List<VoiceRoom>> liveRoomsStream() {
-    return allRoomsStream().map(
-      (rooms) => rooms
-          .where((room) => room.status == VoiceRoomStatus.live)
-          .toList(growable: false),
-    );
   }
 
   Future<void> createRoom(
@@ -116,6 +109,7 @@ class FirebaseVoiceRoomService {
         .set(_participantToMap(participant));
   }
 
+
   // ================================================================
   // Phase 5 — Batch 7B
   // Moderation-safe participant enforcement
@@ -129,6 +123,7 @@ class FirebaseVoiceRoomService {
   }) async {
     await removeParticipant(roomId, userId);
   }
+
 
   Future<void> removeParticipant(String roomId, String userId) async {
     await _roomsRef.child(roomId).child('participants').child(userId).remove();
@@ -461,85 +456,6 @@ class FirebaseVoiceRoomService {
   }
 
   Future<void> closeRoom(String roomId) => endRoom(roomId);
-
-  // ================================================================
-  // PUBLIC CIRCLE MEMBERSHIP REQUESTS / INVITATIONS
-  // ================================================================
-
-  Stream<List<CircleMembershipRequest>> membershipRequestsStream(
-    String roomId,
-  ) {
-    return _roomsRef.child(roomId).child('membershipRequests').onValue.map((
-      event,
-    ) {
-      final raw = event.snapshot.value;
-
-      if (raw is! Map) {
-        return <CircleMembershipRequest>[];
-      }
-
-      final requests = <CircleMembershipRequest>[];
-
-      for (final entry in raw.entries) {
-        if (entry.value is Map) {
-          try {
-            requests.add(
-              CircleMembershipRequest.fromMap(
-                Map<dynamic, dynamic>.from(entry.value as Map),
-              ),
-            );
-          } catch (_) {}
-        }
-      }
-
-      requests.sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      return requests;
-    });
-  }
-
-  Future<void> upsertMembershipRequest(CircleMembershipRequest request) async {
-    await _roomsRef
-        .child(request.roomId)
-        .child('membershipRequests')
-        .child(request.userId)
-        .set(request.toMap());
-  }
-
-  Future<void> updateMembershipRequest(CircleMembershipRequest request) async {
-    await _roomsRef
-        .child(request.roomId)
-        .child('membershipRequests')
-        .child(request.userId)
-        .update(request.toMap());
-  }
-
-  Future<void> setMembershipInvitation({
-    required String roomId,
-    required String userId,
-    required String invitedById,
-  }) async {
-    await _roomsRef
-        .child(roomId)
-        .child('membershipInvitations')
-        .child(userId)
-        .set({
-          'userId': userId,
-          'invitedById': invitedById,
-          'createdAt': ServerValue.timestamp,
-        });
-  }
-
-  Future<void> removeMembershipInvitation({
-    required String roomId,
-    required String userId,
-  }) async {
-    await _roomsRef
-        .child(roomId)
-        .child('membershipInvitations')
-        .child(userId)
-        .remove();
-  }
 
   // ================================================================
   // CIRCLE MEMBERSHIP API

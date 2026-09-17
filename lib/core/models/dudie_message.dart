@@ -1,4 +1,5 @@
 class DudieMessage {
+
   final String id;
 
   final String conversationId;
@@ -7,7 +8,9 @@ class DudieMessage {
 
   final DateTime createdAt;
 
+
   const DudieMessage({
+
     required this.id,
 
     required this.conversationId,
@@ -15,5 +18,7 @@ class DudieMessage {
     required this.text,
 
     required this.createdAt,
+
   });
+
 }

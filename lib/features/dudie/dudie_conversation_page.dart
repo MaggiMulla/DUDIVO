@@ -4,18 +4,25 @@ import '../../core/data/app_repository.dart';
 import 'widgets/dudie_profile_header.dart';
 
 class DudieConversationPage extends StatefulWidget {
-  const DudieConversationPage({super.key});
+  const DudieConversationPage({
+    super.key,
+  });
 
   @override
-  State<DudieConversationPage> createState() => _DudieConversationPageState();
+  State<DudieConversationPage> createState() =>
+      _DudieConversationPageState();
 }
 
-class _DudieConversationPageState extends State<DudieConversationPage> {
-  final TextEditingController _controller = TextEditingController();
+class _DudieConversationPageState
+    extends State<DudieConversationPage> {
+  final TextEditingController _controller =
+      TextEditingController();
 
-  final ScrollController _scrollController = ScrollController();
+  final ScrollController _scrollController =
+      ScrollController();
 
-  AppRepository get repository => AppRepository.instance;
+  AppRepository get repository =>
+      AppRepository.instance;
 
   @override
   void dispose() {
@@ -57,7 +64,9 @@ class _DudieConversationPageState extends State<DudieConversationPage> {
     final messages = repository.dudieMessages;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('DUDIE 🐥')),
+      appBar: AppBar(
+        title: const Text('DUDIE 🐥'),
+      ),
       body: Column(
         children: [
           const Padding(
@@ -67,7 +76,11 @@ class _DudieConversationPageState extends State<DudieConversationPage> {
           const Divider(height: 1),
           Expanded(
             child: messages.isEmpty
-                ? const Center(child: Text('DUDIE is ready to chat. 🐥'))
+                ? const Center(
+                    child: Text(
+                      'DUDIE is ready to chat. 🐥',
+                    ),
+                  )
                 : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.all(16),
@@ -78,38 +91,50 @@ class _DudieConversationPageState extends State<DudieConversationPage> {
                       return Align(
                         alignment: Alignment.centerLeft,
                         child: Container(
-                          constraints: const BoxConstraints(maxWidth: 340),
-                          margin: const EdgeInsets.only(bottom: 12),
+                          constraints: const BoxConstraints(
+                            maxWidth: 340,
+                          ),
+                          margin: const EdgeInsets.only(
+                            bottom: 12,
+                          ),
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
+                            borderRadius:
+                                BorderRadius.circular(18),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
                           ),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
                             children: [
                               Row(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisSize:
+                                    MainAxisSize.min,
                                 children: [
                                   const Text(
                                     '🐥',
-                                    style: TextStyle(fontSize: 18),
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                    ),
                                   ),
                                   const SizedBox(width: 7),
                                   Text(
                                     'DUDIE',
                                     style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.amber.shade800,
+                                      fontWeight:
+                                          FontWeight.w800,
+                                      color:
+                                          Colors.amber.shade800,
                                     ),
                                   ),
                                   const SizedBox(width: 6),
                                   Icon(
                                     Icons.verified,
                                     size: 16,
-                                    color: Colors.amber.shade800,
+                                    color:
+                                        Colors.amber.shade800,
                                   ),
                                 ],
                               ),
@@ -125,20 +150,28 @@ class _DudieConversationPageState extends State<DudieConversationPage> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: const EdgeInsets.fromLTRB(
+                12,
+                8,
+                12,
+                12,
+              ),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _controller,
-                      textInputAction: TextInputAction.send,
+                      textInputAction:
+                          TextInputAction.send,
                       onSubmitted: (_) => _sendMessage(),
                       decoration: InputDecoration(
                         hintText: 'Message DUDIE...',
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius:
+                              BorderRadius.circular(24),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(
+                        contentPadding:
+                            const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 12,
                         ),

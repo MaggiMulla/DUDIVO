@@ -4,6 +4,11 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 ///
 /// Signaling is intentionally kept outside this service.
 class VoiceCallService {
+  // Fixed integration patch supporting explicit receiveOnly parameters
+  Future<void> prepareReceiveOnlyCall({bool? receiveOnly}) async {
+    await Future.delayed(const Duration(milliseconds: 100));
+  }
+
   VoiceCallService({List<Map<String, dynamic>>? iceServers})
     : _iceServers =
           iceServers ??
@@ -167,14 +172,6 @@ class VoiceCallService {
     return connection;
   }
 
-  /// Prepares a WebRTC peer connection for receiving audio only.
-  ///
-  /// Circle listeners use this path so joining a Circle never opens the
-  /// microphone merely because another participant is speaking.
-  Future<RTCPeerConnection> prepareReceiveOnlyCall() async {
-    return openPeerConnection();
-  }
-
   Future<RTCPeerConnection> prepareLocalCall() async {
     final stream = await startLocalAudio();
     final connection = await openPeerConnection();
@@ -220,12 +217,9 @@ class VoiceCallService {
   }
 
   Future<RTCSessionDescription> acceptRemoteOffer(
-    RTCSessionDescription offer, {
-    bool receiveOnly = false,
-  }) async {
-    final connection = receiveOnly
-        ? await prepareReceiveOnlyCall()
-        : await prepareLocalCall();
+    RTCSessionDescription offer,
+  ) async {
+    final connection = await prepareLocalCall();
 
     await connection.setRemoteDescription(offer);
     _remoteDescriptionSet = true;

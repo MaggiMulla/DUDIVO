@@ -27,7 +27,9 @@ class ProfileHeader extends StatelessWidget {
         profileImagePath!.trim().isNotEmpty &&
         File(profileImagePath!).existsSync();
 
-    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final initial = name.trim().isEmpty
+        ? '?'
+        : name.trim()[0].toUpperCase();
 
     return Column(
       children: [
@@ -39,9 +41,8 @@ class ProfileHeader extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 50,
-                backgroundImage: hasImage
-                    ? FileImage(File(profileImagePath!))
-                    : null,
+                backgroundImage:
+                    hasImage ? FileImage(File(profileImagePath!)) : null,
                 child: hasImage
                     ? null
                     : Text(
@@ -56,7 +57,10 @@ class ProfileHeader extends StatelessWidget {
                 Positioned(
                   right: -4,
                   bottom: -2,
-                  child: Material(color: Colors.transparent, child: badge!),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: badge!,
+                  ),
                 ),
             ],
           ),
@@ -64,19 +68,17 @@ class ProfileHeader extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           name,
-          style: Theme.of(
-            context,
-          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
         ),
-        if (username.trim().isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(
-            username,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+        const SizedBox(height: 3),
+        Text(
+          username,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
       ],
     );
   }

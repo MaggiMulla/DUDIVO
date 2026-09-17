@@ -16,10 +16,12 @@ class ProfileVisitorService {
   final Map<String, VisitorVisibility> _visibilityByProfile =
       <String, VisitorVisibility>{};
 
-  String _visitorId() => 'visitor_${DateTime.now().microsecondsSinceEpoch}';
+  String _visitorId() =>
+      'visitor_${DateTime.now().microsecondsSinceEpoch}';
 
   VisitorVisibility visibilityFor(String profileUserId) {
-    return _visibilityByProfile[profileUserId] ?? VisitorVisibility.premiumOnly;
+    return _visibilityByProfile[profileUserId] ??
+        VisitorVisibility.premiumOnly;
   }
 
   void updateVisibility({
@@ -46,7 +48,9 @@ class ProfileVisitorService {
     );
 
     // One current history entry per visitor. Revisiting refreshes timestamp.
-    visitors.removeWhere((visitor) => visitor.visitorUserId == visitorUserId);
+    visitors.removeWhere(
+      (visitor) => visitor.visitorUserId == visitorUserId,
+    );
 
     final record = ProfileVisitor(
       id: _visitorId(),
@@ -60,7 +64,9 @@ class ProfileVisitorService {
 
     visitors.add(record);
 
-    visitors.sort((a, b) => b.visitedAt.compareTo(a.visitedAt));
+    visitors.sort(
+      (a, b) => b.visitedAt.compareTo(a.visitedAt),
+    );
 
     return record;
   }
@@ -70,7 +76,9 @@ class ProfileVisitorService {
       _visitorsByProfile[profileUserId] ?? const <ProfileVisitor>[],
     );
 
-    visitors.sort((a, b) => b.visitedAt.compareTo(a.visitedAt));
+    visitors.sort(
+      (a, b) => b.visitedAt.compareTo(a.visitedAt),
+    );
 
     return List.unmodifiable(visitors);
   }

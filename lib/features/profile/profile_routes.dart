@@ -8,22 +8,28 @@ class ProfileRoutes {
 
   static const profile = '/profile';
 
-  static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
+  static Route<dynamic>? onGenerateRoute(
+    RouteSettings settings,
+  ) {
     if (settings.name == profile) {
       final arguments = settings.arguments;
 
       if (arguments is UserProfile) {
         return MaterialPageRoute(
-          builder: (_) =>
-              ProfilePage(editable: false, initialProfile: arguments),
+          builder: (_) => ProfilePage(
+            editable: false,
+            initialProfile: arguments,
+          ),
           settings: settings,
         );
       }
 
       if (arguments is String) {
         return MaterialPageRoute(
-          builder: (_) =>
-              ProfilePage(editable: false, profileUserId: arguments),
+          builder: (_) => ProfilePage(
+            editable: false,
+            profileUserId: arguments,
+          ),
           settings: settings,
         );
       }

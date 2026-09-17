@@ -1,13 +1,9 @@
-// ignore_for_file: use_null_aware_elements
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
-
-import '../../core/data/app_repository.dart';
-import '../../core/models/community_topic.dart';
 
 import '../../core/models/user_profile.dart';
 import '../../core/services/auth_service.dart';
@@ -16,6 +12,7 @@ import '../../core/services/profile_service.dart';
 import '../../core/services/visitor_service.dart';
 import '../settings/settings_page.dart';
 import 'widgets/dudivo_profile_badge.dart';
+import 'widgets/profile_header.dart';
 
 class ProfilePage extends StatefulWidget {
   final bool editable;
@@ -41,6 +38,7 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   final nameController = TextEditingController();
+  final usernameController = TextEditingController();
   final bioController = TextEditingController();
   final locationController = TextEditingController();
   final ageController = TextEditingController();
@@ -118,6 +116,7 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void dispose() {
     nameController.dispose();
+    usernameController.dispose();
     bioController.dispose();
     locationController.dispose();
     ageController.dispose();
@@ -195,6 +194,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _applyProfile(UserProfile value) {
     nameController.text = value.displayName;
+    usernameController.text = value.username ?? '';
     bioController.text = value.bio ?? '';
     locationController.text = value.location ?? '';
     ageController.text = value.age?.toString() ?? '';
@@ -452,6 +452,9 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final updated = current.copyWith(
         displayName: name,
+        username: usernameController.text.trim().isEmpty
+            ? null
+            : usernameController.text.trim(),
         bio: bioController.text.trim().isEmpty
             ? null
             : bioController.text.trim(),
@@ -513,6 +516,73 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Future<void> _copyProfileIdentity() async {
+    final current = profile;
+
+    if (current == null) {
+      return;
+    }
+
+    final username = current.username?.trim() ?? '';
+    final handle = username.isEmpty ? '' : '@${username.replaceFirst('@', '')}';
+
+    final identity = current.founder
+        ? 'Founder'
+        : current.premium
+        ? 'Premium'
+        : 'Member';
+
+    final lines = <String>[
+      current.displayName,
+      if (handle.isNotEmpty) handle,
+      'DUDIVO $identity',
+      if (current.profileCode.trim().isNotEmpty)
+        'DUDIVO Code: ${current.profileCode.trim()}',
+    ];
+
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+
+    if (!mounted) {
+      return;
+    }
+
+    HapticFeedback.selectionClick();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Profile identity copied'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _copyProfileCode() async {
+    final code = profile?.profileCode.trim() ?? '';
+
+    if (code.isEmpty) {
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: code));
+
+    if (!mounted) {
+      return;
+    }
+
+    HapticFeedback.selectionClick();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('DUDIVO Code copied'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   Future<void> _openSettings() async {
     await Navigator.of(
       context,
@@ -555,20 +625,17 @@ class _ProfilePageState extends State<ProfilePage> {
     }
 
     final theme = Theme.of(context);
+    final profileCode = current.profileCode.trim();
+
     final isOwnProfile = current.id == AuthService.instance.currentUser?.uid;
+
     final canEdit = widget.editable && isOwnProfile;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: const Text(
-          'Profile',
-          style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.3),
-        ),
+        title: Text(editing ? 'Edit profile' : 'Profile'),
         actions: [
-          if (canEdit && !editing)
+          if (!editing && canEdit)
             IconButton(
               tooltip: 'Edit profile',
               onPressed: () {
@@ -578,7 +645,13 @@ class _ProfilePageState extends State<ProfilePage> {
               },
               icon: const Icon(Icons.edit_outlined),
             ),
-          if (canEdit && !editing)
+          if (!editing && canEdit)
+            IconButton(
+              tooltip: 'Copy profile identity',
+              onPressed: _copyProfileIdentity,
+              icon: const Icon(Icons.copy_outlined),
+            ),
+          if (!editing && canEdit)
             IconButton(
               tooltip: 'Settings',
               onPressed: _openSettings,
@@ -598,165 +671,150 @@ class _ProfilePageState extends State<ProfilePage> {
                 onRefresh: load,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
                   children: [
-                    _ModernProfileHero(
-                      profile: current,
-                      editable: canEdit,
+                    ProfileHeader(
+                      name: current.displayName,
+                      username:
+                          current.username == null ||
+                              current.username!.trim().isEmpty
+                          ? '@dudivo'
+                          : '@${current.username!.replaceFirst('@', '')}',
                       profileImagePath: current.profileImagePath,
-                      onProfilePictureTap: canEdit
-                          ? _showProfilePictureOptions
-                          : null,
-                      badge: _profileBadge(current, size: 42),
+                      onLongPress: _copyProfileCode,
+                      badge: _profileBadge(current),
                     ),
-
-                    if ((current.bio ?? '').trim().isNotEmpty)
-                      _ModernProfileSection(
-                        title: 'About',
-                        icon: Icons.auto_awesome_outlined,
+                    const SizedBox(height: 18),
+                    if (FounderService.instance.isFounder(current)) ...[
+                      _buildFounderIdentityCard(current),
+                      const SizedBox(height: 16),
+                    ],
+                    _ProfileCodeCard(
+                      code: profileCode,
+                      onCopy: _copyProfileCode,
+                    ),
+                    const SizedBox(height: 16),
+                    _IdentityStats(
+                      rating: current.rating,
+                      badges: _resolvedBadges(current).length,
+                      echoCount: current.echoCount,
+                    ),
+                    const SizedBox(height: 16),
+                    _AvailabilityCard(
+                      online: current.isOnline,
+                      availableForCalls: current.availableForCalls,
+                    ),
+                    _buildVisitorsCard(current),
+                    const SizedBox(height: 16),
+                    if (current.founder) ...[
+                      const SizedBox(height: 16),
+                      const _FounderIdentityCard(),
+                    ],
+                    if (current.premium) ...[
+                      const SizedBox(height: 16),
+                      _PremiumIdentityCard(),
+                    ],
+                    if ((current.bio ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _SectionLabel(title: 'About'),
+                      const SizedBox(height: 10),
+                      _InfoCard(
                         child: Text(
-                          current.bio!.trim(),
+                          current.bio!,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            height: 1.55,
-                            fontWeight: FontWeight.w500,
+                            height: 1.45,
                           ),
                         ),
                       ),
-
-                    if ((current.bio ?? '').trim().isNotEmpty)
-                      const SizedBox(height: 14),
-
-                    if (current.interests.isNotEmpty)
-                      _ModernProfileSection(
+                    ],
+                    if (current.interests.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _SectionLabel(
                         title: 'Interests',
-                        icon: Icons.interests_outlined,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: current.interests
-                              .map(
-                                (item) =>
-                                    _ModernTag(icon: Icons.circle, label: item),
-                              )
-                              .toList(),
-                        ),
+                        trailing: '${current.interests.length}',
                       ),
-
-                    if (current.interests.isNotEmpty)
-                      const SizedBox(height: 14),
-
-                    if (current.languages.isNotEmpty ||
-                        (current.location ?? '').trim().isNotEmpty ||
-                        current.age != null)
-                      _ModernProfileSection(
-                        title: 'About me',
-                        icon: Icons.person_outline_rounded,
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: current.interests
+                            .map(
+                              (interest) => Chip(
+                                avatar: const Icon(
+                                  Icons.interests_outlined,
+                                  size: 17,
+                                ),
+                                label: Text(interest),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                    if (current.languages.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      _SectionLabel(title: 'Languages'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: current.languages
+                            .map(
+                              (language) => Chip(
+                                avatar: const Icon(
+                                  Icons.translate_rounded,
+                                  size: 17,
+                                ),
+                                label: Text(language),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                    if ((current.location ?? '').trim().isNotEmpty ||
+                        current.age != null) ...[
+                      const SizedBox(height: 24),
+                      _SectionLabel(title: 'Details'),
+                      const SizedBox(height: 10),
+                      _InfoCard(
                         child: Column(
                           children: [
-                            if (current.age != null)
-                              _ModernDetailTile(
-                                icon: Icons.cake_outlined,
-                                title: 'Age',
-                                value: '${current.age}',
-                              ),
                             if ((current.location ?? '').trim().isNotEmpty)
-                              _ModernDetailTile(
+                              _DetailRow(
                                 icon: Icons.location_on_outlined,
-                                title: 'Location',
-                                value: current.location!.trim(),
+                                label: current.location!,
                               ),
-                            if (current.languages.isNotEmpty)
-                              _ModernDetailTile(
-                                icon: Icons.translate_rounded,
-                                title: 'Languages',
-                                value: current.languages.join(' • '),
+                            if ((current.location ?? '').trim().isNotEmpty &&
+                                current.age != null)
+                              const Divider(height: 24),
+                            if (current.age != null)
+                              _DetailRow(
+                                icon: Icons.cake_outlined,
+                                label: '${current.age} years old',
                               ),
                           ],
                         ),
                       ),
-
-                    if (current.languages.isNotEmpty ||
-                        (current.location ?? '').trim().isNotEmpty ||
-                        current.age != null)
-                      const SizedBox(height: 14),
-
-                    _ModernProfileSection(
-                      title: 'Activity',
-                      icon: Icons.insights_outlined,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _ModernActivityTile(
-                              icon: Icons.forum_outlined,
-                              label: 'Posts',
-                              value:
-                                  '${AppRepository.instance.communityTopics.where((t) => t.creatorId == current.id).length}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _ModernActivityTile(
-                              icon: Icons.graphic_eq_rounded,
-                              label: 'Circles',
-                              value:
-                                  '${AppRepository.instance.communityTopics.where((t) => t.isCircle && t.creatorId == current.id).length}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _ModernActivityTile(
-                              icon: Icons.favorite_border_rounded,
-                              label: 'Favorites',
-                              value:
-                                  '${AppRepository.instance.favoriteTopics.length}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _ModernActivityTile(
-                              icon: Icons.person_add_alt_1_outlined,
-                              label: 'Echoes',
-                              value: '${current.echoCount}',
-                            ),
-                          ),
-                        ],
-                      ),
+                    ],
+                    const SizedBox(height: 24),
+                    _SectionLabel(
+                      title: 'Badges',
+                      trailing: '${_resolvedBadges(current).length}',
                     ),
-
-                    const SizedBox(height: 14),
-
-                    _ProfilePostsSection(profileId: current.id),
-
-                    const SizedBox(height: 14),
-
-                    if (_resolvedBadges(current).isNotEmpty)
-                      _UnlockedBadgesGrid(current),
-
-                    if (isOwnProfile) _PrivateInsightsCard(current),
-
-                    _buildVisitorsCard(current),
-
-                    if (current.founder) ...[
-                      const SizedBox(height: 14),
-                      _buildFounderIdentityCard(current),
-                    ],
-
-                    if (current.premium) ...[
-                      const SizedBox(height: 14),
-                      _PremiumIdentityCard(),
-                    ],
-
-                    const SizedBox(height: 18),
-
-                    if (canEdit)
+                    const SizedBox(height: 10),
+                    _BadgesCard(
+                      badges: _resolvedBadges(current),
+                      premium:
+                          current.premium ||
+                          FounderService.instance.isFounder(current),
+                    ),
+                    if (canEdit) ...[
+                      const SizedBox(height: 28),
                       OutlinedButton.icon(
                         onPressed: _openSettings,
                         icon: const Icon(Icons.settings_outlined),
-                        label: const Text('Profile settings'),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size.fromHeight(50),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
+                        label: const Text('Settings'),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -893,159 +951,172 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildEditor(BuildContext context, UserProfile current) {
-    final previewName = nameController.text.trim().isEmpty
-        ? current.displayName
-        : nameController.text.trim();
-
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 40),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
       children: [
-        _ModernEditorHero(
-          name: previewName,
-          profileImagePath: selectedProfileImagePath,
-          badge: _profileBadge(current, size: 38),
-          onTap: _showProfilePictureOptions,
-        ),
-
-        const SizedBox(height: 20),
-
-        _EditorSection(
-          title: 'Your identity',
-          child: Column(
+        Center(
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              TextField(
-                controller: nameController,
-                enabled: widget.editable && !saving,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'Display name',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
+              ProfileHeader(
+                name: nameController.text.trim().isEmpty
+                    ? current.displayName
+                    : nameController.text.trim(),
+                username: usernameController.text.trim().isEmpty
+                    ? '@dudivo'
+                    : '@${usernameController.text.replaceFirst('@', '')}',
+                profileImagePath: selectedProfileImagePath,
+                onTap: _showProfilePictureOptions,
+                badge: _profileBadge(current, size: 34),
+              ),
+              Positioned(
+                right: -4,
+                top: 68,
+                child: Material(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _showProfilePictureOptions,
+                    child: const Padding(
+                      padding: EdgeInsets.all(9),
+                      child: Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.white,
+                        size: 19,
+                      ),
+                    ),
                   ),
                 ),
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
+        const SizedBox(height: 24),
         _EditorSection(
-          title: 'Personal expression',
+          title: 'Identity',
+          child: Column(
+            children: [
+              TextField(
+                controller: nameController,
+                enabled: widget.editable,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Display name',
+                  prefixIcon: Icon(Icons.person_outline),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: usernameController,
+                enabled: widget.editable,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  labelText: 'Username',
+                  prefixIcon: Icon(Icons.alternate_email),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _ProfileCodeCard(
+                code: current.profileCode,
+                onCopy: _copyProfileCode,
+                compact: true,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        _EditorSection(
+          title: 'About you',
           child: Column(
             children: [
               TextField(
                 controller: bioController,
-                enabled: widget.editable && !saving,
-                maxLines: 5,
-                maxLength: 240,
-                decoration: InputDecoration(
+                enabled: widget.editable,
+                maxLines: 4,
+                maxLength: 160,
+                decoration: const InputDecoration(
                   labelText: 'Bio',
-                  hintText: 'Tell people something about you...',
                   alignLabelWithHint: true,
-                  prefixIcon: const Icon(Icons.edit_note_rounded),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  prefixIcon: Icon(Icons.edit_note_rounded),
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: ageController,
-                enabled: widget.editable && !saving,
+                enabled: widget.editable,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'Age',
-                  prefixIcon: const Icon(Icons.cake_outlined),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  prefixIcon: Icon(Icons.cake_outlined),
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: locationController,
-                enabled: widget.editable && !saving,
-                decoration: InputDecoration(
+                enabled: widget.editable,
+                decoration: const InputDecoration(
                   labelText: 'Location',
-                  prefixIcon: const Icon(Icons.location_on_outlined),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  prefixIcon: Icon(Icons.location_on_outlined),
+                  border: OutlineInputBorder(),
                 ),
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
+        const SizedBox(height: 18),
         _EditorSection(
-          title: 'Languages & interests',
+          title: 'Conversation preferences',
           child: Column(
             children: [
               TextField(
                 controller: languagesController,
-                enabled: widget.editable && !saving,
-                decoration: InputDecoration(
+                enabled: widget.editable,
+                decoration: const InputDecoration(
                   labelText: 'Languages',
                   hintText: 'English, Hindi, Bengali',
-                  prefixIcon: const Icon(Icons.translate_rounded),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  prefixIcon: Icon(Icons.translate_rounded),
+                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: interestsController,
-                enabled: widget.editable && !saving,
-                decoration: InputDecoration(
+                enabled: widget.editable,
+                decoration: const InputDecoration(
                   labelText: 'Interests',
                   hintText: 'Music, gaming, travel',
-                  prefixIcon: const Icon(Icons.interests_outlined),
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+                  prefixIcon: Icon(Icons.interests_outlined),
+                  border: OutlineInputBorder(),
                 ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text(
+                  'Available for voice calls',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text(
+                  'Allow people to discover you for voice conversations.',
+                ),
+                value: availableForCalls,
+                onChanged: widget.editable
+                    ? (value) {
+                        setState(() {
+                          availableForCalls = value;
+                        });
+                      }
+                    : null,
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        _EditorSection(
-          title: 'Voice availability',
-          child: SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-            title: const Text(
-              'Available for conversations',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: const Text(
-              'Let your profile show that you are open to voice conversations.',
-            ),
-            value: availableForCalls,
-            onChanged: widget.editable && !saving
-                ? (value) {
-                    setState(() {
-                      availableForCalls = value;
-                    });
-                  }
-                : null,
-          ),
-        ),
-
         const SizedBox(height: 24),
-
         FilledButton.icon(
           onPressed: saving ? null : save,
           icon: saving
@@ -1055,15 +1126,251 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.check_rounded),
-          label: Text(saving ? 'Saving...' : 'Save profile'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(17),
-            ),
+          label: Text(saving ? 'Saving...' : 'Save changes'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileCodeCard extends StatelessWidget {
+  final String code;
+  final VoidCallback onCopy;
+  final bool compact;
+
+  const _ProfileCodeCard({
+    required this.code,
+    required this.onCopy,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.primaryContainer,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onCopy,
+        onLongPress: onCopy,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: EdgeInsets.all(compact ? 14 : 18),
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 42 : 48,
+                height: compact ? 42 : 48,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.qr_code_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'DUDIVO Code',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      code.isEmpty ? 'Generating identity code...' : code,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy DUDIVO Code',
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _IdentityStats extends StatelessWidget {
+  final int rating;
+  final int badges;
+  final int echoCount;
+
+  const _IdentityStats({
+    required this.rating,
+    required this.badges,
+    required this.echoCount,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _StatCard(
+            icon: Icons.star_rounded,
+            value: rating > 0 ? '$rating' : 'New',
+            label: 'Rating',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.workspace_premium_rounded,
+            value: '$badges',
+            label: 'Badges',
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _StatCard(
+            icon: Icons.graphic_eq_rounded,
+            value: '$echoCount',
+            label: 'Echoes',
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+
+  const _StatCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+        child: Column(
+          children: [
+            Icon(icon, size: 20, color: scheme.primary),
+            const SizedBox(height: 7),
+            Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AvailabilityCard extends StatelessWidget {
+  final bool online;
+  final bool availableForCalls;
+
+  const _AvailabilityCard({
+    required this.online,
+    required this.availableForCalls,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: availableForCalls
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHighest,
+          child: Icon(
+            availableForCalls ? Icons.call_rounded : Icons.call_end_outlined,
+            color: availableForCalls ? scheme.primary : scheme.onSurfaceVariant,
+          ),
+        ),
+        title: Text(
+          availableForCalls
+              ? 'Available for conversations'
+              : 'Calls are paused',
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          online
+              ? 'You are currently online'
+              : 'Your availability updates when you return',
+        ),
+      ),
+    );
+  }
+}
+
+class _FounderIdentityCard extends StatelessWidget {
+  const _FounderIdentityCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Material(
+      color: scheme.tertiaryContainer,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: scheme.tertiary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.auto_awesome_rounded, color: scheme.onTertiary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DUDIVO Founder',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Recognised as part of the founding DUDIVO community.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onTertiaryContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.verified_rounded, color: scheme.tertiary),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1085,6 +1392,45 @@ class _PremiumIdentityCard extends StatelessWidget {
   }
 }
 
+class _BadgesCard extends StatelessWidget {
+  final List<String> badges;
+  final bool premium;
+
+  const _BadgesCard({required this.badges, required this.premium});
+
+  @override
+  Widget build(BuildContext context) {
+    final visibleBadges = <String>[if (premium) 'Premium', ...badges];
+
+    if (visibleBadges.isEmpty) {
+      return const _InfoCard(
+        child: Row(
+          children: [
+            Icon(Icons.workspace_premium_outlined),
+            SizedBox(width: 12),
+            Expanded(child: Text('Keep exploring DUDIVO to unlock badges.')),
+          ],
+        ),
+      );
+    }
+
+    return _InfoCard(
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: visibleBadges
+            .map(
+              (badge) => Chip(
+                avatar: const Icon(Icons.workspace_premium_rounded, size: 17),
+                label: Text(badge),
+              ),
+            )
+            .toList(),
+      ),
+    );
+  }
+}
+
 class _InfoCard extends StatelessWidget {
   final Widget child;
 
@@ -1095,6 +1441,55 @@ class _InfoCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(padding: const EdgeInsets.all(16), child: child),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String title;
+  final String? trailing;
+
+  const _SectionLabel({required this.title, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+          ),
+        ),
+        if (trailing != null)
+          Text(
+            trailing!,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _DetailRow({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 21, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 12),
+        Expanded(child: Text(label)),
+      ],
     );
   }
 }
@@ -1124,924 +1519,6 @@ class _EditorSection extends StatelessWidget {
             child,
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ModernProfileHero extends StatelessWidget {
-  final UserProfile profile;
-  final bool editable;
-  final String? profileImagePath;
-  final VoidCallback? onProfilePictureTap;
-  final Widget badge;
-
-  const _ModernProfileHero({
-    required this.profile,
-    required this.editable,
-    required this.profileImagePath,
-    required this.onProfilePictureTap,
-    required this.badge,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    final initial = profile.displayName.trim().isEmpty
-        ? 'D'
-        : profile.displayName.trim().characters.first.toUpperCase();
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            scheme.surfaceContainerHighest.withValues(alpha: .72),
-            scheme.primaryContainer.withValues(alpha: .28),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
-      ),
-      child: Row(
-        children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Material(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(32),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onProfilePictureTap,
-                  onLongPress: () {
-                    Clipboard.setData(ClipboardData(text: profile.profileCode));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Profile code copied: ${profile.profileCode}',
-                        ),
-                      ),
-                    );
-                  },
-                  child: SizedBox(
-                    width: 112,
-                    height: 112,
-                    child:
-                        profileImagePath != null &&
-                            profileImagePath!.trim().isNotEmpty
-                        ? Image.file(
-                            File(profileImagePath!),
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                _InitialAvatar(name: initial),
-                          )
-                        : _InitialAvatar(name: initial),
-                  ),
-                ),
-              ),
-              Positioned(bottom: -9, right: -7, child: badge),
-              Positioned(
-                bottom: -2,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    profile.profileCode,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              if (profile.isOnline)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: Container(
-                    width: 15,
-                    height: 15,
-                    decoration: BoxDecoration(
-                      color: Colors.green,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: scheme.surface, width: 3),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 18),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  profile.displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -.6,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  editable ? 'Your voice, your space.' : 'DUDIVO profile',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(
-                      profile.availableForCalls
-                          ? Icons.graphic_eq_rounded
-                          : Icons.graphic_eq_outlined,
-                      size: 17,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        profile.availableForCalls
-                            ? 'Open to conversations'
-                            : 'Not taking conversations',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernEditorHero extends StatelessWidget {
-  final String name;
-  final String? profileImagePath;
-  final Widget badge;
-  final VoidCallback onTap;
-
-  const _ModernEditorHero({
-    required this.name,
-    required this.profileImagePath,
-    required this.badge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final primary = theme.colorScheme.primary;
-
-    return Column(
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: 156,
-              height: 156,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: primary.withValues(alpha: 0.65),
-                  width: 4,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: primary.withValues(alpha: 0.20),
-                    blurRadius: 28,
-                  ),
-                ],
-              ),
-              padding: const EdgeInsets.all(4),
-              child: Material(
-                color: theme.colorScheme.surfaceContainerHighest,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onTap,
-                  child:
-                      profileImagePath != null &&
-                          profileImagePath!.trim().isNotEmpty
-                      ? Image.file(
-                          File(profileImagePath!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _InitialAvatar(name: name),
-                        )
-                      : _InitialAvatar(name: name),
-                ),
-              ),
-            ),
-            Positioned(
-              right: 0,
-              bottom: 6,
-              child: Material(
-                color: primary,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  onTap: onTap,
-                  customBorder: const CircleBorder(),
-                  child: const Padding(
-                    padding: EdgeInsets.all(10),
-                    child: Icon(
-                      Icons.auto_awesome_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(bottom: -8, child: badge),
-          ],
-        ),
-        const SizedBox(height: 22),
-        Text(
-          name,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          'Profile Studio is available from your photo',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InitialAvatar extends StatelessWidget {
-  final String name;
-
-  const _InitialAvatar({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final initial = name.trim().isEmpty
-        ? 'D'
-        : name.trim().characters.first.toUpperCase();
-
-    return Container(
-      color: theme.colorScheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Text(
-        initial,
-        style: theme.textTheme.displaySmall?.copyWith(
-          fontWeight: FontWeight.w900,
-          color: theme.colorScheme.onPrimaryContainer,
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfilePostsSection extends StatefulWidget {
-  final String profileId;
-
-  const _ProfilePostsSection({required this.profileId});
-
-  @override
-  State<_ProfilePostsSection> createState() => _ProfilePostsSectionState();
-}
-
-class _ProfilePostsSectionState extends State<_ProfilePostsSection> {
-  final repository = AppRepository.instance;
-
-  Future<void> _delete(CommunityTopic topic) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete post?'),
-        content: const Text('This removes the post and its comments.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
-
-    await repository.deleteCommunityTopic(topic.id);
-
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final posts = repository.communityTopics
-        .where((topic) => topic.creatorId == widget.profileId)
-        .toList();
-
-    final scheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: .42),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  Icons.forum_outlined,
-                  size: 19,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  'Your conversations',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Text(
-                '${posts.length}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: scheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (posts.isEmpty)
-            const Text(
-              'Your feed posts will appear here. '
-              'Start a conversation from Home.',
-            )
-          else
-            ...posts
-                .take(8)
-                .map(
-                  (topic) => Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: Material(
-                      color: scheme.surface,
-                      borderRadius: BorderRadius.circular(17),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(13, 11, 6, 11),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (topic.content.isNotEmpty)
-                                    Text(
-                                      topic.content,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    '${topic.comments} comments • '
-                                    '${topic.likes} likes',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            PopupMenuButton<String>(
-                              onSelected: (value) {
-                                if (value == 'delete') {
-                                  _delete(topic);
-                                }
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem<String>(
-                                  value: 'delete',
-                                  child: Text('Delete post'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernProfileSection extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Widget child;
-
-  const _ModernProfileSection({
-    required this.title,
-    required this.icon,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(
-          alpha: 0.48,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.38),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(icon, size: 19, color: theme.colorScheme.primary),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernDetailTile extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-
-  const _ModernDetailTile({
-    required this.icon,
-    required this.title,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: theme.colorScheme.primary),
-          const SizedBox(width: 12),
-          Text(
-            title,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernTag extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _ModernTag({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: theme.colorScheme.primary.withValues(alpha: 0.20),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 7, color: theme.colorScheme.primary),
-          const SizedBox(width: 7),
-          Text(
-            label,
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModernActivityTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _ModernActivityTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      children: [
-        Icon(icon, size: 21, color: theme.colorScheme.primary),
-        const SizedBox(height: 7),
-        Text(
-          value,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _UnlockedBadgesGrid extends StatelessWidget {
-  final UserProfile profile;
-  const _UnlockedBadgesGrid(this.profile);
-
-  @override
-  Widget build(BuildContext context) {
-    final badgeStrings = FounderService.instance.resolvedBadges(profile);
-    if (badgeStrings.isEmpty) return const SizedBox.shrink();
-
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              Icons.military_tech_outlined,
-              color: theme.colorScheme.primary,
-              size: 22,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              'Unlocked Badges',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              '${badgeStrings.length} earned',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 2.8,
-          ),
-          itemCount: badgeStrings.length,
-          itemBuilder: (context, index) {
-            final badge = badgeStrings[index];
-            return _BadgeCard(name: badge);
-          },
-        ),
-        const SizedBox(height: 20),
-      ],
-    );
-  }
-}
-
-class _BadgeCard extends StatelessWidget {
-  final String name;
-  const _BadgeCard({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    IconData icon = Icons.workspace_premium_outlined;
-    String desc = 'Earned badge';
-    Color color = theme.colorScheme.primary;
-
-    if (name.toLowerCase().contains('founder')) {
-      icon = Icons.workspace_premium_rounded;
-      desc = 'Early voice pioneer';
-      color = Colors.amber;
-    } else if (name.toLowerCase().contains('maestro')) {
-      icon = Icons.equalizer_rounded;
-      desc = 'Acoustic curator';
-      color = theme.colorScheme.secondary;
-    } else if (name.toLowerCase().contains('host')) {
-      icon = Icons.podcasts_rounded;
-      desc = 'Vibrant circles';
-      color = Colors.green;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  desc,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrivateInsightsCard extends StatelessWidget {
-  final UserProfile profile;
-  const _PrivateInsightsCard(this.profile);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.lock_outline_rounded,
-                  size: 16,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Private Voice Insights',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Visible only to you',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Confidential',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _InsightRow(
-            icon: Icons.favorite_rounded,
-            title: 'Appreciations',
-            value: '1,240',
-            color: scheme.tertiary,
-          ),
-          const SizedBox(height: 8),
-          _InsightRow(
-            icon: Icons.phone_in_talk_rounded,
-            title: 'Calls Hosted',
-            value: '42 sessions',
-            color: scheme.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InsightRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-  final Color color;
-
-  const _InsightRow({
-    required this.icon,
-    required this.title,
-    required this.value,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-            ),
-          ),
-          Text(
-            value,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: color,
-              fontSize: 14,
-            ),
-          ),
-        ],
       ),
     );
   }

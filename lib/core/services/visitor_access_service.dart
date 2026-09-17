@@ -6,11 +6,14 @@ import 'profile_visitor_service.dart';
 class VisitorAccessService {
   VisitorAccessService._();
 
-  static final VisitorAccessService instance = VisitorAccessService._();
+  static final VisitorAccessService instance =
+      VisitorAccessService._();
 
-  final ProfileVisitorService _visitors = ProfileVisitorService.instance;
+  final ProfileVisitorService _visitors =
+      ProfileVisitorService.instance;
 
-  final PremiumAccessService _premium = PremiumAccessService.instance;
+  final PremiumAccessService _premium =
+      PremiumAccessService.instance;
 
   bool canAccessVisitorHistory({
     required String profileUserId,

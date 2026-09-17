@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
@@ -19,7 +18,6 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
   final repository = AppRepository.instance;
   final controller = TextEditingController();
   final voice = VoiceNoteService.instance;
-  final focusNode = FocusNode();
 
   String? voicePath;
   bool recording = false;
@@ -28,6 +26,7 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
   bool get isPremium {
     final profile = repository.currentProfile;
     if (profile?.premium == true) return true;
+
     try {
       return PremiumAccessService.instance.hasPremium(
         AppRepository.currentUserId,
@@ -40,7 +39,6 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
   @override
   void dispose() {
     controller.dispose();
-    focusNode.dispose();
     super.dispose();
   }
 
@@ -55,9 +53,15 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     try {
       if (!recording) {
         await voice.startRecording();
-        if (mounted) setState(() => recording = true);
+
+        if (mounted) {
+          setState(() {
+            recording = true;
+          });
+        }
       } else {
         final path = await voice.stopRecording();
+
         if (mounted) {
           setState(() {
             recording = false;
@@ -67,7 +71,10 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => recording = false);
+        setState(() {
+          recording = false;
+        });
+
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text('Voice reply unavailable: $e')));
@@ -77,9 +84,14 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
 
   Future<void> addComment() async {
     final text = controller.text.trim();
-    if (text.isEmpty && voicePath == null) return;
 
-    setState(() => sending = true);
+    if (text.isEmpty && voicePath == null) {
+      return;
+    }
+
+    setState(() {
+      sending = true;
+    });
 
     await repository.addCommunityComment(
       topicId: widget.topic.id,
@@ -88,7 +100,6 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     );
 
     controller.clear();
-    focusNode.unfocus();
 
     if (mounted) {
       setState(() {
@@ -98,449 +109,146 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     }
   }
 
-  void _replyTo(String username) {
-    final mention = '@$username ';
-    controller.text = mention + controller.text;
-    focusNode.requestFocus();
-    controller.selection = TextSelection.fromPosition(
-      TextPosition(offset: controller.text.length),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final comments = repository.getCommentsForTopic(widget.topic.id);
-    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Conversation',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        titleSpacing: 0,
-      ),
-      body: SafeArea(
+      appBar: AppBar(title: const Text('Conversation')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              widget.topic.content.isEmpty
+                  ? widget.topic.title
+                  : widget.topic.content,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${repository.getUserName(widget.topic.creatorId)} · '
+              '${repository.timeAgo(widget.topic.createdAt)}',
+            ),
+            const SizedBox(height: 18),
+            Text(
+              'Comments (${comments.length})',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            const SizedBox(height: 8),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                children: [
-                  // Original Post
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: scheme.primaryContainer,
-                        backgroundImage:
-                            repository.getProfileImage(
-                                  widget.topic.creatorId,
-                                ) !=
-                                null
-                            ? FileImage(
-                                File(
-                                  repository.getProfileImage(
-                                    widget.topic.creatorId,
-                                  )!,
-                                ),
-                              )
-                            : null,
-                        child:
-                            repository.getProfileImage(
-                                  widget.topic.creatorId,
-                                ) ==
-                                null
-                            ? Icon(Icons.person_rounded, color: scheme.primary)
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+              child: comments.isEmpty
+                  ? const Center(child: Text('Be the first to respond.'))
+                  : ListView.separated(
+                      itemCount: comments.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final comment = comments[index];
+
+                        return Card(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  repository.getUserName(
-                                    widget.topic.creatorId,
-                                  ),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  repository.timeAgo(widget.topic.createdAt),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              widget.topic.content.isEmpty
-                                  ? widget.topic.title
-                                  : widget.topic.content,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                height: 1.4,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (widget.topic.voicePath != null) ...[
-                              const SizedBox(height: 12),
-                              _VoicePlayerBubble(
-                                path: widget.topic.voicePath!,
-                                onPlay: () =>
-                                    voice.play(widget.topic.voicePath!),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Divider(),
-                  ),
-                  Text(
-                    '${comments.length} Comments',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (comments.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(32),
-                      alignment: Alignment.center,
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.forum_outlined,
-                            size: 48,
-                            color: scheme.outline,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No replies yet',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Be the first to join the conversation.',
-                            style: TextStyle(color: scheme.onSurfaceVariant),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...comments.map((comment) {
-                      final isMine =
-                          comment.userId == AppRepository.currentUserId;
-                      final authorName = repository.getUserName(comment.userId);
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 20),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: scheme.surfaceContainerHighest,
-                              backgroundImage:
-                                  repository.getProfileImage(comment.userId) !=
-                                      null
-                                  ? FileImage(
-                                      File(
-                                        repository.getProfileImage(
-                                          comment.userId,
-                                        )!,
-                                      ),
-                                    )
-                                  : null,
-                              child:
-                                  repository.getProfileImage(comment.userId) ==
-                                      null
-                                  ? Icon(
-                                      Icons.person,
-                                      size: 20,
-                                      color: scheme.onSurfaceVariant,
-                                    )
-                                  : null,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        authorName,
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        repository.getUserName(comment.userId),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w800,
-                                          fontSize: 15,
                                         ),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        repository.timeAgo(comment.createdAt),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      if (isMine)
-                                        InkWell(
-                                          onTap: () async {
-                                            await repository
-                                                .deleteCommunityComment(
-                                                  comment.id,
-                                                );
-                                            if (mounted) setState(() {});
-                                          },
-                                          child: Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: scheme.error,
+                                    ),
+                                    if (comment.userId ==
+                                        AppRepository.currentUserId)
+                                      PopupMenuButton<String>(
+                                        onSelected: (value) async {
+                                          if (value != 'delete') {
+                                            return;
+                                          }
+
+                                          await repository
+                                              .deleteCommunityComment(
+                                                comment.id,
+                                              );
+
+                                          if (mounted) {
+                                            setState(() {});
+                                          }
+                                        },
+                                        itemBuilder: (_) => const [
+                                          PopupMenuItem<String>(
+                                            value: 'delete',
+                                            child: Text('Delete comment'),
                                           ),
-                                        ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  if (comment.text.isNotEmpty)
-                                    Text(
-                                      comment.text,
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        height: 1.35,
+                                        ],
                                       ),
-                                    ),
-                                  if (comment.voicePath != null) ...[
-                                    const SizedBox(height: 8),
-                                    _VoicePlayerBubble(
-                                      path: comment.voicePath!,
-                                      onPlay: () =>
-                                          voice.play(comment.voicePath!),
-                                    ),
                                   ],
+                                ),
+                                if (comment.text.isNotEmpty) ...[
+                                  const SizedBox(height: 5),
+                                  Text(comment.text),
+                                ],
+                                if (comment.voicePath != null) ...[
                                   const SizedBox(height: 8),
-                                  InkWell(
-                                    onTap: () => _replyTo(authorName),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 4,
-                                        horizontal: 2,
-                                      ),
-                                      child: Text(
-                                        'Reply',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: scheme.primary,
-                                        ),
-                                      ),
-                                    ),
+                                  OutlinedButton.icon(
+                                    onPressed: () =>
+                                        voice.play(comment.voicePath!),
+                                    icon: const Icon(Icons.play_arrow_rounded),
+                                    label: const Text('Listen to voice reply'),
                                   ),
                                 ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                color: scheme.surface,
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: 0.05),
-                    offset: const Offset(0, -4),
-                    blurRadius: 16,
-                  ),
-                ],
-              ),
-              padding: EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                MediaQuery.of(context).viewInsets.bottom + 12,
-              ),
-              child: Column(
-                children: [
-                  if (voicePath != null)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.graphic_eq_rounded, color: scheme.primary),
-                          const SizedBox(width: 12),
-                          const Expanded(
-                            child: Text(
-                              'Voice reply attached',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                              ],
                             ),
                           ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 20),
-                            onPressed: () => setState(() => voicePath = null),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          color: recording
-                              ? scheme.errorContainer
-                              : scheme.surfaceContainerHighest,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: sending ? null : toggleRecording,
-                          icon: Icon(
-                            recording
-                                ? Icons.stop_rounded
-                                : Icons.mic_none_rounded,
-                            color: recording
-                                ? scheme.onErrorContainer
-                                : scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerHighest.withValues(
-                              alpha: 0.5,
-                            ),
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: TextField(
-                            controller: controller,
-                            focusNode: focusNode,
-                            maxLines: 4,
-                            minLines: 1,
-                            textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(
-                              hintText: 'Add a comment...',
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: IconButton(
-                          onPressed: sending ? null : addComment,
-                          icon: sending
-                              ? SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    color: scheme.onPrimary,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  Icons.arrow_upward_rounded,
-                                  color: scheme.onPrimary,
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+            ),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Write a comment',
+                border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: sending ? null : toggleRecording,
+                  icon: Icon(
+                    recording ? Icons.stop_rounded : Icons.mic_none_rounded,
+                  ),
+                  label: Text(recording ? 'Stop' : 'Voice'),
+                ),
+                const SizedBox(width: 8),
+                if (voicePath != null)
+                  const Expanded(child: Text('Voice reply ready.', maxLines: 2))
+                else
+                  const Spacer(),
+                FilledButton(
+                  onPressed: sending ? null : addComment,
+                  child: const Text('Send'),
+                ),
+              ],
+            ),
+            if (!isPremium)
+              const Padding(
+                padding: EdgeInsets.only(top: 7),
+                child: Text(
+                  'Free users can read, write and listen. Premium is required only to post a voice reply.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _VoicePlayerBubble extends StatelessWidget {
-  final String path;
-  final VoidCallback onPlay;
-  const _VoicePlayerBubble({required this.path, required this.onPlay});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            onTap: onPlay,
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: scheme.primary,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.play_arrow_rounded,
-                size: 20,
-                color: scheme.onPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20),
-          Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20),
-          Icon(Icons.graphic_eq_rounded, color: scheme.primary, size: 20),
-          const SizedBox(width: 8),
-          const Text(
-            'Voice',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-          ),
-        ],
       ),
     );
   }

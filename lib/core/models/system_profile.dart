@@ -1,4 +1,6 @@
-enum SystemRole { system }
+enum SystemRole {
+  system,
+}
 
 class SystemProfile {
   final String id;

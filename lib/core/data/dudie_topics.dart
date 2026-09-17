@@ -1,47 +1,76 @@
 import '../models/dudie_topic.dart';
 
+
 class DudieTopics {
+
+
   static final List<DudieTopic> all = [
+
     DudieTopic(
+
       id: '1',
 
-      title: 'Daily Question',
+      title:
+          'Daily Question',
 
-      content: 'What is one thing that made you happy today?',
+      content:
+          'What is one thing that made you happy today?',
 
-      type: DudiePostType.topic,
+      type:
+          DudiePostType.topic,
 
-      createdAt: DateTime.now(),
+      createdAt:
+          DateTime.now(),
 
-      active: true,
+      active:
+          true,
+
     ),
 
+
     DudieTopic(
+
       id: '2',
 
-      title: 'Growth',
+      title:
+          'Growth',
 
-      content: 'What is a skill you want to learn?',
+      content:
+          'What is a skill you want to learn?',
 
-      type: DudiePostType.topic,
+      type:
+          DudiePostType.topic,
 
-      createdAt: DateTime.now(),
+      createdAt:
+          DateTime.now(),
 
-      active: true,
+      active:
+          true,
+
     ),
+
 
     DudieTopic(
+
       id: '3',
 
-      title: 'DUDIVO Community',
+      title:
+          'DUDIVO Community',
 
-      content: 'Respect everyone and keep conversations positive.',
+      content:
+          'Respect everyone and keep conversations positive.',
 
-      type: DudiePostType.guideline,
+      type:
+          DudiePostType.guideline,
 
-      createdAt: DateTime.now(),
+      createdAt:
+          DateTime.now(),
 
-      active: true,
+      active:
+          true,
+
     ),
+
   ];
+
 }

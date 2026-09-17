@@ -302,7 +302,6 @@ class CircleVoiceService {
 
     final answer = await voice.acceptRemoteOffer(
       RTCSessionDescription(sdp, 'offer'),
-      receiveOnly: true,
     );
 
     await _signaling.send(

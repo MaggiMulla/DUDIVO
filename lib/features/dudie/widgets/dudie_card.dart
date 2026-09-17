@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 class DudieCard extends StatelessWidget {
   final VoidCallback? onTap;
 
-  const DudieCard({super.key, this.onTap});
+  const DudieCard({
+    super.key,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -33,10 +36,16 @@ class DudieCard extends StatelessWidget {
                 height: 64,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: Colors.amber, width: 2),
+                  border: Border.all(
+                    color: Colors.amber,
+                    width: 2,
+                  ),
                 ),
                 alignment: Alignment.center,
-                child: const Text('🐥', style: TextStyle(fontSize: 36)),
+                child: const Text(
+                  '🐥',
+                  style: TextStyle(fontSize: 36),
+                ),
               ),
 
               const SizedBox(width: 14),
@@ -98,11 +107,17 @@ class DudieCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        const Icon(Icons.star, size: 16, color: Colors.amber),
+                        const Icon(
+                          Icons.star,
+                          size: 16,
+                          color: Colors.amber,
+                        ),
                         const SizedBox(width: 2),
                         const Text(
                           '5.0',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
                     ),
@@ -110,7 +125,10 @@ class DudieCard extends StatelessWidget {
                 ),
               ),
 
-              const Icon(Icons.arrow_forward_ios, size: 18),
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 18,
+              ),
             ],
           ),
         ),

@@ -1,1 +1,9 @@
-enum UserRole { user, moderator, staff }
+enum UserRole {
+
+  user,
+
+  moderator,
+
+  staff,
+
+}

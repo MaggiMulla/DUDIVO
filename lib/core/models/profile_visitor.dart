@@ -13,7 +13,10 @@ class ProfileVisitor {
     required this.visitedAt,
   });
 
-  ProfileVisitor copyWith({String? visitorName, DateTime? visitedAt}) {
+  ProfileVisitor copyWith({
+    String? visitorName,
+    DateTime? visitedAt,
+  }) {
     return ProfileVisitor(
       id: id,
       profileUserId: profileUserId,
@@ -24,4 +27,8 @@ class ProfileVisitor {
   }
 }
 
-enum VisitorVisibility { everyone, premiumOnly, hidden }
+enum VisitorVisibility {
+  everyone,
+  premiumOnly,
+  hidden,
+}
