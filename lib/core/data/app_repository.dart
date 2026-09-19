@@ -65,6 +65,9 @@ class AppRepository {
 
   final Map<String, String> _spotlightCircles = <String, String>{};
 
+  final Set<String> _hiddenCommunityTopics = <String>{};
+  final Set<String> _mutedCommunityTopics = <String>{};
+
   List<VoiceRoom> get liveRoomsSnapshot => VoiceRoomService.instance.liveRooms;
 
   Stream<List<VoiceRoom>> get voiceRoomsStream =>
@@ -153,6 +156,7 @@ class AppRepository {
     _loadCommunityComments();
     _loadCommunityReactions();
     _loadSpotlightCircles();
+    _loadCommunityVisibility();
     await _loadDudieMessages();
     await createDudieConversation();
   }
@@ -223,6 +227,7 @@ class AppRepository {
           circleId: value['circleId']?.toString(),
           isSpotlight: value['isSpotlight'] == true,
           promotedBy: value['promotedBy']?.toString(),
+          commentsDisabled: value['commentsDisabled'] == true,
         ),
       );
     }
@@ -251,6 +256,7 @@ class AppRepository {
           createdAt:
               DateTime.tryParse('${value['createdAt']}') ?? DateTime.now(),
           voicePath: value['voicePath']?.toString(),
+          parentId: value['parentId']?.toString(),
         ),
       );
     }
@@ -268,9 +274,34 @@ class AppRepository {
           topicId: r['topicId'],
           userId: r['userId'],
           reaction: r['reaction'],
+          commentId: r['commentId']?.toString(),
         ),
       );
     }
+  }
+
+  void _loadCommunityVisibility() {
+    _hiddenCommunityTopics
+      ..clear()
+      ..addAll(
+        List<String>.from(
+          _box.get('hiddenCommunityTopics', defaultValue: const <dynamic>[]),
+        ),
+      );
+
+    _mutedCommunityTopics
+      ..clear()
+      ..addAll(
+        List<String>.from(
+          _box.get('mutedCommunityTopics', defaultValue: const <dynamic>[]),
+        ),
+      );
+  }
+
+  Future<void> _saveCommunityVisibility() async {
+    await _box.put('hiddenCommunityTopics', _hiddenCommunityTopics.toList());
+
+    await _box.put('mutedCommunityTopics', _mutedCommunityTopics.toList());
   }
 
   void _loadSpotlightCircles() {
@@ -891,8 +922,9 @@ class AppRepository {
     await saveProfileSettings();
   }
 
-  List<CommunityTopic> get communityTopics =>
-      List.unmodifiable(_communityTopics);
+  List<CommunityTopic> get communityTopics => List.unmodifiable(
+    _communityTopics.where((topic) => !isCommunityTopicHidden(topic.id)),
+  );
 
   Future<void> _saveCommunity() async {
     await _box.put(
@@ -912,6 +944,7 @@ class AppRepository {
               'circleId': t.circleId,
               'isSpotlight': t.isSpotlight,
               'promotedBy': t.promotedBy,
+              'commentsDisabled': t.commentsDisabled,
             },
           )
           .toList(),
@@ -971,6 +1004,7 @@ class AppRepository {
     required String topicId,
     required String text,
     String? voicePath,
+    String? parentId,
   }) async {
     final comment = CommunityComment(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -979,6 +1013,7 @@ class AppRepository {
       text: text.trim(),
       createdAt: DateTime.now(),
       voicePath: voicePath,
+      parentId: parentId,
     );
 
     _communityComments.add(comment);
@@ -1063,6 +1098,7 @@ class AppRepository {
               'topicId': r.topicId,
               'userId': r.userId,
               'reaction': r.reaction,
+              'commentId': r.commentId,
             },
           )
           .toList(),
@@ -1073,11 +1109,20 @@ class AppRepository {
     required String topicId,
     required String reaction,
   }) async {
+    await toggleCommentOrTopicReaction(topicId: topicId, reaction: reaction);
+  }
+
+  Future<void> toggleCommentOrTopicReaction({
+    required String topicId,
+    required String reaction,
+    String? commentId,
+  }) async {
     final existing = _communityReactions.where(
       (item) =>
           item.topicId == topicId &&
           item.userId == currentUserId &&
-          item.reaction == reaction,
+          item.reaction == reaction &&
+          item.commentId == commentId,
     );
 
     if (existing.isNotEmpty) {
@@ -1089,26 +1134,198 @@ class AppRepository {
           topicId: topicId,
           userId: currentUserId,
           reaction: reaction,
+          commentId: commentId,
         ),
       );
     }
 
-    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+    if (commentId == null) {
+      final index = _communityTopics.indexWhere((item) => item.id == topicId);
 
-    if (index >= 0) {
-      _communityTopics[index] = _communityTopics[index].copyWith(
-        likes: getReactionCount(topicId, '❤️'),
-      );
-      await _saveCommunity();
+      if (index >= 0) {
+        _communityTopics[index] = _communityTopics[index].copyWith(
+          likes: getReactionCount(topicId, reaction),
+        );
+
+        await _saveCommunity();
+      }
     }
 
     await _saveCommunityReactions();
   }
 
-  int getReactionCount(String topicId, String reaction) {
+  int getReactionCount(String topicId, String reaction, {String? commentId}) {
     return _communityReactions
-        .where((item) => item.topicId == topicId && item.reaction == reaction)
+        .where(
+          (item) =>
+              item.topicId == topicId &&
+              item.reaction == reaction &&
+              item.commentId == commentId,
+        )
         .length;
+  }
+
+  /// All unique reaction types used on a topic.
+  ///
+  /// There is intentionally no four-type limit here. The Home feed only
+  /// limits the compact visual presentation.
+  List<String> getCommunityReactionTypes(String topicId) {
+    final types = <String>{};
+
+    for (final item in _communityReactions) {
+      if (item.topicId == topicId &&
+          item.commentId == null &&
+          item.reaction.trim().isNotEmpty) {
+        types.add(item.reaction);
+      }
+    }
+
+    final result = types.toList();
+
+    // Most-used reaction types appear first in the compact feed.
+    result.sort((a, b) {
+      final countDifference = getReactionCount(
+        topicId,
+        b,
+      ).compareTo(getReactionCount(topicId, a));
+
+      if (countDifference != 0) {
+        return countDifference;
+      }
+
+      return a.compareTo(b);
+    });
+
+    return result;
+  }
+
+  /// All users who used one particular reaction on a topic.
+  List<CommunityReaction> getCommunityReactionsForType(
+    String topicId,
+    String reaction,
+  ) {
+    return _communityReactions
+        .where(
+          (item) =>
+              item.topicId == topicId &&
+              item.commentId == null &&
+              item.reaction == reaction,
+        )
+        .toList();
+  }
+
+  /// All topic reactions, with every individual user's reaction preserved.
+  List<CommunityReaction> getCommunityReactionsForTopic(String topicId) {
+    return _communityReactions
+        .where((item) => item.topicId == topicId && item.commentId == null)
+        .toList();
+  }
+
+  /// The reaction currently selected by the signed-in user.
+  String? getCurrentCommunityReaction(String topicId) {
+    for (final item in _communityReactions) {
+      if (item.topicId == topicId &&
+          item.commentId == null &&
+          item.userId == currentUserId) {
+        return item.reaction;
+      }
+    }
+
+    return null;
+  }
+
+  /// Selects a reaction.
+  ///
+  /// A user has one active reaction per topic. Selecting another emoji
+  /// replaces the previous one. Selecting the same emoji again removes it.
+  Future<void> setCommunityReaction({
+    required String topicId,
+    required String reaction,
+  }) async {
+    final value = reaction.trim();
+
+    if (value.isEmpty) {
+      return;
+    }
+
+    final existing = _communityReactions
+        .where(
+          (item) =>
+              item.topicId == topicId &&
+              item.commentId == null &&
+              item.userId == currentUserId,
+        )
+        .toList();
+
+    final same = existing.where((item) => item.reaction == value).toList();
+
+    if (same.isNotEmpty) {
+      _communityReactions.remove(same.first);
+    } else {
+      _communityReactions.removeWhere(
+        (item) =>
+            item.topicId == topicId &&
+            item.commentId == null &&
+            item.userId == currentUserId,
+      );
+
+      _communityReactions.add(
+        CommunityReaction(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          topicId: topicId,
+          userId: currentUserId,
+          reaction: value,
+          commentId: null,
+        ),
+      );
+    }
+
+    await _saveCommunityReactions();
+  }
+
+  bool hasCommunityReaction(
+    String topicId,
+    String reaction, {
+    String? commentId,
+  }) {
+    return _communityReactions.any(
+      (item) =>
+          item.topicId == topicId &&
+          item.userId == currentUserId &&
+          item.reaction == reaction &&
+          item.commentId == commentId,
+    );
+  }
+
+  Future<void> setCommunityCommentRestriction(
+    String topicId,
+    bool disabled,
+  ) async {
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index < 0) return;
+    if (_communityTopics[index].creatorId != currentUserId) return;
+
+    _communityTopics[index] = _communityTopics[index].copyWith(
+      commentsDisabled: disabled,
+    );
+
+    await _saveCommunity();
+  }
+
+  Future<void> hideCommunityTopic(String topicId) async {
+    _hiddenCommunityTopics.add(topicId);
+    await _saveCommunityVisibility();
+  }
+
+  Future<void> muteCommunityTopic(String topicId) async {
+    _mutedCommunityTopics.add(topicId);
+    await _saveCommunityVisibility();
+  }
+
+  bool isCommunityTopicHidden(String topicId) {
+    return _hiddenCommunityTopics.contains(topicId) ||
+        _mutedCommunityTopics.contains(topicId);
   }
 
   bool isCircleSpotlighted(String roomId) =>
@@ -2162,6 +2379,24 @@ Keep making DUDIVO a better place!
 
   int get blockedCount {
     return blockedUsers.length;
+  }
+
+  void blockUser(String userId) {
+    final id = userId.trim();
+
+    if (id.isEmpty || id == currentUserId) {
+      return;
+    }
+
+    final blocked = List<String>.from(
+      _box.get('blockedUsers', defaultValue: const <dynamic>[]),
+    );
+
+    if (!blocked.contains(id)) {
+      blocked.add(id);
+    }
+
+    _box.put('blockedUsers', blocked);
   }
 
   Future<void> reportUser(String userId, String reason) async {

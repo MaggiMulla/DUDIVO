@@ -1,15 +1,22 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
 import '../../core/services/voice_room_service.dart';
 import '../../core/models/community_topic.dart';
+import '../../core/models/user_profile.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/premium_access_service.dart';
 import '../../core/services/pulse_service.dart';
 import '../../core/services/voice_note_service.dart';
 import '../chat/chat_page.dart';
+import '../profile/profile_navigation.dart';
+import '../../core/services/profile_service.dart';
+import '../../core/services/safety_service.dart';
 import '../community/community_topic_page.dart';
 import '../dudie/dudie_page.dart';
 import '../rooms/voice_room_page.dart';
@@ -338,80 +345,245 @@ class _HomePageState extends State<HomePage> {
     setState(() {});
   }
 
-  void _postMenu(CommunityTopic topic) {
+  Future<void> _postMenu(CommunityTopic topic) async {
     final own = topic.creatorId == AppRepository.currentUserId;
 
-    showModalBottomSheet<void>(
+    final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: own
-                ? [
-                    _menuTile(
-                      Icons.link_rounded,
-                      'Copy post link',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(Icons.edit_rounded, 'Edit post', () {
-                      Navigator.pop(sheetContext);
-                      _editPost(topic);
-                    }),
-                    _menuTile(Icons.delete_outline_rounded, 'Delete post', () {
-                      Navigator.pop(sheetContext);
-                      _deletePost(topic);
-                    }),
-                    _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
-                      Navigator.pop(sheetContext);
-                      _promotePost(topic);
-                    }),
-                    _menuTile(
-                      Icons.content_copy_rounded,
-                      'Copy text',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                  ]
-                : [
-                    _menuTile(
-                      Icons.flag_outlined,
-                      'Report post',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(
-                      Icons.block_rounded,
-                      'Block user',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(Icons.auto_awesome_rounded, 'Promote', () {
-                      Navigator.pop(sheetContext);
-                      _promotePost(topic);
-                    }),
-                    _menuTile(
-                      Icons.remove_circle_outline_rounded,
-                      'Not interested',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(
-                      Icons.link_rounded,
-                      'Copy post link',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                    _menuTile(
-                      Icons.person_outline_rounded,
-                      'Copy user profile link',
-                      () => Navigator.pop(sheetContext),
-                    ),
-                  ],
+        final items = own
+            ? const [
+                ['edit', 'Edit Post'],
+                ['delete', 'Delete post'],
+                ['promote', 'Promote'],
+                ['copy_post', 'Copy post link'],
+                ['copy_profile', 'Copy user profile link'],
+                ['copy_text', 'Copy text'],
+                ['mute', 'Mute post'],
+                ['restrict', 'Set comment restriction'],
+              ]
+            : const [
+                ['copy_post', 'Copy post link'],
+                ['copy_profile', 'Copy user profile link'],
+                ['report', 'Report post'],
+                ['block', 'Block user'],
+                ['promote', 'Promote'],
+                ['not_interested', 'Not interested'],
+                ['mute_user', 'Mute user'],
+                ['copy_text', 'Copy text'],
+                ['mute', 'Mute post'],
+              ];
+
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * .82,
+          ),
+          child: ListView.separated(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const Divider(height: 1),
+            itemBuilder: (_, index) {
+              final item = items[index];
+
+              return ListTile(
+                leading: Icon(_postMenuIcon(item[0])),
+                title: Text(item[1]),
+                onTap: () => Navigator.pop(sheetContext, item[0]),
+              );
+            },
           ),
         );
       },
     );
+
+    if (!mounted || action == null) {
+      return;
+    }
+
+    switch (action) {
+      case 'edit':
+        await _editPost(topic);
+        break;
+
+      case 'delete':
+        await _deletePost(topic);
+        break;
+
+      case 'promote':
+        await _promotePost(topic);
+        break;
+
+      case 'copy_post':
+        await _copyText('DUDIVO post: ${topic.id}', 'Post link copied.');
+        break;
+
+      case 'copy_profile':
+        await _copyText(
+          'DUDIVO profile: ${topic.creatorId}',
+          'Profile link copied.',
+        );
+        break;
+
+      case 'copy_text':
+        await _copyText(topic.content, 'Post text copied.');
+        break;
+
+      case 'mute':
+        await repository.muteCommunityTopic(topic.id);
+
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+
+      case 'not_interested':
+        await repository.hideCommunityTopic(topic.id);
+
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+
+      case 'mute_user':
+        final currentTopics = List<CommunityTopic>.from(
+          repository.communityTopics,
+        );
+
+        for (final item in currentTopics) {
+          if (item.creatorId == topic.creatorId) {
+            await repository.muteCommunityTopic(item.id);
+          }
+        }
+
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+
+      case 'block':
+        repository.blockUser(topic.creatorId);
+        await repository.hideCommunityTopic(topic.id);
+
+        if (mounted) {
+          setState(() {});
+        }
+        break;
+
+      case 'report':
+        await _reportPost(topic);
+        break;
+
+      case 'restrict':
+        await _setCommentRestriction(topic);
+        break;
+    }
   }
 
-  ListTile _menuTile(IconData icon, String title, VoidCallback onTap) {
-    return ListTile(leading: Icon(icon), title: Text(title), onTap: onTap);
+  IconData _postMenuIcon(String key) {
+    switch (key) {
+      case 'edit':
+        return Icons.edit_rounded;
+      case 'delete':
+        return Icons.delete_outline_rounded;
+      case 'promote':
+        return Icons.auto_awesome_rounded;
+      case 'copy_post':
+        return Icons.link_rounded;
+      case 'copy_profile':
+        return Icons.person_outline_rounded;
+      case 'copy_text':
+        return Icons.content_copy_rounded;
+      case 'report':
+        return Icons.flag_outlined;
+      case 'block':
+        return Icons.block_rounded;
+      case 'not_interested':
+        return Icons.remove_circle_outline_rounded;
+      case 'mute_user':
+        return Icons.volume_off_outlined;
+      case 'mute':
+        return Icons.notifications_off_outlined;
+      case 'restrict':
+        return Icons.comments_disabled_outlined;
+      default:
+        return Icons.more_horiz_rounded;
+    }
+  }
+
+  Future<void> _copyText(String value, String message) async {
+    if (value.trim().isEmpty) {
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: value));
+
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _reportPost(CommunityTopic topic) async {
+    final reasons = SafetyService.reportReasons;
+
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Report post'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: reasons.length,
+              itemBuilder: (_, index) {
+                return ListTile(
+                  title: Text(reasons[index]),
+                  onTap: () => Navigator.pop(dialogContext, reasons[index]),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted || reason == null) {
+      return;
+    }
+
+    await repository.reportUser(topic.creatorId, reason);
+
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Report submitted.')));
+    }
+  }
+
+  Future<void> _setCommentRestriction(CommunityTopic topic) async {
+    final disabled = !topic.commentsDisabled;
+
+    await repository.setCommunityCommentRestriction(topic.id, disabled);
+
+    if (mounted) {
+      setState(() {});
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            disabled
+                ? 'Comments are now restricted.'
+                : 'Comments are open again.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _editPost(CommunityTopic topic) async {
@@ -820,9 +992,13 @@ class _HomePageState extends State<HomePage> {
                     ),
                     child: Row(
                       children: [
-                        const CircleAvatar(
+                        _FeedAvatar(
+                          userId: AppRepository.currentUserId,
                           radius: 20,
-                          child: Icon(Icons.person_outline_rounded),
+                          onTap: () => ProfileNavigation.open(
+                            context,
+                            AppRepository.currentUserId,
+                          ),
                         ),
                         const SizedBox(width: 12),
                         const Expanded(
@@ -930,6 +1106,329 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
+class _ReactionSummary extends StatelessWidget {
+  final String topicId;
+  final AppRepository repository;
+  final VoidCallback onChanged;
+
+  const _ReactionSummary({
+    required this.topicId,
+    required this.repository,
+    required this.onChanged,
+  });
+
+  static const List<String> _pickerReactions = [
+    '❤️',
+    '😂',
+    '👍',
+    '🔥',
+    '🎉',
+    '😍',
+    '👏',
+    '🤔',
+    '😮',
+    '😢',
+    '😡',
+    '🤝',
+  ];
+
+  Future<void> _toggleDefault(BuildContext context) async {
+    final current = repository.getCurrentCommunityReaction(topicId);
+
+    await repository.setCommunityReaction(
+      topicId: topicId,
+      reaction: current ?? '❤️',
+    );
+
+    onChanged();
+  }
+
+  Future<void> _showPicker(BuildContext context) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final reaction in _pickerReactions)
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () async {
+                        Navigator.of(sheetContext).pop();
+
+                        await repository.setCommunityReaction(
+                          topicId: topicId,
+                          reaction: reaction,
+                        );
+
+                        onChanged();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Text(
+                          reaction,
+                          style: const TextStyle(fontSize: 29),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showReactionUsers(BuildContext context, String reaction) async {
+    final users = repository.getCommunityReactionsForType(topicId, reaction);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .72,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Row(
+                    children: [
+                      Text(reaction, style: const TextStyle(fontSize: 28)),
+                      const SizedBox(width: 10),
+                      Text(
+                        '${users.length}',
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: users.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(28),
+                          child: Text('No reactions yet.'),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: users.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, index) {
+                            final item = users[index];
+
+                            return ListTile(
+                              leading: _FeedAvatar(
+                                userId: item.userId,
+                                radius: 21,
+                                onTap: () {
+                                  Navigator.of(sheetContext).pop();
+                                  ProfileNavigation.open(context, item.userId);
+                                },
+                                onLongPress: () {},
+                              ),
+                              title: Text(
+                                repository.getUserName(item.userId),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              trailing: Text(
+                                reaction,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                ProfileNavigation.open(context, item.userId);
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showAll(BuildContext context) async {
+    final types = repository.getCommunityReactionTypes(topicId);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * .78,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Reactions',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: types.isEmpty
+                      ? const Padding(
+                          padding: EdgeInsets.all(28),
+                          child: Text('No reactions yet.'),
+                        )
+                      : ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: types.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, index) {
+                            final reaction = types[index];
+                            final count = repository.getReactionCount(
+                              topicId,
+                              reaction,
+                            );
+
+                            return ListTile(
+                              leading: Text(
+                                reaction,
+                                style: const TextStyle(fontSize: 27),
+                              ),
+                              title: Text(
+                                '$count ${count == 1 ? 'reaction' : 'reactions'}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.of(sheetContext).pop();
+                                _showReactionUsers(context, reaction);
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final types = repository.getCommunityReactionTypes(topicId);
+    final visible = types.take(4).toList();
+    final hiddenCount = types.length > 4 ? types.length - 4 : 0;
+    final current = repository.getCurrentCommunityReaction(topicId);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTap: () => _toggleDefault(context),
+          onLongPress: () => _showPicker(context),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(current ?? '♡', style: const TextStyle(fontSize: 22)),
+                Text(
+                  current == null
+                      ? 'React'
+                      : '${repository.getReactionCount(topicId, current)}',
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (visible.isNotEmpty) const SizedBox(width: 5),
+        if (visible.isNotEmpty)
+          GestureDetector(
+            onTap: () => _showAll(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final reaction in visible)
+                  GestureDetector(
+                    onLongPress: () => _showReactionUsers(context, reaction),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 1,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(reaction, style: const TextStyle(fontSize: 19)),
+                          Text(
+                            '${repository.getReactionCount(topicId, reaction)}',
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (hiddenCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 5),
+                    child: Text(
+                      '+$hiddenCount',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _FeedPostCard extends StatelessWidget {
   final CommunityTopic topic;
   final AppRepository repository;
@@ -954,6 +1453,8 @@ class _FeedPostCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final spotlight = topic.isSpotlight;
 
+    final comments = repository.getCommentsForTopic(topic.id).length;
+
     final card = Material(
       color: scheme.surface,
       borderRadius: BorderRadius.circular(20),
@@ -961,78 +1462,60 @@ class _FeedPostCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const CircleAvatar(
-                    radius: 21,
-                    child: Icon(Icons.person_rounded),
+                  _FeedAvatar(
+                    userId: topic.creatorId,
+                    radius: 22,
+                    onTap: () =>
+                        ProfileNavigation.open(context, topic.creatorId),
+                    onLongPress: () =>
+                        _copyProfileCode(context, topic.creatorId, repository),
                   ),
                   const SizedBox(width: 11),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          repository.getUserName(topic.creatorId),
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                        Text(
-                          repository.timeAgo(topic.createdAt),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (spotlight)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    child: GestureDetector(
+                      onTap: () =>
+                          ProfileNavigation.open(context, topic.creatorId),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 14,
-                            color: scheme.primary,
-                          ),
-                          const SizedBox(width: 4),
                           Text(
-                            'DUDIVO Spotlight',
+                            repository.getUserName(topic.creatorId),
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            repository.timeAgo(topic.createdAt),
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              color: scheme.primary,
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
                     ),
+                  ),
+                  if (spotlight) const _SpotlightBadge(),
                   IconButton(
                     onPressed: onMenu,
+                    tooltip: 'Post options',
                     icon: const Icon(Icons.more_horiz_rounded),
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               if (topic.content.isNotEmpty)
                 Text(
                   topic.content,
                   style: const TextStyle(
                     fontSize: 16,
-                    height: 1.35,
+                    height: 1.4,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1043,24 +1526,30 @@ class _FeedPostCard extends StatelessWidget {
                   onPlay: () => onPlayVoice(topic.voicePath!),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  InkWell(
-                    onTap: onLike,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Text(
-                        '♡ ${repository.getReactionCount(topic.id, '❤️')}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                  Expanded(
+                    child: _ReactionSummary(
+                      topicId: topic.id,
+                      repository: repository,
+                      onChanged: onLike,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 19,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
                   Text(
-                    '· ${repository.getCommentsForTopic(topic.id).length} comments',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+                    '$comments',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const Spacer(),
                   if (repository.canTalkTo(topic.creatorId))
@@ -1083,19 +1572,133 @@ class _FeedPostCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: scheme.primary.withValues(alpha: .42),
-            blurRadius: 22,
-            spreadRadius: 2,
-          ),
-        ],
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: .75),
-          width: 1.5,
-        ),
+        border: Border.all(color: scheme.primary.withValues(alpha: .45)),
       ),
       child: card,
+    );
+  }
+
+  static Future<void> _copyProfileCode(
+    BuildContext context,
+    String userId,
+    AppRepository repository,
+  ) async {
+    final person = repository.personForUserId(userId);
+
+    final profile = repository.getUserProfile(userId);
+
+    final code = profile?.profileCode.isNotEmpty == true
+        ? profile!.profileCode
+        : person?.profileCode ?? '';
+
+    if (code.isEmpty) {
+      return;
+    }
+
+    await Clipboard.setData(ClipboardData(text: code));
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('DUDIVO Code copied.')));
+    }
+  }
+}
+
+class _SpotlightBadge extends StatelessWidget {
+  const _SpotlightBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.auto_awesome_rounded, size: 14, color: scheme.primary),
+          const SizedBox(width: 4),
+          Text(
+            'DUDIVO Spotlight',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              color: scheme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedAvatar extends StatelessWidget {
+  final String userId;
+  final double radius;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  const _FeedAvatar({
+    required this.userId,
+    required this.radius,
+    this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<UserProfile?>(
+      future: ProfileService.instance.getProfile(userId),
+      builder: (context, snapshot) {
+        final profile =
+            snapshot.data ?? AppRepository.instance.getUserProfile(userId);
+
+        final path = profile?.profileImagePath ?? profile?.avatarUrl;
+
+        ImageProvider? image;
+
+        if (path != null && path.trim().isNotEmpty) {
+          final value = path.trim();
+
+          if (value.startsWith('http://') || value.startsWith('https://')) {
+            image = NetworkImage(value);
+          } else {
+            final file = File(value);
+
+            if (file.existsSync()) {
+              image = FileImage(file);
+            }
+          }
+        }
+
+        final name =
+            (profile?.name ?? AppRepository.instance.getUserName(userId))
+                .trim();
+
+        return GestureDetector(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: CircleAvatar(
+            radius: radius,
+            backgroundImage: image,
+            child: image == null
+                ? Text(
+                    name.isEmpty ? '?' : name[0].toUpperCase(),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: radius * .72,
+                    ),
+                  )
+                : null,
+          ),
+        );
+      },
     );
   }
 }
