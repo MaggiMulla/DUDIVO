@@ -4,9 +4,11 @@ class CommunityComment {
   final String userId;
   final String text;
   final DateTime createdAt;
-
-  /// Optional Premium-created voice reply.
   final String? voicePath;
+
+  /// Null for a top-level comment.
+  /// Contains the parent comment ID for a reply.
+  final String? parentId;
 
   const CommunityComment({
     required this.id,
@@ -15,5 +17,6 @@ class CommunityComment {
     required this.text,
     required this.createdAt,
     this.voicePath,
+    this.parentId,
   });
 }

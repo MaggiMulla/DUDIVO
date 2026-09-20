@@ -6,19 +6,12 @@ class CommunityTopic {
   final DateTime createdAt;
   final int likes;
   final int comments;
-
-  /// Local Android path for an optional voice note.
-  /// The note can be listened to by everyone, but only Premium users
-  /// can create one.
   final String? voicePath;
-
-  /// True when this feed item represents a Circle.
   final bool isCircle;
   final String? circleId;
-
-  /// Coin-funded DUDIVO Spotlight state.
   final bool isSpotlight;
   final String? promotedBy;
+  final bool commentsDisabled;
 
   const CommunityTopic({
     required this.id,
@@ -33,6 +26,7 @@ class CommunityTopic {
     this.circleId,
     this.isSpotlight = false,
     this.promotedBy,
+    this.commentsDisabled = false,
   });
 
   CommunityTopic copyWith({
@@ -48,6 +42,7 @@ class CommunityTopic {
     bool? isSpotlight,
     String? promotedBy,
     bool clearPromotedBy = false,
+    bool? commentsDisabled,
   }) {
     return CommunityTopic(
       id: id,
@@ -62,6 +57,7 @@ class CommunityTopic {
       circleId: clearCircleId ? null : (circleId ?? this.circleId),
       isSpotlight: isSpotlight ?? this.isSpotlight,
       promotedBy: clearPromotedBy ? null : (promotedBy ?? this.promotedBy),
+      commentsDisabled: commentsDisabled ?? this.commentsDisabled,
     );
   }
 }
