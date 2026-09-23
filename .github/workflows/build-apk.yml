@@ -62,10 +62,22 @@ jobs:
       - name: Build signed release APK
         run: flutter build apk --release
 
-      - name: Verify APK signature
+      - name: Verify APK signature and certificate
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
-          "$APKSIGNER" verify --verbose build/app/outputs/flutter-apk/app-release.apk
+
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+
+          echo "=== APK signature verification ==="
+          "$APKSIGNER" verify --verbose "$APK"
+
+          echo
+          echo "=== APK signing certificate ==="
+          "$APKSIGNER" verify --print-certs "$APK"
+
+          echo
+          echo "=== Expected DUDIVO certificate ==="
+          echo "77:13:40:B2:02:43:82:82:20:B6:11:A5:6F:0A:A5:56:42:19:7E:DB:A8:34:43:0F:14:7B:47:D7:A7:FC:C0:34"
 
       - name: Create GitHub Release and upload APK
         env:
