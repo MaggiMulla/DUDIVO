@@ -1,22 +1,21 @@
 name: Build DUDIVO APK
 
 on:
-  workflow_dispatch:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-apk:
-    name: Build Signed Android APK
+    name: Build signed DUDIVO APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
-      - name: Checkout repository
+      - name: Checkout DUDIVO
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -28,103 +27,60 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.48.0-0.5.pre'
+          channel: master
           cache: true
 
-      - name: Show Flutter version
-        run: flutter --version
-
-      - name: Restore DUDIVO signing keystore
+      - name: Restore signing keystore
         env:
           DUDIVO_KEYSTORE_BASE64: ${{ secrets.DUDIVO_KEYSTORE_BASE64 }}
-          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
-          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
-          DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
         run: |
-          set -e
+          mkdir -p android/app
+          printf '%s' "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-release.jks
+          chmod 600 android/app/dudivo-release.jks
 
-          echo "Restoring DUDIVO release keystore..."
-
-          echo "$DUDIVO_KEYSTORE_BASE64" | base64 --decode > android/app/dudivo-release.jks
-
-          test -s android/app/dudivo-release.jks
-
+      - name: Create temporary signing configuration
+        env:
+          DUDIVO_STORE_PASSWORD: ${{ secrets.DUDIVO_STORE_PASSWORD }}
+          DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
+          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
+        run: |
           cat > android/key.properties <<EOF
-          storePassword=$DUDIVO_KEYSTORE_PASSWORD
+          storePassword=$DUDIVO_STORE_PASSWORD
           keyPassword=$DUDIVO_KEY_PASSWORD
           keyAlias=$DUDIVO_KEY_ALIAS
           storeFile=dudivo-release.jks
           EOF
+          chmod 600 android/key.properties
 
-          echo "Keystore restored successfully."
-
-      - name: Verify signing certificate
-        env:
-          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
-          DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
-        run: |
-          echo "===== DUDIVO SIGNING CERTIFICATE ====="
-
-          keytool -list -v \
-            -keystore android/app/dudivo-release.jks \
-            -alias "$DUDIVO_KEY_ALIAS" \
-            -storepass "$DUDIVO_KEYSTORE_PASSWORD" \
-            | grep -E "Alias name:|SHA1:|SHA256:"
-
-      - name: Get dependencies
+      - name: Get Flutter dependencies
         run: flutter pub get
 
-      - name: Analyze project
+      - name: Flutter analyze
         run: flutter analyze
 
-      - name: Verify signing configuration
-        run: |
-          test -s android/app/dudivo-release.jks
-          test -s android/key.properties
-          echo "DUDIVO signing configuration is ready."
-
       - name: Build signed release APK
+        run: flutter build apk --release
+
+      - name: Verify APK signature
         run: |
-          set -o pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose build/app/outputs/flutter-apk/app-release.apk
 
-          echo "=================================================="
-          echo "BUILDING SIGNED DUDIVO RELEASE APK"
-          echo "=================================================="
-
-          flutter build apk --release 2>&1 | tee build.log
-
-      - name: Verify generated APK certificate
+      - name: Create GitHub Release and upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          echo "=================================================="
-          echo "VERIFYING GENERATED APK SIGNATURE"
-          echo "=================================================="
+          TAG="dudivo-build-${GITHUB_RUN_NUMBER}"
 
-          APKSIGNER="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner"
-          APK="build/app/outputs/flutter-apk/app-release.apk"
+          gh release create "$TAG" \
+            "build/app/outputs/flutter-apk/app-release.apk#DUDIVO APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "DUDIVO Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated DUDIVO Android release build from commit ${GITHUB_SHA}."
 
-          test -x "$APKSIGNER"
-          test -s "$APK"
-
-          echo "Using apksigner: $APKSIGNER"
-          echo ""
-
-          echo "===== APK SIGNATURE VERIFICATION ====="
-          "$APKSIGNER" verify --verbose "$APK"
-
-          echo ""
-          echo "===== APK CERTIFICATE DETAILS ====="
-          "$APKSIGNER" verify --print-certs --verbose "$APK"
-
-      - name: Remove signing files
+      - name: Remove temporary signing files
         if: always()
         run: |
           rm -f android/app/dudivo-release.jks
           rm -f android/key.properties
-
-      - name: Upload DUDIVO APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DUDIVO-release-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
-          if-no-files-found: error
