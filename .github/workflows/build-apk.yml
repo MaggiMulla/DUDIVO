@@ -37,7 +37,7 @@ jobs:
       - name: Restore DUDIVO signing keystore
         env:
           DUDIVO_KEYSTORE_BASE64: ${{ secrets.DUDIVO_KEYSTORE_BASE64 }}
-          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
+          DUDIVO_STORE_PASSWORD: ${{ secrets.DUDIVO_STORE_PASSWORD }}
           DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
           DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
         run: |
@@ -50,7 +50,7 @@ jobs:
           test -s android/app/dudivo-release.jks
 
           cat > android/key.properties <<EOF
-          storePassword=$DUDIVO_KEYSTORE_PASSWORD
+          storePassword=$DUDIVO_STORE_PASSWORD
           keyPassword=$DUDIVO_KEY_PASSWORD
           keyAlias=$DUDIVO_KEY_ALIAS
           storeFile=app/dudivo-release.jks
@@ -60,7 +60,7 @@ jobs:
 
       - name: Verify signing certificate
         env:
-          DUDIVO_KEYSTORE_PASSWORD: ${{ secrets.DUDIVO_KEYSTORE_PASSWORD }}
+          DUDIVO_STORE_PASSWORD: ${{ secrets.DUDIVO_STORE_PASSWORD }}
           DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
         run: |
           echo "===== DUDIVO SIGNING CERTIFICATE ====="
@@ -68,7 +68,7 @@ jobs:
           keytool -list -v \
             -keystore android/app/dudivo-release.jks \
             -alias "$DUDIVO_KEY_ALIAS" \
-            -storepass "$DUDIVO_KEYSTORE_PASSWORD" \
+            -storepass "$DUDIVO_STORE_PASSWORD" \
             | grep -E "Alias name:|SHA1:|SHA256:"
 
       - name: Get dependencies
