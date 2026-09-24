@@ -62,6 +62,27 @@ jobs:
       - name: Build signed release APK
         run: flutter build apk --release
 
+        - name: Re-sign APK with v1 and v2 schemes
+          env:
+            DUDIVO_STORE_PASSWORD: ${{ secrets.DUDIVO_STORE_PASSWORD }}
+            DUDIVO_KEY_PASSWORD: ${{ secrets.DUDIVO_KEY_PASSWORD }}
+            DUDIVO_KEY_ALIAS: ${{ secrets.DUDIVO_KEY_ALIAS }}
+          run: |
+            APK="build/app/outputs/flutter-apk/app-release.apk"
+            APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+
+            "$APKSIGNER" sign \
+              --ks android/app/dudivo-release.jks \
+              --ks-key-alias "$DUDIVO_KEY_ALIAS" \
+              --ks-pass env:DUDIVO_STORE_PASSWORD \
+              --key-pass env:DUDIVO_KEY_PASSWORD \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              "$APK"
+
+            "$APKSIGNER" verify --verbose "$APK"
+
+
       - name: Verify APK signature and certificate
         run: |
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
