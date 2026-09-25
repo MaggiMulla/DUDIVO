@@ -102,16 +102,52 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
       return;
     }
 
+    final allowed =
+        await repository.canCurrentUserComment(
+      widget.topic.id,
+    );
+
+    if (!allowed) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You are not allowed to comment on this post.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
     setState(() {
       sending = true;
     });
 
-    await repository.addCommunityComment(
+    final saved =
+        await repository.addCommunityComment(
       topicId: widget.topic.id,
       text: text,
       voicePath: voicePath,
       parentId: replyTo,
     );
+
+    if (!saved) {
+      if (mounted) {
+        setState(() {
+          sending = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You are not allowed to comment on this post.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
     controller.clear();
 

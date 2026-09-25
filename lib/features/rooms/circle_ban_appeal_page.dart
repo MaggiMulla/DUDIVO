@@ -53,9 +53,9 @@ class _CircleBanAppealPageState extends State<CircleBanAppealPage> {
 
     Navigator.pop(context);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Appeal sent to Circle Team.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Appeal sent to V.R Team.')));
   }
 
   @override
@@ -75,7 +75,7 @@ class _CircleBanAppealPageState extends State<CircleBanAppealPage> {
             ),
             const SizedBox(height: 14),
             const Text(
-              'Tell the Circle Team why you believe your ban should be reconsidered.',
+              'Tell the V.R Team why you believe your ban should be reconsidered.',
             ),
             const SizedBox(height: 24),
             Expanded(

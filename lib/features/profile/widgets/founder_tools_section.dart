@@ -10,10 +10,7 @@ import '../../../core/services/founder_permission_service.dart';
 class FounderToolsSection extends StatelessWidget {
   final UserProfile profile;
 
-  const FounderToolsSection({
-    super.key,
-    required this.profile,
-  });
+  const FounderToolsSection({super.key, required this.profile});
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +61,7 @@ class FounderToolsSection extends StatelessWidget {
             ),
             const _FounderBoundaryRow(
               icon: Icons.people_outline,
-              text: 'Circle moderation still follows session authority',
+              text: 'V.R moderation still follows session authority',
             ),
           ],
         ),
@@ -77,10 +74,7 @@ class _FounderBoundaryRow extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _FounderBoundaryRow({
-    required this.icon,
-    required this.text,
-  });
+  const _FounderBoundaryRow({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -91,10 +85,7 @@ class _FounderBoundaryRow extends StatelessWidget {
           Icon(icon, size: 18),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
       ),

@@ -28,16 +28,12 @@ class MonetizationPage extends StatelessWidget {
                 'Premium',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
-              subtitle: const Text(
-                'Unlock premium DUDIVO features.',
-              ),
+              subtitle: const Text('Unlock premium DUDIVO features.'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const PremiumPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const PremiumPage()),
                 );
               },
             ),
@@ -59,9 +55,7 @@ class MonetizationPage extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => const VisitorsPage(
-                      userId: 'current-user',
-                    ),
+                    builder: (_) => const VisitorsPage(userId: 'current-user'),
                   ),
                 );
               },
@@ -83,9 +77,7 @@ class MonetizationPage extends StatelessWidget {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const CoinsPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const CoinsPage()),
                 );
               },
             ),

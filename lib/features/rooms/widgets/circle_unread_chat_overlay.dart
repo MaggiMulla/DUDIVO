@@ -26,7 +26,7 @@ class CircleUnreadChatOverlay extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: '$unreadCount unread Circle chat messages',
+      label: '$unreadCount unread V.R chat messages',
       child: Material(
         color: Colors.transparent,
         child: InkWell(

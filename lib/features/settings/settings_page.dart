@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
+import 'muted_posts_page.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/permission_service.dart';
 import '../../core/services/privacy_service.dart';
@@ -86,9 +87,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ? 'For security, Firebase requires a recent sign-in before this account can be deleted.'
             : 'The account could not be deleted right now. Please try again.';
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
 
         return;
       }
@@ -129,9 +130,9 @@ class _SettingsPageState extends State<SettingsPage> {
             FilledButton(
               style: destructive
                   ? FilledButton.styleFrom(
-                      backgroundColor: Theme.of(dialogContext)
-                          .colorScheme
-                          .error,
+                      backgroundColor: Theme.of(
+                        dialogContext,
+                      ).colorScheme.error,
                     )
                   : null,
               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -143,6 +144,12 @@ class _SettingsPageState extends State<SettingsPage> {
     );
 
     return result ?? false;
+  }
+
+  void _showMutedPosts() {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const MutedPostsPage()));
   }
 
   void _showBlockedUsers() {
@@ -158,9 +165,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: blocked.isEmpty
                 ? const SizedBox(
                     height: 180,
-                    child: Center(
-                      child: Text('You have no blocked users.'),
-                    ),
+                    child: Center(child: Text('You have no blocked users.')),
                   )
                 : ListView(
                     shrinkWrap: true,
@@ -201,9 +206,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final settings = repository.profileSettings;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(
@@ -262,13 +265,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     },
                   ),
                   SettingsSwitchTile(
-                    title: 'Allow Echoes',
-                    subtitle: 'Allow other users to send you an Echo.',
+                    title: 'Allow Fav Of',
+                    subtitle: 'Allow other users to add you to Fav Of.',
                     value: settings.allowEcho,
                     onChanged: (value) async {
-                      await repository.updateProfileSettings(
-                        allowEcho: value,
-                      );
+                      await repository.updateProfileSettings(allowEcho: value);
                       if (mounted) {
                         setState(() {});
                       }
@@ -279,14 +280,21 @@ class _SettingsPageState extends State<SettingsPage> {
                     subtitle: 'Allow others to see your earned badges.',
                     value: settings.showBadges,
                     onChanged: (value) async {
-                      await repository.updateProfileSettings(
-                        showBadges: value,
-                      );
+                      await repository.updateProfileSettings(showBadges: value);
                       if (mounted) {
                         setState(() {});
                       }
                     },
                   ),
+                  SettingsTile(
+                    icon: Icons.block_outlined,
+                    title: 'Muted posts',
+                    subtitle: repository.mutedCommunityTopics.isEmpty
+                        ? 'No muted posts'
+                        : '${repository.mutedCommunityTopics.length} muted',
+                    onTap: _showMutedPosts,
+                  ),
+                  const SizedBox(height: 8),
                   SettingsTile(
                     icon: Icons.block_outlined,
                     title: 'Blocked users',
@@ -370,8 +378,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () async {
                       final messenger = ScaffoldMessenger.of(context);
 
-                      final granted = await PermissionService
-                          .ensureNotificationPermission();
+                      final granted =
+                          await PermissionService.ensureNotificationPermission();
 
                       if (!mounted) {
                         return;
@@ -402,9 +410,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 subtitle: 'Manage DUDIVO Plus and virtual features',
                 onTap: () {
                   Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const MonetizationPage(),
-                    ),
+                    MaterialPageRoute(builder: (_) => const MonetizationPage()),
                   );
                 },
               ),
@@ -444,9 +450,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
             if (_busy) ...[
               const SizedBox(height: 20),
-              const Center(
-                child: CircularProgressIndicator(),
-              ),
+              const Center(child: CircularProgressIndicator()),
             ],
           ],
         ),

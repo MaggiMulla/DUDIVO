@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/data/app_repository.dart';
 import '../core/models/call_request.dart';
@@ -14,12 +15,14 @@ import '../features/auth/account_setup_page.dart';
 import '../features/auth/auth_page.dart';
 import '../features/auth/dudivo_intro_page.dart';
 import '../features/community/community_feed_page.dart';
+import '../features/community/community_topic_page.dart';
 import '../features/call/voice_call_page.dart';
 import '../features/home/home_page.dart';
 import '../features/match/match_page.dart';
 import '../features/messages/messages_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/profile/profile_page.dart';
+import '../features/profile/profile_navigation.dart';
 import 'theme/app_theme.dart';
 
 class DUDIVOApp extends StatefulWidget {
@@ -31,6 +34,11 @@ class DUDIVOApp extends StatefulWidget {
 
 class _DUDIVOAppState extends State<DUDIVOApp> {
   final repository = AppRepository.instance;
+
+  static const MethodChannel _deepLinkChannel = MethodChannel(
+    'com.dudivo.app/links',
+  );
+  String? _pendingDeepLink;
 
   _AppStage stage = _AppStage.starting;
 
@@ -45,31 +53,116 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
   @override
   void initState() {
     super.initState();
+
+    _deepLinkChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onDeepLink') {
+        final link = call.arguments?.toString();
+        if (link != null && link.trim().isNotEmpty) {
+          _pendingDeepLink = link.trim();
+          _openPendingDeepLinkIfReady();
+        }
+      }
+    });
+
+    _loadInitialDeepLink();
     _initialize();
+  }
+
+  Future<void> _loadInitialDeepLink() async {
+    try {
+      final link = await _deepLinkChannel.invokeMethod<String>(
+        'getInitialLink',
+      );
+
+      if (link != null && link.trim().isNotEmpty) {
+        _pendingDeepLink = link.trim();
+        _openPendingDeepLinkIfReady();
+      }
+    } catch (error) {
+      debugPrint('DUDIVO deep link initialization failed -> $error');
+    }
+  }
+
+  void _openPendingDeepLinkIfReady() {
+    if (!mounted || stage != _AppStage.main || _pendingDeepLink == null) {
+      return;
+    }
+
+    final link = _pendingDeepLink!;
+    _pendingDeepLink = null;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _handleDeepLink(link);
+    });
+  }
+
+  void _handleDeepLink(String rawLink) {
+    final uri = Uri.tryParse(rawLink);
+    if (uri == null) return;
+
+    String type = '';
+    String code = '';
+
+    if (uri.scheme == 'dudivo') {
+      type = uri.host.toLowerCase();
+      code = uri.pathSegments.isEmpty ? '' : uri.pathSegments.first.trim();
+    } else if (uri.scheme == 'https' &&
+        uri.host.toLowerCase() == 'dudivo.web.app') {
+      if (uri.pathSegments.length >= 2) {
+        type = uri.pathSegments.first.trim().toLowerCase();
+        code = uri.pathSegments[1].trim();
+      }
+    } else {
+      return;
+    }
+
+    if (code.isEmpty) return;
+
+    if (type == 'post') {
+      final topic = repository.findCommunityTopicByShareCode(code);
+
+      if (topic == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That DUDIVO post is unavailable.')),
+        );
+        return;
+      }
+
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)),
+      );
+      return;
+    }
+
+    if (type == 'profile') {
+      final person = repository.findPersonByProfileCode(code);
+
+      if (person == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That DUDIVO profile is unavailable.')),
+        );
+        return;
+      }
+
+      ProfileNavigation.open(context, person.id);
+    }
   }
 
   Future<void> _initialize() async {
     try {
-      debugPrint(
-        'DUDIVO App: FirebaseBootstrap.initialize starting',
-      );
+      debugPrint('DUDIVO App: FirebaseBootstrap.initialize starting');
 
       // Firebase MUST be initialized before FirebaseAuth is accessed.
-      await FirebaseBootstrap.initialize().timeout(
-        const Duration(seconds: 12),
-      );
+      await FirebaseBootstrap.initialize().timeout(const Duration(seconds: 12));
 
-      debugPrint(
-        'DUDIVO App: FirebaseBootstrap.initialize complete',
-      );
+      debugPrint('DUDIVO App: FirebaseBootstrap.initialize complete');
 
       if (!mounted) return;
 
       final user = FirebaseAuth.instance.currentUser;
 
-      debugPrint(
-        'DUDIVO App: currentUser = ${user?.uid ?? 'null'}',
-      );
+      debugPrint('DUDIVO App: currentUser = ${user?.uid ?? 'null'}');
 
       if (user == null) {
         _startupDestination = _AppStage.login;
@@ -84,9 +177,7 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         return;
       }
 
-      debugPrint(
-        'DUDIVO App: loading profile for ${user.uid}',
-      );
+      debugPrint('DUDIVO App: loading profile for ${user.uid}');
 
       final profile = await ProfileService.instance
           .getProfile(user.uid)
@@ -117,13 +208,9 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         '${_startupDestination.name}',
       );
     } catch (error, stackTrace) {
-      debugPrint(
-        'DUDIVO App: startup initialization failed -> $error',
-      );
+      debugPrint('DUDIVO App: startup initialization failed -> $error');
 
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
+      debugPrintStack(stackTrace: stackTrace);
 
       if (!mounted) return;
 
@@ -135,9 +222,7 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
         stage = _AppStage.intro;
       });
 
-      debugPrint(
-        'DUDIVO App: startup fallback -> intro -> login',
-      );
+      debugPrint('DUDIVO App: startup fallback -> intro -> login');
     }
   }
 
@@ -241,6 +326,7 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
       _pendingPhoneNumber = '';
       stage = _AppStage.main;
     });
+    _openPendingDeepLinkIfReady();
   }
 
   Future<void> logout() async {

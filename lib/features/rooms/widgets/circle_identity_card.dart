@@ -34,7 +34,7 @@ class CircleIdentityCard extends StatelessWidget {
   String get _identity {
     if (authority == CircleAuthority.owner ||
         authority == CircleAuthority.admin) {
-      return '🛡️ Circle Team';
+      return '🛡️ V.R Team';
     }
 
     if (authority == CircleAuthority.callMod) {

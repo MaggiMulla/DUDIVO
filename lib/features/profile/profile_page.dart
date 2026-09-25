@@ -5,14 +5,22 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/data/app_repository.dart';
+import '../../core/services/favourite_service.dart';
+import '../../core/models/community_topic.dart';
 import '../../core/models/user_profile.dart';
+import '../../core/models/voice_room.dart';
+import '../../core/services/voice_room_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/founder_service.dart';
 import '../../core/services/profile_service.dart';
 import '../../core/services/visitor_service.dart';
+import '../community/community_topic_page.dart';
+import '../rooms/voice_room_page.dart';
 import '../settings/settings_page.dart';
 import 'widgets/dudivo_profile_badge.dart';
 import 'widgets/profile_header.dart';
+import 'widgets/profile_studio_sheet.dart';
 
 class ProfilePage extends StatefulWidget {
   final bool editable;
@@ -36,7 +44,8 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> {
+class _ProfilePageState extends State<ProfilePage>
+    with SingleTickerProviderStateMixin {
   final nameController = TextEditingController();
   final usernameController = TextEditingController();
   final bioController = TextEditingController();
@@ -55,12 +64,15 @@ class _ProfilePageState extends State<ProfilePage> {
   String? selectedProfileImagePath;
   bool profileImageChanged = false;
 
+  late final TabController _profileTabController;
+
   int _visitorCount = 0;
   bool _loadingVisitors = false;
 
   @override
   void initState() {
     super.initState();
+    _profileTabController = TabController(length: 4, vsync: this);
     load();
   }
 
@@ -115,6 +127,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
+    _profileTabController.dispose();
     nameController.dispose();
     usernameController.dispose();
     bioController.dispose();
@@ -559,13 +572,19 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _copyProfileCode() async {
-    final code = profile?.profileCode.trim() ?? '';
+    final current = profile;
+
+    if (current == null) {
+      return;
+    }
+
+    final code = current.profileCode.trim();
 
     if (code.isEmpty) {
       return;
     }
 
-    await Clipboard.setData(ClipboardData(text: code));
+    await Clipboard.setData(ClipboardData(text: 'DUDIVO profile: $code'));
 
     if (!mounted) {
       return;
@@ -681,6 +700,22 @@ class _ProfilePageState extends State<ProfilePage> {
                           ? '@dudivo'
                           : '@${current.username!.replaceFirst('@', '')}',
                       profileImagePath: current.profileImagePath,
+                      onTap: () {
+                        if (canEdit) {
+                          ProfileStudioSheet.show(
+                            context,
+                            current,
+                            selectedProfileImagePath,
+                            (path) {
+                              if (!mounted) return;
+                              setState(() {
+                                selectedProfileImagePath = path;
+                                profileImageChanged = true;
+                              });
+                            },
+                          );
+                        }
+                      },
                       onLongPress: _copyProfileCode,
                       badge: _profileBadge(current),
                     ),
@@ -703,6 +738,11 @@ class _ProfilePageState extends State<ProfilePage> {
                     _AvailabilityCard(
                       online: current.isOnline,
                       availableForCalls: current.availableForCalls,
+                    ),
+                    const SizedBox(height: 18),
+                    _ProfileContentTabs(
+                      controller: _profileTabController,
+                      profile: current,
                     ),
                     _buildVisitorsCard(current),
                     const SizedBox(height: 16),
@@ -1129,6 +1169,486 @@ class _ProfilePageState extends State<ProfilePage> {
           label: Text(saving ? 'Saving...' : 'Save changes'),
         ),
       ],
+    );
+  }
+}
+
+class _ProfileContentTabs extends StatelessWidget {
+  final TabController controller;
+  final UserProfile profile;
+
+  const _ProfileContentTabs({required this.controller, required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: TabBar(
+            controller: controller,
+            isScrollable: false,
+            labelStyle: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+            tabs: const [
+              Tab(icon: Icon(Icons.grid_view_rounded, size: 20), text: 'Posts'),
+              Tab(icon: Icon(Icons.graphic_eq_rounded, size: 20), text: 'V.R'),
+              Tab(
+                icon: Icon(Icons.bookmark_rounded, size: 20),
+                text: 'Favourites',
+              ),
+              Tab(
+                icon: Icon(Icons.multitrack_audio_rounded, size: 20),
+                text: 'Fav Of',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            return _ProfileTabContent(
+              index: controller.index,
+              profile: profile,
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileTabContent extends StatelessWidget {
+  final int index;
+  final UserProfile profile;
+
+  const _ProfileTabContent({required this.index, required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (index) {
+      case 1:
+        return _ProfileRoomsTab(profile: profile);
+      case 2:
+        return _ProfileFavouritesTab(profile: profile);
+      case 3:
+        return _ProfileFavOfTab(profile: profile);
+      case 0:
+      default:
+        return _ProfilePostsTab(profile: profile);
+    }
+  }
+}
+
+class _ProfilePostsTab extends StatelessWidget {
+  final UserProfile profile;
+
+  const _ProfilePostsTab({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = AppRepository.instance;
+    final posts = repository.communityTopics
+        .where((topic) => topic.creatorId == profile.id)
+        .toList(growable: false);
+
+    if (posts.isEmpty) {
+      return const _ProfileTabEmptyState(
+        icon: Icons.grid_view_rounded,
+        title: 'No posts yet',
+        message: 'Posts shared by this profile will appear here.',
+      );
+    }
+
+    return Column(
+      children: posts
+          .map(
+            (topic) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ProfileTopicTile(topic: topic),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _ProfileFavouritesTab extends StatelessWidget {
+  final UserProfile profile;
+
+  const _ProfileFavouritesTab({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = AppRepository.instance;
+    final favoriteIds = repository.favoriteTopics.toSet();
+
+    final favourites = repository.communityTopics
+        .where(
+          (topic) =>
+              topic.creatorId == profile.id && favoriteIds.contains(topic.id),
+        )
+        .toList(growable: false);
+
+    if (favourites.isEmpty) {
+      return const _ProfileTabEmptyState(
+        icon: Icons.bookmark_border_rounded,
+        title: 'No favourites yet',
+        message: 'Favourite posts will appear here.',
+      );
+    }
+
+    return Column(
+      children: favourites
+          .map(
+            (topic) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ProfileTopicTile(topic: topic),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _ProfileRoomsTab extends StatelessWidget {
+  final UserProfile profile;
+
+  const _ProfileRoomsTab({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final rooms =
+        VoiceRoomService.instance.allRooms
+            .where((room) => room.hostId == profile.id)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    if (rooms.isEmpty) {
+      return const _ProfileTabEmptyState(
+        icon: Icons.graphic_eq_rounded,
+        title: 'No V.R yet',
+        message: 'Voice Rooms hosted by this profile will appear here.',
+      );
+    }
+
+    return Column(
+      children: rooms
+          .map(
+            (room) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ProfileRoomTile(room: room),
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class _ProfileFavOfTab extends StatelessWidget {
+  final UserProfile profile;
+
+  const _ProfileFavOfTab({required this.profile});
+
+  @override
+  Widget build(BuildContext context) {
+    final repository = AppRepository.instance;
+
+    return FutureBuilder<List<String>>(
+      future: FavouriteService.allFavOfFor(profile.id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(28),
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        final ids = snapshot.data ?? const <String>[];
+
+        if (ids.isEmpty) {
+          return const _ProfileTabEmptyState(
+            icon: Icons.auto_awesome_rounded,
+            title: 'No Fav Of yet',
+            message:
+                'People who mark this profile as Favourite will appear here.',
+          );
+        }
+
+        return Column(
+          children: ids
+              .map(
+                (userId) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    tileColor: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
+                    leading: CircleAvatar(
+                      child: Text(
+                        repository.getUserName(userId).trim().isEmpty
+                            ? '?'
+                            : repository
+                                  .getUserName(userId)
+                                  .trim()
+                                  .substring(0, 1)
+                                  .toUpperCase(),
+                      ),
+                    ),
+                    title: Text(
+                      repository.getUserName(userId),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
+  }
+}
+
+class _ProfileTopicTile extends StatelessWidget {
+  final CommunityTopic topic;
+
+  const _ProfileTopicTile({required this.topic});
+
+  void _open(BuildContext context) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: () => _open(context),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  topic.voicePath == null
+                      ? Icons.article_outlined
+                      : Icons.mic_rounded,
+                  color: scheme.primary,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (topic.title.trim().isNotEmpty)
+                      Text(
+                        topic.title.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    if (topic.title.trim().isNotEmpty)
+                      const SizedBox(height: 4),
+                    Text(
+                      topic.content.trim().isEmpty
+                          ? 'Voice post'
+                          : topic.content.trim(),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.3),
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.favorite_border_rounded,
+                          size: 15,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${topic.likes}',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        const SizedBox(width: 12),
+                        Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 15,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${topic.comments}',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileRoomTile extends StatelessWidget {
+  final VoiceRoom room;
+
+  const _ProfileRoomTile({required this.room});
+
+  void _open(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VoiceRoomPage(title: 'V.R', roomId: room.id),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final live = room.status == VoiceRoomStatus.live;
+
+    return Material(
+      color: scheme.surfaceContainerHighest.withValues(alpha: .45),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: () => _open(context),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.graphic_eq_rounded, color: scheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      room.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      room.description.trim().isEmpty
+                          ? 'Voice Room'
+                          : room.description.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Icon(
+                    live ? Icons.circle : Icons.history_rounded,
+                    size: 12,
+                    color: live ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    live ? 'LIVE' : 'Ended',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileTabEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String message;
+
+  const _ProfileTabEmptyState({
+    required this.icon,
+    required this.title,
+    required this.message,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: .35),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 32, color: scheme.primary),
+          const SizedBox(height: 8),
+          Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

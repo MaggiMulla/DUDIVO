@@ -336,8 +336,8 @@ class _HomePageState extends State<HomePage> {
       SnackBar(
         content: Text(
           success
-              ? 'DUDIVO Spotlight is now active for this Circle.'
-              : 'You need $cost DUDIVO Coins to promote this Circle.',
+              ? 'DUDIVO Spotlight is now active for this V.R.'
+              : 'You need $cost DUDIVO Coins to promote this V.R.',
         ),
       ),
     );
@@ -377,24 +377,36 @@ class _HomePageState extends State<HomePage> {
                 ['mute', 'Mute post'],
               ];
 
-        return ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(sheetContext).size.height * .82,
-          ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 12),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (_, index) {
-              final item = items[index];
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetContext).size.height * .75,
+            ),
+            child: ListView.separated(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(
+                left: 4,
+                right: 4,
+                top: 4,
+                bottom: 16,
+              ),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, index) {
+                final item = items[index];
 
-              return ListTile(
-                leading: Icon(_postMenuIcon(item[0])),
-                title: Text(item[1]),
-                onTap: () => Navigator.pop(sheetContext, item[0]),
-              );
-            },
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  leading: Icon(_postMenuIcon(item[0])),
+                  title: Text(item[1]),
+                  onTap: () => Navigator.pop(sheetContext, item[0]),
+                );
+              },
+            ),
           ),
         );
       },
@@ -418,14 +430,29 @@ class _HomePageState extends State<HomePage> {
         break;
 
       case 'copy_post':
-        await _copyText('DUDIVO post: ${topic.id}', 'Post link copied.');
+        final code = (topic.shareCode ?? '').trim().isNotEmpty
+            ? topic.shareCode!.trim()
+            : topic.id;
+        await _copyText(
+          'https://dudivo.web.app/post/$code',
+          'DUDIVO post link copied.',
+        );
         break;
 
       case 'copy_profile':
-        await _copyText(
-          'DUDIVO profile: ${topic.creatorId}',
-          'Profile link copied.',
-        );
+        final profile = repository.getUserProfile(topic.creatorId);
+        final profileCode = profile?.profileCode.trim() ?? '';
+        if (profileCode.isEmpty) {
+          await _copyText(
+            'DUDIVO profile: ${topic.creatorId}',
+            'Profile identity copied.',
+          );
+        } else {
+          await _copyText(
+            'https://dudivo.web.app/profile/$profileCode',
+            'DUDIVO profile link copied.',
+          );
+        }
         break;
 
       case 'copy_text':
@@ -567,20 +594,218 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _setCommentRestriction(CommunityTopic topic) async {
-    final disabled = !topic.commentsDisabled;
+    final result =
+        await showModalBottomSheet<
+          ({CommentRestriction restriction, List<String> ids})
+        >(
+          context: context,
+          showDragHandle: true,
+          builder: (sheetContext) {
+            return SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Who can comment?',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.public_rounded),
+                    title: const Text('Everyone'),
+                    subtitle: const Text('Anyone can comment on this post.'),
+                    onTap: () {
+                      Navigator.pop(sheetContext, (
+                        restriction: CommentRestriction.everyone,
+                        ids: <String>[],
+                      ));
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.star_rounded),
+                    title: const Text('Favourites'),
+                    subtitle: const Text('Only your Favourites can comment.'),
+                    onTap: () {
+                      Navigator.pop(sheetContext, (
+                        restriction: CommentRestriction.favourites,
+                        ids: <String>[],
+                      ));
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_rounded),
+                    title: const Text('Fav Of'),
+                    subtitle: const Text(
+                      'Only people who marked you as Favourite can comment.',
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetContext, (
+                        restriction: CommentRestriction.favOf,
+                        ids: <String>[],
+                      ));
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.person_search_rounded),
+                    title: const Text('Specific people'),
+                    subtitle: const Text(
+                      'Choose people from your existing connections.',
+                    ),
+                    onTap: () async {
+                      final ids = repository.echoes
+                          .expand(
+                            (echo) => <String>[echo.fromUserId, echo.toUserId],
+                          )
+                          .where(
+                            (id) =>
+                                id.trim().isNotEmpty &&
+                                id != AppRepository.currentUserId,
+                          )
+                          .toSet()
+                          .toList();
 
-    await repository.setCommunityCommentRestriction(topic.id, disabled);
+                      if (ids.isEmpty) {
+                        if (sheetContext.mounted) {
+                          Navigator.pop(sheetContext);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'No available connections to choose from yet.',
+                              ),
+                            ),
+                          );
+                        }
+                        return;
+                      }
+
+                      final selected = <String>{};
+
+                      final chosen = await showModalBottomSheet<List<String>>(
+                        context: sheetContext,
+                        isScrollControlled: true,
+                        showDragHandle: true,
+                        builder: (peopleContext) {
+                          return StatefulBuilder(
+                            builder: (context, setLocalState) {
+                              return SafeArea(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.fromLTRB(
+                                          20,
+                                          8,
+                                          20,
+                                          12,
+                                        ),
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            'Choose people',
+                                            style: TextStyle(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      ...ids.map(
+                                        (id) => CheckboxListTile(
+                                          value: selected.contains(id),
+                                          title: Text(
+                                            repository.getUserName(id),
+                                          ),
+                                          onChanged: (value) {
+                                            setLocalState(() {
+                                              if (value == true) {
+                                                selected.add(id);
+                                              } else {
+                                                selected.remove(id);
+                                              }
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          20,
+                                          8,
+                                          20,
+                                          8,
+                                        ),
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          child: FilledButton(
+                                            onPressed: selected.isEmpty
+                                                ? null
+                                                : () => Navigator.pop(
+                                                    peopleContext,
+                                                    selected.toList(),
+                                                  ),
+                                            child: const Text('Done'),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      );
+
+                      if (chosen == null || chosen.isEmpty) {
+                        return;
+                      }
+
+                      if (sheetContext.mounted) {
+                        Navigator.pop(sheetContext, (
+                          restriction: CommentRestriction.specificPeople,
+                          ids: chosen,
+                        ));
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            );
+          },
+        );
+
+    if (result == null) {
+      return;
+    }
+
+    await repository.setCommunityCommentRestriction(
+      topic.id,
+      result.restriction,
+      allowedCommenterIds: result.ids,
+    );
 
     if (mounted) {
       setState(() {});
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            disabled
-                ? 'Comments are now restricted.'
-                : 'Comments are open again.',
-          ),
+          content: Text(switch (result.restriction) {
+            CommentRestriction.everyone => 'Comments are open to everyone.',
+            CommentRestriction.favourites =>
+              'Only your Favourites can comment.',
+            CommentRestriction.favOf => 'Only your Fav Of can comment.',
+            CommentRestriction.specificPeople =>
+              'Comments are limited to the selected people.',
+          }),
         ),
       );
     }
@@ -589,42 +814,137 @@ class _HomePageState extends State<HomePage> {
   Future<void> _editPost(CommunityTopic topic) async {
     final controller = TextEditingController(text: topic.content);
 
-    await showDialog<void>(
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Edit post'),
-          content: TextField(
-            controller: controller,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              hintText: 'Update your conversation...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                await repository.updateCommunityTopic(
-                  topicId: topic.id,
-                  title: topic.title,
-                  content: controller.text,
-                );
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final scheme = Theme.of(context).colorScheme;
 
-                if (dialogContext.mounted) {
-                  Navigator.pop(dialogContext);
-                }
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                8,
+                20,
+                MediaQuery.of(context).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(
+                            Icons.edit_rounded,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Edit post',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text('Update your conversation'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest.withValues(
+                          alpha: .45,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: scheme.outlineVariant.withValues(alpha: .5),
+                        ),
+                      ),
+                      child: TextField(
+                        controller: controller,
+                        autofocus: true,
+                        minLines: 6,
+                        maxLines: 10,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: 'What would you like to change?',
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.all(18),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '${controller.text.length} characters',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                            },
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              await repository.updateCommunityTopic(
+                                topicId: topic.id,
+                                title: topic.title,
+                                content: controller.text,
+                              );
 
-                if (mounted) {
-                  setState(() {});
-                }
-              },
-              child: const Text('Save'),
-            ),
-          ],
+                              if (sheetContext.mounted) {
+                                Navigator.pop(sheetContext);
+                              }
+
+                              if (mounted) {
+                                setState(() {});
+                              }
+                            },
+                            icon: const Icon(Icons.check_rounded),
+                            label: const Text('Save changes'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
@@ -720,7 +1040,7 @@ class _HomePageState extends State<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Circles',
+                    'V.R',
                     style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
                   ),
                   SizedBox(height: 4),
@@ -777,7 +1097,7 @@ class _HomePageState extends State<HomePage> {
                 Icon(Icons.circle_outlined, size: 44),
                 SizedBox(height: 12),
                 Text(
-                  'No Circles yet',
+                  'No V.Rs yet',
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
                 ),
                 SizedBox(height: 6),
@@ -847,7 +1167,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 20),
                       const Text(
-                        'Create your Circle',
+                        'Create your V.R',
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
@@ -864,7 +1184,7 @@ class _HomePageState extends State<HomePage> {
                         maxLength: 70,
                         autofocus: true,
                         decoration: const InputDecoration(
-                          labelText: 'Circle name',
+                          labelText: 'V.R name',
                           prefixIcon: Icon(Icons.circle_outlined),
                         ),
                       ),
@@ -885,7 +1205,7 @@ class _HomePageState extends State<HomePage> {
                         onChanged: (value) =>
                             setSheetState(() => privateCircle = value),
                         title: Text(
-                          privateCircle ? 'Private Circle' : 'Public Circle',
+                          privateCircle ? 'Private V.R' : 'Public V.R',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(
@@ -913,7 +1233,7 @@ class _HomePageState extends State<HomePage> {
                             );
                           },
                           child: const Text(
-                            'CREATE CIRCLE',
+                            'CREATE V.R',
                             style: TextStyle(fontWeight: FontWeight.w900),
                           ),
                         ),
@@ -1038,7 +1358,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     Expanded(
                       child: _HomeTab(
-                        label: 'Circles',
+                        label: 'V.R',
                         selected: _tab == 1,
                         onTap: () {
                           setState(() {
@@ -1144,50 +1464,76 @@ class _ReactionSummary extends StatelessWidget {
   }
 
   Future<void> _showPicker(BuildContext context) async {
-    await showModalBottomSheet<void>(
+    final box = context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(context).context.findRenderObject() as RenderBox?;
+
+    if (box == null || overlay == null) {
+      return;
+    }
+
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
+
+    final screen = MediaQuery.sizeOf(context);
+
+    final left = (topLeft.dx - 8).clamp(8.0, screen.width - 300.0);
+    final top = (topLeft.dy - 62).clamp(8.0, screen.height - 78.0);
+
+    final selected = await showMenu<String>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 6, 18, 22),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final reaction in _pickerReactions)
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () async {
-                        Navigator.of(sheetContext).pop();
-
-                        await repository.setCommunityReaction(
-                          topicId: topicId,
-                          reaction: reaction,
-                        );
-
-                        onChanged();
+      position: RelativeRect.fromLTRB(
+        left,
+        top,
+        screen.width - bottomRight.dx,
+        screen.height - bottomRight.dy + 8,
+      ),
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      items: [
+        PopupMenuItem<String>(
+          enabled: false,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: SizedBox(
+            width: 282,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final reaction in _pickerReactions)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(18),
+                      onTap: () {
+                        Navigator.of(context).pop(reaction);
                       },
                       child: Padding(
-                        padding: const EdgeInsets.all(10),
+                        padding: const EdgeInsets.all(7),
                         child: Text(
                           reaction,
-                          style: const TextStyle(fontSize: 29),
+                          style: const TextStyle(fontSize: 25),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-        );
-      },
+        ),
+      ],
     );
+
+    if (selected == null || selected.trim().isEmpty) {
+      return;
+    }
+
+    await repository.setCommunityReaction(topicId: topicId, reaction: selected);
+
+    onChanged();
   }
 
   Future<void> _showReactionUsers(BuildContext context, String reaction) async {
@@ -1877,7 +2223,7 @@ class _CircleFeedCard extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onOpen,
                   child: const Text(
-                    'ENTER CIRCLE',
+                    'ENTER V.R',
                     style: TextStyle(fontWeight: FontWeight.w900),
                   ),
                 ),

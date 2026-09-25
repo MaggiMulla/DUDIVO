@@ -29,6 +29,7 @@ import '../models/dudie_message.dart';
 import '../models/user_badge.dart';
 import '../services/session_service.dart';
 import '../services/coin_service.dart';
+import '../services/favourite_service.dart';
 import '../services/voice_room_service.dart';
 import '../models/voice_room.dart';
 
@@ -213,6 +214,25 @@ class AppRepository {
       final created =
           DateTime.tryParse('${value['createdAt']}') ?? DateTime.now();
 
+      final restrictionValue = '${value['commentRestriction'] ?? 'everyone'}';
+
+      final restriction = switch (restrictionValue) {
+        'favourites' => CommentRestriction.favourites,
+        'favOf' => CommentRestriction.favOf,
+        'specificPeople' => CommentRestriction.specificPeople,
+        _ => CommentRestriction.everyone,
+      };
+
+      final rawAllowed = value['allowedCommenterIds'];
+
+      final allowedIds = rawAllowed is List
+          ? rawAllowed
+                .map((item) => item.toString())
+                .where((item) => item.trim().isNotEmpty)
+                .toSet()
+                .toList()
+          : <String>[];
+
       _communityTopics.add(
         CommunityTopic(
           id: '${value['id']}',
@@ -228,6 +248,9 @@ class AppRepository {
           isSpotlight: value['isSpotlight'] == true,
           promotedBy: value['promotedBy']?.toString(),
           commentsDisabled: value['commentsDisabled'] == true,
+          shareCode: value['shareCode']?.toString(),
+          commentRestriction: restriction,
+          allowedCommenterIds: List.unmodifiable(allowedIds),
         ),
       );
     }
@@ -945,10 +968,36 @@ class AppRepository {
               'isSpotlight': t.isSpotlight,
               'promotedBy': t.promotedBy,
               'commentsDisabled': t.commentsDisabled,
+              'shareCode': t.shareCode,
+              'commentRestriction': t.commentRestriction.name,
+              'allowedCommenterIds': t.allowedCommenterIds,
             },
           )
           .toList(),
     );
+  }
+
+  String _communityTopicShareCode(String id) {
+    final normalized = id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+
+    final source = normalized.isEmpty
+        ? DateTime.now().millisecondsSinceEpoch.toRadixString(36).toUpperCase()
+        : normalized;
+
+    final mixed =
+        '$source'
+        'DUDIVO'
+        '$source';
+
+    return mixed
+        .replaceAll(RegExp(r'[^A-Z0-9]'), '')
+        .substring(
+          0,
+          mixed.replaceAll(RegExp(r'[^A-Z0-9]'), '').length >= 10
+              ? 10
+              : mixed.replaceAll(RegExp(r'[^A-Z0-9]'), '').length,
+        )
+        .padRight(10, 'X');
   }
 
   Future<void> createCommunityTopic({
@@ -956,9 +1005,12 @@ class AppRepository {
     required String content,
     String? voicePath,
   }) async {
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+
     final topic = CommunityTopic(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: id,
       creatorId: currentUserId,
+      shareCode: _communityTopicShareCode(id),
       title: title.trim().isEmpty ? 'Conversation' : title.trim(),
       content: content.trim(),
       createdAt: DateTime.now(),
@@ -967,6 +1019,22 @@ class AppRepository {
 
     _communityTopics.insert(0, topic);
     await _saveCommunity();
+  }
+
+  CommunityTopic? findCommunityTopicByShareCode(String code) {
+    final normalized = code.trim().toUpperCase();
+    if (normalized.isEmpty) return null;
+
+    for (final topic in _communityTopics) {
+      final stored = topic.shareCode?.trim().toUpperCase();
+      final generated = _communityTopicShareCode(topic.id).toUpperCase();
+
+      if (stored == normalized || generated == normalized) {
+        return topic;
+      }
+    }
+
+    return null;
   }
 
   Future<void> updateCommunityTopic({
@@ -1000,12 +1068,48 @@ class AppRepository {
     await _saveCommunityComments();
   }
 
-  Future<void> addCommunityComment({
+  Future<bool> canCurrentUserComment(String topicId) async {
+    final index = _communityTopics.indexWhere((item) => item.id == topicId);
+
+    if (index < 0) return false;
+
+    final topic = _communityTopics[index];
+
+    if (topic.commentsDisabled) {
+      return false;
+    }
+
+    if (topic.creatorId == currentUserId) {
+      return true;
+    }
+
+    switch (topic.commentRestriction) {
+      case CommentRestriction.everyone:
+        return true;
+
+      case CommentRestriction.specificPeople:
+        return topic.allowedCommenterIds.contains(currentUserId);
+
+      case CommentRestriction.favourites:
+        return FavouriteService.isFavourite(topic.creatorId, currentUserId);
+
+      case CommentRestriction.favOf:
+        return FavouriteService.isFavOf(topic.creatorId, currentUserId);
+    }
+  }
+
+  Future<bool> addCommunityComment({
     required String topicId,
     required String text,
     String? voicePath,
     String? parentId,
   }) async {
+    final allowed = await canCurrentUserComment(topicId);
+
+    if (!allowed) {
+      return false;
+    }
+
     final comment = CommunityComment(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       topicId: topicId,
@@ -1026,10 +1130,13 @@ class AppRepository {
             .where((item) => item.topicId == topicId)
             .length,
       );
+
       await _saveCommunity();
     }
 
     await _saveCommunityComments();
+
+    return true;
   }
 
   Future<void> deleteCommunityComment(String commentId) async {
@@ -1299,15 +1406,27 @@ class AppRepository {
 
   Future<void> setCommunityCommentRestriction(
     String topicId,
-    bool disabled,
-  ) async {
+    CommentRestriction restriction, {
+    List<String> allowedCommenterIds = const <String>[],
+  }) async {
     final index = _communityTopics.indexWhere((item) => item.id == topicId);
 
     if (index < 0) return;
-    if (_communityTopics[index].creatorId != currentUserId) return;
+
+    if (_communityTopics[index].creatorId != currentUserId) {
+      return;
+    }
+
+    final cleanedIds = allowedCommenterIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty && id != currentUserId)
+        .toSet()
+        .toList();
 
     _communityTopics[index] = _communityTopics[index].copyWith(
-      commentsDisabled: disabled,
+      commentsDisabled: false,
+      commentRestriction: restriction,
+      allowedCommenterIds: cleanedIds,
     );
 
     await _saveCommunity();
@@ -1316,6 +1435,19 @@ class AppRepository {
   Future<void> hideCommunityTopic(String topicId) async {
     _hiddenCommunityTopics.add(topicId);
     await _saveCommunityVisibility();
+  }
+
+  List<CommunityTopic> get mutedCommunityTopics {
+    final mutedIds = _mutedCommunityTopics;
+    return List.unmodifiable(
+      _communityTopics.where((topic) => mutedIds.contains(topic.id)),
+    );
+  }
+
+  Future<void> unmuteCommunityTopic(String topicId) async {
+    if (_mutedCommunityTopics.remove(topicId)) {
+      await _saveCommunityVisibility();
+    }
   }
 
   Future<void> muteCommunityTopic(String topicId) async {

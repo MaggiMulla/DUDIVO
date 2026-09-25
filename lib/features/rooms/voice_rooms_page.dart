@@ -23,7 +23,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
   Future<void> _openRoom(VoiceRoom room) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VoiceRoomPage(title: 'Circle', roomId: room.id),
+        builder: (_) => VoiceRoomPage(title: 'V.R', roomId: room.id),
       ),
     );
 
@@ -91,7 +91,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Start a Circle',
+                                      'Start a V.R',
                                       style: TextStyle(
                                         fontSize: 23,
                                         fontWeight: FontWeight.w900,
@@ -110,7 +110,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                             maxLength: 70,
                             autofocus: true,
                             decoration: const InputDecoration(
-                              labelText: 'Circle name',
+                              labelText: 'V.R name',
                               hintText: 'What are people talking about?',
                               prefixIcon: Icon(Icons.forum_outlined),
                             ),
@@ -140,7 +140,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                   : Icons.public_rounded,
                             ),
                             title: Text(
-                              isPrivate ? 'Private Circle' : 'Public Circle',
+                              isPrivate ? 'Private V.R' : 'Public V.R',
                               style: const TextStyle(
                                 fontWeight: FontWeight.w800,
                               ),
@@ -163,7 +163,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text(
-                                        'Give your Circle a name first.',
+                                        'Give your V.R a name first.',
                                       ),
                                     ),
                                   );
@@ -181,7 +181,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                               },
                               icon: const Icon(Icons.add_rounded),
                               label: const Text(
-                                'Create Circle',
+                                'Create V.R',
                                 style: TextStyle(fontWeight: FontWeight.w800),
                               ),
                             ),
@@ -217,7 +217,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
 
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => VoiceRoomPage(title: 'Circle', roomId: room.id),
+        builder: (_) => VoiceRoomPage(title: 'V.R', roomId: room.id),
       ),
     );
 
@@ -235,7 +235,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
         onPressed: _createCircle,
         icon: const Icon(Icons.add_rounded),
         label: const Text(
-          'Create Circle',
+          'Create V.R',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
@@ -280,7 +280,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Circles',
+                                  'V.Rs',
                                   style: TextStyle(
                                     fontSize: 28,
                                     fontWeight: FontWeight.w900,
@@ -318,7 +318,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Live Circles',
+                                    'Live V.Rs',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 16,
@@ -339,7 +339,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                         children: [
                           Text(
                             rooms.isEmpty
-                                ? 'No live Circles'
+                                ? 'No live V.Rs'
                                 : '${rooms.length} live now',
                             style: const TextStyle(
                               fontSize: 18,
@@ -474,21 +474,21 @@ class _CircleCard extends StatelessWidget {
 
     if (isMember) {
       orbitText = connections == 1
-          ? '1 person has kept this Circle close'
-          : '$connections people have kept this Circle close';
+          ? '1 person has kept this V.R close'
+          : '$connections people have kept this V.R close';
     } else if (relationshipLevel == CircleMembershipLevel.regular) {
       orbitText = visits > 0
           ? 'You have found your way back $visits times'
-          : 'This Circle is becoming familiar';
+          : 'This V.R is becoming familiar';
     } else if (relationshipLevel == CircleMembershipLevel.familiar) {
       orbitText = visits > 1
           ? 'You have returned $visits times'
           : 'You have started a connection here';
     } else if (isTeam) {
-      orbitText = 'You help shape this Circle';
+      orbitText = 'You help shape this V.R';
     } else {
       orbitText = connections > 0
-          ? '$connections people orbiting this Circle'
+          ? '$connections people in this V.R'
           : 'A place waiting for its people';
     }
 
@@ -770,8 +770,8 @@ class _CircleCard extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 membership?.claimedAt != null
-                                    ? 'This Circle is part of your journey.'
-                                    : 'You chose to keep this Circle close.',
+                                    ? 'This V.R is part of your journey.'
+                                    : 'You chose to keep this V.R close.',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: scheme.onSurface.withValues(
@@ -797,7 +797,7 @@ class _CircleCard extends StatelessWidget {
                   child: FilledButton(
                     onPressed: onTap,
                     child: Text(
-                      isMember ? 'ENTER YOUR CIRCLE' : 'ENTER CIRCLE',
+                      isMember ? 'ENTER YOUR V.R' : 'ENTER V.R',
                       style: const TextStyle(
                         fontWeight: FontWeight.w900,
                         letterSpacing: .5,
@@ -939,14 +939,14 @@ class _EmptyCircles extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Text(
-              'There are no live Circles right now. Create one and let people drop in.',
+              'There are no live V.Rs right now. Create one and let people drop in.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: onCreate,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Start a Circle'),
+              label: const Text('Start a V.R'),
             ),
           ],
         ),

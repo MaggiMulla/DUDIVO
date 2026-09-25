@@ -65,7 +65,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 ),
                 SizedBox(height: 7),
                 Text(
-                  'Make your identity, conversations and Circles feel more like you.',
+                  'Make your identity, conversations and V.Rs feel more like you.',
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 14,
@@ -119,7 +119,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 trailing: DropdownButton<String>(
                   value: profile.avatarShape,
                   items: const [
-                    DropdownMenuItem(value: 'circle', child: Text('Circle')),
+                    DropdownMenuItem(value: 'circle', child: Text('V.R')),
                     DropdownMenuItem(
                       value: 'squircle',
                       child: Text('Squircle'),
@@ -195,7 +195,7 @@ class _PremiumPageState extends State<PremiumPage> {
           const SizedBox(height: 18),
           _section(
             context,
-            title: 'Circles',
+            title: 'V.Rs',
             icon: Icons.graphic_eq_rounded,
             children: [
               SwitchListTile.adaptive(
@@ -205,10 +205,8 @@ class _PremiumPageState extends State<PremiumPage> {
                   premium.setCirclePasswordProtection(value);
                   setState(() {});
                 },
-                title: const Text('Circle password protection'),
-                subtitle: const Text(
-                  'Protect private Circles with a password.',
-                ),
+                title: const Text('V.R password protection'),
+                subtitle: const Text('Protect private V.Rs with a password.'),
               ),
             ],
           ),

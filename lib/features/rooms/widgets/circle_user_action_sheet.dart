@@ -59,7 +59,7 @@ class CircleUserActionSheet extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.auto_stories_outlined),
-            title: const Text('Circle Story'),
+            title: const Text('V.R Story'),
             onTap: () => Navigator.pop(context),
           ),
           const Divider(),
@@ -136,12 +136,12 @@ class CircleUserActionSheet extends StatelessWidget {
             ),
             ListTile(
               leading: const Icon(Icons.block_outlined),
-              title: const Text('Ban from Circle'),
+              title: const Text('Ban from V.R'),
               onTap: () {
                 Navigator.pop(context);
                 _reasonDialog(
                   context,
-                  title: 'BAN FROM CIRCLE',
+                  title: 'BAN FROM V.R',
                   action: 'BAN',
                   destructive: true,
                   onConfirm: (reason) {

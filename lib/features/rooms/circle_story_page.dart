@@ -57,7 +57,7 @@ class _CircleStoryPageState extends State<CircleStoryPage> {
     final milestones = membership?.story ?? const <CircleStoryMilestone>[];
 
     return Scaffold(
-      appBar: AppBar(title: const Text('CIRCLE STORY')),
+      appBar: AppBar(title: const Text('V.R STORY')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -132,7 +132,7 @@ class _CircleStoryPageState extends State<CircleStoryPage> {
             SwitchListTile(
               value: privacy.showContributionMilestones,
               title: const Text('Contribution milestones'),
-              subtitle: const Text('First hosted and Circle Team history'),
+              subtitle: const Text('First hosted and V.R Team history'),
               onChanged: (value) {
                 governance.updateStoryPrivacy(
                   roomId: widget.roomId,
@@ -217,7 +217,7 @@ class _CircleStoryPageState extends State<CircleStoryPage> {
     }
 
     if (value.contains('team')) {
-      return 'Became Circle Team';
+      return 'Became V.R Team';
     }
 
     return type;

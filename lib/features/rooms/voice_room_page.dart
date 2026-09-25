@@ -127,9 +127,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'You cannot enter this Circle because you are banned.',
-            ),
+            content: Text('You cannot enter this V.R because you are banned.'),
           ),
         );
 
@@ -220,9 +218,9 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     final shouldLeave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Leave Circle?'),
+        title: const Text('Leave V.R?'),
         content: const Text(
-          'You can return to this Circle later while it is still live.',
+          'You can return to this V.R later while it is still live.',
         ),
         actions: [
           TextButton(
@@ -251,7 +249,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Only the Circle owner or an authorized admin can end it.',
+            'Only the V.R owner or an authorized admin can end it.',
           ),
         ),
       );
@@ -262,9 +260,9 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.stop_circle_outlined),
-        title: const Text('End Circle?'),
+        title: const Text('End V.R?'),
         content: const Text(
-          'This will end the live Circle for everyone. The Circle identity and '
+          'This will end the live V.R for everyone. The V.R identity and '
           'relationships remain available, but this live session will close.',
         ),
         actions: [
@@ -274,7 +272,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
           ),
           FilledButton.icon(
             icon: const Icon(Icons.stop_circle_rounded),
-            label: const Text('End Circle'),
+            label: const Text('End V.R'),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
@@ -295,7 +293,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     if (!closed) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Unable to end this Circle.')),
+          const SnackBar(content: Text('Unable to end this V.R.')),
         );
       }
       return;
@@ -312,7 +310,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Circle ended.')));
+    ).showSnackBar(const SnackBar(content: Text('V.R ended.')));
 
     Navigator.of(context).pop();
   }
@@ -330,17 +328,17 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
               children: [
                 ListTile(
                   leading: const Icon(Icons.info_outline_rounded),
-                  title: const Text('Circle info'),
+                  title: const Text('V.R info'),
                   subtitle: Text(
                     widget.subtitle?.trim().isNotEmpty == true
                         ? widget.subtitle!
-                        : 'Live Circle conversation',
+                        : 'Live V.R conversation',
                   ),
                 ),
                 const Divider(),
                 ListTile(
                   leading: const Icon(Icons.exit_to_app_rounded),
-                  title: const Text('Leave Circle'),
+                  title: const Text('Leave V.R'),
                   onTap: () {
                     Navigator.pop(sheetContext);
                     _leaveCircle();
@@ -353,7 +351,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                       color: Colors.red,
                     ),
                     title: const Text(
-                      'End Circle',
+                      'End V.R',
                       style: TextStyle(color: Colors.red),
                     ),
                     subtitle: const Text('Ends the live session for everyone'),
@@ -416,12 +414,12 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Circle options',
+            tooltip: 'V.R options',
             onPressed: _showCircleMenu,
             icon: const Icon(Icons.more_horiz_rounded),
           ),
           IconButton(
-            tooltip: 'People in Circle',
+            tooltip: 'People in V.R',
             onPressed: () {
               showModalBottomSheet<void>(
                 context: context,
@@ -612,7 +610,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                   const Expanded(
                     child: _SectionLabel(
                       icon: Icons.forum_rounded,
-                      title: 'Circle chat',
+                      title: 'V.R chat',
                     ),
                   ),
                   Text(
@@ -822,7 +820,7 @@ class _PeopleSheet extends StatelessWidget {
                       children: [
                         Icon(Icons.person_remove_alt_1_rounded),
                         SizedBox(width: 10),
-                        Text('Remove from Circle'),
+                        Text('Remove from V.R'),
                       ],
                     ),
                   ),
@@ -844,7 +842,7 @@ class _PeopleSheet extends StatelessWidget {
                   const Icon(Icons.people_alt_rounded),
                   const SizedBox(width: 10),
                   Text(
-                    'People in Circle',
+                    'People in V.R',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -896,9 +894,7 @@ class _PeopleSheet extends StatelessWidget {
                   if (speakers.isEmpty && listeners.isEmpty)
                     const Padding(
                       padding: EdgeInsets.all(32),
-                      child: Center(
-                        child: Text('No one is in this Circle yet.'),
-                      ),
+                      child: Center(child: Text('No one is in this V.R yet.')),
                     ),
                 ],
               ),
@@ -1244,7 +1240,7 @@ class _BottomControls extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
-                tooltip: 'Circle chat',
+                tooltip: 'V.R chat',
                 onPressed: onChat,
                 icon: Icon(
                   chatOpen ? Icons.forum_rounded : Icons.forum_outlined,
@@ -1296,7 +1292,7 @@ class _MessageComposer extends StatelessWidget {
                   minLines: 1,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    hintText: 'Say something to the Circle…',
+                    hintText: 'Say something to the V.R…',
                     filled: true,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(22),

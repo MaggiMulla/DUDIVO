@@ -216,7 +216,7 @@ class _MatchPageState extends State<MatchPage> {
           ),
           const SizedBox(height: 6),
           Text(
-            'People from your conversations and Echo connections.',
+            'People from your conversations and Fav Of connections.',
             style: TextStyle(color: scheme.onSurface.withValues(alpha: .58)),
           ),
           const SizedBox(height: 14),
@@ -812,7 +812,7 @@ class _CallsEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 7),
             const Text(
-              'People you message or connect with through Echo will appear here.',
+              'People you message or connect with through Fav Of will appear here.',
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 18),

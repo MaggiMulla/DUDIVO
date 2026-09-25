@@ -71,7 +71,7 @@ class _FriendsPageState extends State<FriendsPage> {
         children: [
           if (incoming.isNotEmpty) ...[
             const Text(
-              'Echo requests',
+              'Fav Of requests',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
@@ -89,14 +89,14 @@ class _FriendsPageState extends State<FriendsPage> {
                   ),
                   subtitle: Text(
                     _username(request.senderId).isEmpty
-                        ? 'Sent you an Echo Request'
+                        ? 'Sent you a Fav Of Request'
                         : '@${_username(request.senderId)}',
                   ),
                   onTap: () => _openProfile(request.senderId),
                   trailing: Wrap(
                     children: [
                       IconButton(
-                        tooltip: 'Accept Echo',
+                        tooltip: 'Accept Fav Of',
                         onPressed: () => _accept(request),
                         icon: const Icon(Icons.check_rounded),
                       ),
@@ -132,7 +132,7 @@ class _FriendsPageState extends State<FriendsPage> {
                     _displayName(request.receiverId),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  subtitle: const Text('Echo Request pending'),
+                  subtitle: const Text('Fav Of Request pending'),
                   onTap: () => _openProfile(request.receiverId),
                   trailing: TextButton(
                     onPressed: () {
@@ -149,7 +149,7 @@ class _FriendsPageState extends State<FriendsPage> {
           ],
 
           const Text(
-            'Your Echoes',
+            'Your Fav Of',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
 
@@ -164,12 +164,12 @@ class _FriendsPageState extends State<FriendsPage> {
                     Icon(Icons.graphic_eq_rounded, size: 46),
                     SizedBox(height: 12),
                     Text(
-                      'No Echoes yet',
+                      'No Fav Of yet',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Connect with people and build your Echoes.',
+                      'Connect with people and build your Fav Of list.',
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -189,10 +189,10 @@ class _FriendsPageState extends State<FriendsPage> {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: _username(userId).isEmpty
-                      ? const Text('Echo connected')
+                      ? const Text('Fav Of connected')
                       : Text('@${_username(userId)}'),
                   trailing: IconButton(
-                    tooltip: 'Remove Echo',
+                    tooltip: 'Remove Fav Of',
                     icon: const Icon(Icons.more_horiz_rounded),
                     onPressed: () => _showEchoOptions(userId),
                   ),

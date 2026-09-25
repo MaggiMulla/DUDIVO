@@ -155,9 +155,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
     );
     if (claimed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Your place in this Circle is now yours.'),
-        ),
+        const SnackBar(content: Text('Your place in this V.R is now yours.')),
       );
       refresh();
     }
@@ -265,7 +263,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
               ),
               ListTile(
                 leading: const Icon(Icons.auto_stories_outlined),
-                title: const Text('Circle Story'),
+                title: const Text('V.R Story'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   _openStory(
@@ -359,12 +357,12 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                   authority != CircleAuthority.owner) ...[
                 ListTile(
                   leading: const Icon(Icons.block_outlined),
-                  title: const Text('Ban from Circle'),
+                  title: const Text('Ban from V.R'),
                   onTap: () async {
                     Navigator.pop(sheetContext);
                     final reason = await _reasonDialog(
                       'Ban ${person.name}',
-                      'Reason for the Circle ban',
+                      'Reason for the V.R ban',
                     );
                     if (reason == null) {
                       return;
@@ -515,7 +513,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
           children: [
             ListTile(
               leading: const Icon(Icons.auto_stories_outlined),
-              title: const Text('Circle Story'),
+              title: const Text('V.R Story'),
               onTap: () {
                 Navigator.pop(sheetContext);
                 _openStory(own: true);
@@ -529,7 +527,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
             if (permanent)
               ListTile(
                 leading: const Icon(Icons.admin_panel_settings_outlined),
-                title: const Text('Circle Management'),
+                title: const Text('V.R Management'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   Navigator.of(context).push(
@@ -546,7 +544,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
               ),
             ListTile(
               leading: const Icon(Icons.exit_to_app_rounded),
-              title: const Text('Leave Circle'),
+              title: const Text('Leave V.R'),
               onTap: () {
                 Navigator.pop(sheetContext);
                 Navigator.pop(context);
@@ -626,7 +624,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                 ),
               ),
             IconButton(
-              tooltip: 'Circle options',
+              tooltip: 'V.R options',
               onPressed: _showMore,
               icon: const Icon(Icons.more_horiz_rounded),
             ),
@@ -668,7 +666,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                   _SpeakerPanel(people: speakers, onTap: _participantSheet),
                   const SizedBox(height: 16),
                   _SectionTitle(
-                    title: 'AROUND THE CIRCLE',
+                    title: 'AROUND THE V.R',
                     icon: Icons.groups_2_outlined,
                   ),
                   const SizedBox(height: 10),
@@ -694,7 +692,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                   ),
                 const SizedBox(height: 18),
                 _SectionTitle(
-                  title: 'CIRCLE STORY',
+                  title: 'V.R STORY',
                   icon: Icons.auto_stories_outlined,
                 ),
                 const SizedBox(height: 10),
@@ -720,10 +718,10 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                   const SizedBox(height: 12),
                   _FeatureCard(
                     icon: Icons.admin_panel_settings_outlined,
-                    title: 'Circle Team',
+                    title: 'V.R Team',
                     text:
                         'Owner and Admin controls cover permanent moderation, bans, revokes, appeals and moderation history.',
-                    action: 'MANAGE CIRCLE',
+                    action: 'MANAGE V.R',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
                         builder: (_) => CircleManagementPage(
@@ -793,7 +791,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
             padding: const EdgeInsets.all(18),
             children: [
               const Text(
-                'PEOPLE IN CIRCLE',
+                'PEOPLE IN V.R',
                 style: TextStyle(fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 12),
@@ -876,7 +874,7 @@ class _IdentityCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Circle • $level',
+                      'V.R • $level',
                       style: TextStyle(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w700,
@@ -944,8 +942,8 @@ class _AtmosphereCard extends StatelessWidget {
           Expanded(
             child: Text(
               live
-                  ? '$speakers speaking • $listeners listening • the Circle is alive now'
-                  : 'Quiet right now • the Circle is still here for the next conversation',
+                  ? '$speakers speaking • $listeners listening • the V.R is alive now'
+                  : 'Quiet right now • the V.R is still here for the next conversation',
               style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3),
             ),
           ),
@@ -1053,7 +1051,7 @@ class _SpeakerPanel extends StatelessWidget {
             Icon(Icons.graphic_eq_rounded, size: 42, color: scheme.primary),
             const SizedBox(height: 10),
             const Text(
-              'The Circle stage is quiet',
+              'The V.R stage is quiet',
               style: TextStyle(fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 5),
@@ -1094,7 +1092,7 @@ class _SpeakerPanel extends StatelessWidget {
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
-                  'On the Circle stage',
+                  'On the V.R stage',
                   style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                 ),
               ),
@@ -1231,7 +1229,7 @@ class _ListenerStrip extends StatelessWidget {
 
     if (people.isEmpty) {
       return _SoftEmpty(
-        text: 'Nobody is listening yet. Be the first to join the Circle.',
+        text: 'Nobody is listening yet. Be the first to join the V.R.',
       );
     }
 
@@ -1445,8 +1443,8 @@ class _StoryPreview extends StatelessWidget {
               Expanded(
                 child: Text(
                   items.isEmpty
-                      ? 'Your Circle Story starts with discovery.'
-                      : '${items.length} meaningful moments in this Circle',
+                      ? 'Your V.R Story starts with discovery.'
+                      : '${items.length} meaningful moments in this V.R',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -1662,7 +1660,7 @@ class _DmOverlay extends StatelessWidget {
                       ],
                     ),
                     const Text(
-                      'Private conversation • your Circle stays active underneath',
+                      'Private conversation • your V.R stays active underneath',
                       style: TextStyle(fontSize: 12),
                     ),
                     const SizedBox(height: 10),

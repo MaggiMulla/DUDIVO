@@ -310,9 +310,9 @@ class _PremiumCustomizationPageState extends State<PremiumCustomizationPage> {
             _showPremiumMessage();
           }
         },
-        title: const Text('Circle password protection'),
+        title: const Text('V.R password protection'),
         subtitle: const Text(
-          'Premium users can protect their Circles with a password.',
+          'Premium users can protect their V.Rs with a password.',
         ),
       ),
     );

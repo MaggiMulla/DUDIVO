@@ -36,7 +36,7 @@ class _CircleIdentityPrivacySheetState
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'CIRCLE IDENTITY',
+              'V.R IDENTITY',
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -46,7 +46,7 @@ class _CircleIdentityPrivacySheetState
               value: showClaimedDate,
               title: const Text('Show Place claimed date'),
               subtitle: const Text(
-                'When hidden, only the Circle Owner can see your claimed date.',
+                'When hidden, only the V.R Owner can see your claimed date.',
               ),
               onChanged: (value) {
                 setState(() {

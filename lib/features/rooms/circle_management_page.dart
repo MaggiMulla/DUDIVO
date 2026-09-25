@@ -38,9 +38,9 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
   Widget build(BuildContext context) {
     if (!canManage) {
       return Scaffold(
-        appBar: AppBar(title: const Text('CIRCLE MANAGEMENT')),
+        appBar: AppBar(title: const Text('V.R MANAGEMENT')),
         body: const Center(
-          child: Text('You do not have access to Circle Management.'),
+          child: Text('You do not have access to V.R Management.'),
         ),
       );
     }
@@ -54,7 +54,7 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
     final logs = governance.moderationLogs(roomId: widget.roomId);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('CIRCLE MANAGEMENT')),
+      appBar: AppBar(title: const Text('V.R MANAGEMENT')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

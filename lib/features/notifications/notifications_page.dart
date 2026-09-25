@@ -78,7 +78,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           builder: (_) => VoiceRoomPage(
             title: item.data['roomTitle']?.toString().trim().isNotEmpty == true
                 ? item.data['roomTitle'].toString()
-                : 'Circle',
+                : 'V.R',
             roomId: roomId,
           ),
         ),
@@ -412,7 +412,7 @@ class _PulseCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            'Circle',
+                            'V.R',
                             style: TextStyle(
                               fontSize: 11,
                               color: scheme.onSurface.withValues(alpha: .48),
@@ -455,8 +455,8 @@ class _PulseActionChip extends StatelessWidget {
       'mention' => 'Mention',
       'compliment' => 'Compliment',
       'friend_request' => 'Friend',
-      'echo_request' => 'Echo',
-      'circle_invite' => 'Circle',
+      'echo_request' => 'Fav Of',
+      'circle_invite' => 'V.R',
       _ => action.replaceAll('_', ' '),
     };
 
@@ -500,7 +500,7 @@ class _PulseEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Circle moments, social activity, achievements and important updates will appear here.',
+              'V.R moments, social activity, achievements and important updates will appear here.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: scheme.onSurface.withValues(alpha: .58),
