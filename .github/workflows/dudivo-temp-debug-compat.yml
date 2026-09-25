@@ -42,7 +42,7 @@ jobs:
           storePassword=$DEBUG_PASSWORD
           keyPassword=$DEBUG_PASSWORD
           keyAlias=dudivo
-          storeFile=debug-signing/dudivo-debug.keystore
+          storeFile=../debug-signing/dudivo-debug.keystore
           EOF
 
       - name: Get dependencies
