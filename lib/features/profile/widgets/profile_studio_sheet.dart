@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/models/user_profile.dart';
+import '../../../core/services/premium_access_service.dart';
+import '../../../core/services/profile_customization_service.dart';
 
 class ProfileStudioSheet extends StatefulWidget {
   final UserProfile profile;
@@ -43,6 +45,7 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
   String? _previewImagePath;
   String _activeShape = 'circle';
   bool _processing = false;
+  String? _previewBackdropPath;
 
   @override
   void initState() {
@@ -51,13 +54,6 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
   }
 
   Future<void> _pickImage(ImageSource source, {bool isBackdrop = false}) async {
-    if (isBackdrop &&
-        source == ImageSource.gallery &&
-        !widget.profile.premium) {
-      _showPremiumLockDialog('Gallery Custom Backdrop');
-      return;
-    }
-
     setState(() => _processing = true);
     try {
       final picker = ImagePicker();
@@ -77,7 +73,13 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
         final destination = File('${avatarDir.path}/$filename');
         await sourceFile.copy(destination.path);
 
-        setState(() => _previewImagePath = destination.path);
+        setState(() {
+          if (isBackdrop) {
+            _previewBackdropPath = destination.path;
+          } else {
+            _previewImagePath = destination.path;
+          }
+        });
       }
     } finally {
       if (mounted) setState(() => _processing = false);
@@ -85,16 +87,11 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
   }
 
   void _handleTabChange(int index) {
-    // Shape changes (index 1) require Premium
-    if (index == 1 && !widget.profile.premium) {
-      _showPremiumLockDialog('Shape Customization');
-      return;
-    }
     setState(() => _tab = index);
   }
 
-  void _showPremiumLockDialog(String featureName) {
-    showDialog(
+  Future<void> _showPremiumLockDialog(String featureName) async {
+    await showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: Row(
@@ -120,9 +117,22 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
     );
   }
 
-  void _saveAndClose() {
+  Future<void> _saveAndClose() async {
+    final premium = widget.profile.premium ||
+        PremiumAccessService.instance.hasPremium(widget.profile.id);
+    final shapeChanged = _activeShape != ProfileCustomizationService.avatarShape;
+    final backdropChanged = _previewBackdropPath != null;
+
+    if ((shapeChanged || backdropChanged) && !premium) {
+      await _showPremiumLockDialog('Profile Studio changes');
+      return;
+    }
+
+    if (shapeChanged) ProfileCustomizationService.setAvatarShape(_activeShape);
+    if (backdropChanged) ProfileCustomizationService.setBackground(_previewBackdropPath);
+
     widget.onImageSaved(_previewImagePath);
-    Navigator.pop(context);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
@@ -191,7 +201,7 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
                     foregroundColor: scheme.onPrimaryContainer,
                   ),
                   child: const Text(
-                    'Done',
+                    'Save',
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -210,6 +220,13 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
                 Stack(
                   alignment: Alignment.center,
                   children: [
+                    if (_previewBackdropPath != null)
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.file(File(_previewBackdropPath!), fit: BoxFit.cover),
+                        ),
+                      ),
                     Container(
                       width: 180,
                       height: 180,

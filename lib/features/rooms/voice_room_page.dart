@@ -57,7 +57,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
   final Set<String> _seenCircleMessageIds = <String>{};
 
   String get currentUserId => AppRepository.currentUserId;
-  static const currentUserName = 'You';
+  String get currentUserName => AppRepository.instance.getUserName(currentUserId);
 
   CircleAuthority authorityOf(String userId) =>
       governance.authority(roomId: widget.roomId, userId: userId);
@@ -145,7 +145,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   @override
   void dispose() {
-    service.leave(roomId: widget.roomId, userId: currentUserId);
+    final room = service.find(widget.roomId);
+    if (room == null || room.hostId != currentUserId) {
+      service.leave(roomId: widget.roomId, userId: currentUserId);
+    }
     governance.clearSessionRoles(widget.roomId);
 
     messageController.dispose();

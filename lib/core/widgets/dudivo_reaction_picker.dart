@@ -5,39 +5,67 @@ import '../data/app_repository.dart';
 class DudivoReactionTrigger extends StatelessWidget {
   final Function(String) onReact;
   final bool hasReacted;
+  final String? selectedReaction;
 
   const DudivoReactionTrigger({
     super.key,
     required this.onReact,
     this.hasReacted = false,
+    this.selectedReaction,
   });
+
+  Future<void> _openPicker(BuildContext context) async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DudivoReactionPicker(
+        selectedReaction: selectedReaction,
+        onReact: (emoji) => Navigator.of(sheetContext).pop(emoji),
+      ),
+    );
+
+    if (selected != null && selected.isNotEmpty && context.mounted) {
+      onReact(selected);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const label = 'React';
+
     return GestureDetector(
-      onTap: () => onReact('❤️'),
-      onLongPress: () {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            contentPadding: EdgeInsets.zero,
-            content: DudivoReactionPicker(
-              onReact: (emoji) {
-                Navigator.pop(context);
-                onReact(emoji);
-              },
-            ),
-          ),
-        );
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Icon(
-          hasReacted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+      onTap: () => onReact(selectedReaction ?? '❤️'),
+      onLongPress: () => _openPicker(context),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
           color: hasReacted
-              ? Theme.of(context).colorScheme.primary
-              : Theme.of(context).colorScheme.onSurfaceVariant,
-          size: 20,
+              ? scheme.primaryContainer
+              : scheme.surfaceContainerHighest.withValues(alpha: .65),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: hasReacted ? scheme.primary.withValues(alpha: .45) : scheme.outlineVariant,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              selectedReaction == null
+                  ? Icons.emoji_emotions_outlined
+                  : Icons.check_circle_rounded,
+              size: 17,
+              color: hasReacted ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 5),
+            const Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 3),
+            Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
     );
@@ -46,72 +74,61 @@ class DudivoReactionTrigger extends StatelessWidget {
 
 class DudivoReactionPicker extends StatelessWidget {
   final Function(String) onReact;
-  const DudivoReactionPicker({super.key, required this.onReact});
+  final String? selectedReaction;
 
-  void _showFullPicker(BuildContext context) {
-    final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Reaction'),
-        content: TextField(
-          controller: controller,
-          maxLength: 2,
-          decoration: const InputDecoration(hintText: 'Type any emoji here'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                onReact(controller.text.trim());
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('React'),
-          ),
-        ],
-      ),
-    );
-  }
+  const DudivoReactionPicker({
+    super.key,
+    required this.onReact,
+    this.selectedReaction,
+  });
+
+  static const _reactions = [
+    '❤️', '😂', '👍', '🔥', '🎉', '😍', '👏', '🤔', '😮', '😢', '😡', '🤝',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final defaultEmojis = ['❤️', '😂', '😮', '😢', '🙏', '🔥'];
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(30),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ...defaultEmojis.map(
-            (emoji) => InkWell(
-              onTap: () => onReact(emoji),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(emoji, style: const TextStyle(fontSize: 22)),
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Choose a reaction', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 5),
+              Text('Tap the same reaction again to remove it.', style: TextStyle(color: scheme.onSurfaceVariant)),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _reactions.map((emoji) {
+                  final selected = selectedReaction == emoji;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => onReact(emoji),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 120),
+                      width: 52,
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest.withValues(alpha: .55),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
+                      ),
+                      child: Text(emoji, style: const TextStyle(fontSize: 25)),
+                    ),
+                  );
+                }).toList(),
               ),
-            ),
+            ],
           ),
-          Container(
-            width: 1,
-            height: 24,
-            color: Colors.grey.withValues(alpha: 0.3),
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-          ),
-          IconButton(
-            icon: const Icon(Icons.add_circle_outline_rounded),
-            onPressed: () => _showFullPicker(context),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
-        ],
+        ),
       ),
     );
   }

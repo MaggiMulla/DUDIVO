@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +10,8 @@ import '../../core/services/privacy_service.dart';
 import '../../core/services/settings_service.dart';
 import '../../core/widgets/section_title.dart';
 import '../premium/monetization_page.dart';
+import '../premium/visitors_page.dart';
+import '../profile/widgets/profile_studio_sheet.dart';
 import 'widgets/settings_switch_tile.dart';
 import 'widgets/settings_tile.dart';
 
@@ -285,6 +288,48 @@ class _SettingsPageState extends State<SettingsPage> {
                         setState(() {});
                       }
                     },
+                  ),
+                  SettingsSwitchTile(
+                    title: 'Available for voice calls',
+                    subtitle: 'Let people discover you for voice conversations.',
+                    value: repository.currentProfile?.availableForCalls ?? true,
+                    onChanged: (value) async {
+                      final current = repository.currentProfile;
+                      if (current == null) return;
+                      await repository.saveProfile(current.copyWith(availableForCalls: value));
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  SettingsTile(
+                    icon: Icons.person_rounded,
+                    title: 'Profile Studio',
+                    subtitle: 'Preview your profile photo, shape and backdrop',
+                    onTap: () {
+                      final current = repository.currentProfile;
+                      if (current == null) return;
+                      ProfileStudioSheet.show(
+                        context,
+                        current,
+                        current.profileImagePath,
+                        (path) {
+                          if (path == null) return;
+                          unawaited(
+                            repository.saveProfile(
+                              current.copyWith(
+                                profileImagePath: path,
+                                avatarUrl: path,
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  SettingsTile(
+                    icon: Icons.visibility_outlined,
+                    title: 'Visitors',
+                    subtitle: 'See who visited your profile',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisitorsPage(userId: AppRepository.currentUserId))),
                   ),
                   SettingsTile(
                     icon: Icons.block_outlined,

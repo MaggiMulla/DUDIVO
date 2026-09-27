@@ -31,6 +31,7 @@ import '../services/session_service.dart';
 import '../services/coin_service.dart';
 import '../services/favourite_service.dart';
 import '../services/voice_room_service.dart';
+import '../services/profile_service.dart';
 import '../models/voice_room.dart';
 
 class AppRepository {
@@ -413,6 +414,24 @@ class AppRepository {
   Account? get currentAccount => _account;
 
   UserProfile? get currentProfile => _profile;
+
+  Future<void> saveProfile(UserProfile profile) async {
+    await ProfileService.instance.saveProfile(profile);
+    _profile = profile;
+    if (_account != null && _account!.id == profile.id) {
+      _account = Account(
+        id: _account!.id,
+        phoneNumber: _account!.phoneNumber,
+        name: profile.displayName,
+        username: profile.username ?? '',
+        profileCode: profile.profileCode,
+        bio: profile.bio ?? '',
+        profileImagePath: profile.profileImagePath,
+        isLoggedIn: true,
+      );
+    }
+    await _saveAccountAndProfile();
+  }
 
   ProfileSettings get profileSettings => _profileSettings;
 
@@ -1171,6 +1190,24 @@ class AppRepository {
     await _saveCommunityComments();
   }
 
+  Future<void> updateCommunityComment(String commentId, String text) async {
+    final index = _communityComments.indexWhere((item) => item.id == commentId);
+    if (index < 0 || _communityComments[index].userId != currentUserId) return;
+    final value = text.trim();
+    if (value.isEmpty) return;
+    final old = _communityComments[index];
+    _communityComments[index] = CommunityComment(
+      id: old.id,
+      topicId: old.topicId,
+      userId: old.userId,
+      text: value,
+      createdAt: old.createdAt,
+      voicePath: old.voicePath,
+      parentId: old.parentId,
+    );
+    await _saveCommunityComments();
+  }
+
   List<CommunityComment> getCommentsForTopic(String topicId) {
     return _communityComments
         .where((comment) => comment.topicId == topicId)
@@ -1189,6 +1226,7 @@ class AppRepository {
               'text': c.text,
               'createdAt': c.createdAt.toIso8601String(),
               'voicePath': c.voicePath,
+              'parentId': c.parentId,
             },
           )
           .toList(),
@@ -1272,6 +1310,59 @@ class AppRepository {
         .length;
   }
 
+  int getReactionTotal(String topicId, {String? commentId}) {
+    return _communityReactions
+        .where((item) => item.topicId == topicId && item.commentId == commentId)
+        .length;
+  }
+
+  String? getCurrentCommunityReaction(String topicId, {String? commentId}) {
+    for (final item in _communityReactions) {
+      if (item.topicId == topicId &&
+          item.commentId == commentId &&
+          item.userId == currentUserId) {
+        return item.reaction;
+      }
+    }
+    return null;
+  }
+
+  Future<void> setCommunityCommentReaction({
+    required String topicId,
+    required String commentId,
+    required String reaction,
+  }) async {
+    final value = reaction.trim();
+    if (value.isEmpty) return;
+
+    final existing = _communityReactions
+        .where((item) =>
+            item.topicId == topicId &&
+            item.commentId == commentId &&
+            item.userId == currentUserId)
+        .toList();
+    final same = existing.where((item) => item.reaction == value).toList();
+
+    if (same.isNotEmpty) {
+      _communityReactions.remove(same.first);
+    } else {
+      _communityReactions.removeWhere((item) =>
+          item.topicId == topicId &&
+          item.commentId == commentId &&
+          item.userId == currentUserId);
+      _communityReactions.add(
+        CommunityReaction(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          topicId: topicId,
+          userId: currentUserId,
+          reaction: value,
+          commentId: commentId,
+        ),
+      );
+    }
+    await _saveCommunityReactions();
+  }
+
   /// All unique reaction types used on a topic.
   ///
   /// There is intentionally no four-type limit here. The Home feed only
@@ -1329,17 +1420,7 @@ class AppRepository {
   }
 
   /// The reaction currently selected by the signed-in user.
-  String? getCurrentCommunityReaction(String topicId) {
-    for (final item in _communityReactions) {
-      if (item.topicId == topicId &&
-          item.commentId == null &&
-          item.userId == currentUserId) {
-        return item.reaction;
-      }
-    }
-
-    return null;
-  }
+  // Reaction selected by the current user for a topic or comment.
 
   /// Selects a reaction.
   ///
@@ -1523,17 +1604,36 @@ class AppRepository {
   }
 
   String getUserName(String userId) {
+    String usable(String? value) {
+      final name = value?.trim() ?? '';
+      if (name.isEmpty) return '';
+      final normalized = name.toLowerCase();
+      if (normalized == 'user' || normalized == 'dudivo user') return '';
+      return name;
+    }
+
     if (_profile != null && _profile!.id == userId) {
-      return _profile!.name;
+      final name = usable(_profile!.displayName);
+      if (name.isNotEmpty) return name;
+    }
+
+    if (_account != null && _account!.id == userId) {
+      final name = usable(_account!.name);
+      if (name.isNotEmpty) return name;
+    }
+
+    final firebaseName = usable(FirebaseAuth.instance.currentUser?.displayName);
+    if (firebaseName.isNotEmpty && userId == FirebaseAuth.instance.currentUser?.uid) {
+      return firebaseName;
     }
 
     final person = _people.where((p) => p.id == userId);
-
     if (person.isNotEmpty) {
-      return person.first.name;
+      final name = usable(person.first.name);
+      if (name.isNotEmpty) return name;
     }
 
-    return 'User';
+    return 'DUDIVO Member';
   }
 
   UserProfile? getProfileWithEchoCount(String userId) {

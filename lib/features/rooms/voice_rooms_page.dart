@@ -207,7 +207,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
       title: result.title,
       description: result.description,
       hostId: AppRepository.currentUserId,
-      hostName: 'You',
+      hostName: AppRepository.instance.getUserName(AppRepository.currentUserId),
       isPrivate: result.isPrivate,
     );
 
@@ -424,7 +424,7 @@ class _CircleCard extends StatelessWidget {
     final claimed = service.claimYourPlace(
       roomId: room.id,
       userId: userId,
-      userName: 'You',
+      userName: AppRepository.instance.getUserName(AppRepository.currentUserId),
     );
 
     if (!context.mounted) return;

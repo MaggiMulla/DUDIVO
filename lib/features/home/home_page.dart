@@ -17,9 +17,11 @@ import '../chat/chat_page.dart';
 import '../profile/profile_navigation.dart';
 import '../../core/services/profile_service.dart';
 import '../../core/services/safety_service.dart';
+import '../../core/widgets/dudivo_reaction_picker.dart';
 import '../community/community_topic_page.dart';
 import '../dudie/dudie_page.dart';
 import '../rooms/voice_room_page.dart';
+import '../premium/visitors_page.dart';
 
 class HomePage extends StatefulWidget {
   final VoidCallback onDiscover;
@@ -47,7 +49,6 @@ class _HomePageState extends State<HomePage> {
 
   StreamSubscription<List<dynamic>>? _pulseSubscription;
 
-  int _pulseUnreadCount = 0;
   int _tab = 0;
 
   bool get _isPremium {
@@ -67,12 +68,10 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-    _pulseUnreadCount = _pulse.unreadCount;
 
     _pulseSubscription = _pulse.stream.listen((_) {
       if (!mounted) return;
       setState(() {
-        _pulseUnreadCount = _pulse.unreadCount;
       });
     });
 
@@ -223,67 +222,103 @@ class _HomePageState extends State<HomePage> {
             }
 
             return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Start a conversation',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: textController,
-                    autofocus: true,
-                    maxLines: 5,
-                    decoration: const InputDecoration(
-                      hintText: 'What would you like to talk about?',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
+              padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).viewInsets.bottom + 14),
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(28),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: saving ? null : toggleRecording,
-                        icon: Icon(
-                          recording
-                              ? Icons.stop_rounded
-                              : Icons.mic_none_rounded,
-                        ),
-                        label: Text(recording ? 'Stop' : 'Voice note'),
-                      ),
-                      const SizedBox(width: 10),
-                      if (voicePath != null)
-                        const Expanded(
-                          child: Text(
-                            'Voice note ready. Everyone can listen.',
-                            maxLines: 2,
+                      Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: Icon(Icons.forum_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
                           ),
-                        )
-                      else
-                        const Spacer(),
-                      FilledButton(
-                        onPressed: saving ? null : post,
-                        child: const Text('Post'),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Start a conversation', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                                SizedBox(height: 3),
+                                Text('Share something people can respond to.'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .42),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                        ),
+                        child: TextField(
+                          controller: textController,
+                          autofocus: true,
+                          minLines: 5,
+                          maxLines: 9,
+                          maxLength: 500,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: const InputDecoration(
+                            hintText: 'What is on your mind?',
+                            border: InputBorder.none,
+                            counterText: '',
+                            contentPadding: EdgeInsets.all(18),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: saving ? null : toggleRecording,
+                              icon: Icon(recording ? Icons.stop_rounded : Icons.mic_none_rounded),
+                              label: Text(recording ? 'Stop voice note' : 'Add voice note'),
+                            ),
+                          ),
+                          if (voicePath != null) ...[
+                            const SizedBox(width: 8),
+                            const Icon(Icons.check_circle_rounded, size: 20),
+                          ],
+                        ],
+                      ),
+                      if (voicePath != null)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 7),
+                          child: Text('Voice note ready. Everyone can listen.'),
+                        ),
+                      if (!_isPremium)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text('Voice-note posting requires Premium. Text posts are free.', style: TextStyle(fontSize: 11)),
+                        ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: FilledButton.icon(
+                          onPressed: saving ? null : post,
+                          icon: saving
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.send_rounded),
+                          label: Text(saving ? 'Posting...' : 'Post conversation'),
+                        ),
                       ),
                     ],
                   ),
-                  if (!_isPremium)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Premium is required to post voice notes. Text posts are free.',
-                        style: TextStyle(fontSize: 12),
-                      ),
-                    ),
-                ],
+                ),
               ),
             );
           },
@@ -825,122 +860,67 @@ class _HomePageState extends State<HomePage> {
             final scheme = Theme.of(context).colorScheme;
 
             return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                MediaQuery.of(context).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
+              padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).viewInsets.bottom + 14),
+              child: Material(
+                color: scheme.surface,
+                borderRadius: BorderRadius.circular(28),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 46, height: 46,
+                            decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(15)),
+                            child: Icon(Icons.edit_rounded, color: scheme.onPrimaryContainer),
                           ),
-                          child: Icon(
-                            Icons.edit_rounded,
-                            color: scheme.onPrimaryContainer,
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Edit post', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                                SizedBox(height: 3),
+                                Text('Keep the conversation, refine the message.'),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Edit post',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text('Update your conversation'),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest.withValues(
-                          alpha: .45,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: scheme.outlineVariant.withValues(alpha: .5),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: .42), borderRadius: BorderRadius.circular(20), border: Border.all(color: scheme.outlineVariant)),
+                        child: TextField(
+                          controller: controller,
+                          autofocus: true, minLines: 6, maxLines: 10, maxLength: 500,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => setSheetState(() {}),
+                          decoration: const InputDecoration(hintText: 'Update your conversation...', border: InputBorder.none, contentPadding: EdgeInsets.all(18)),
                         ),
                       ),
-                      child: TextField(
-                        controller: controller,
-                        autofocus: true,
-                        minLines: 6,
-                        maxLines: 10,
-                        textCapitalization: TextCapitalization.sentences,
-                        onChanged: (_) => setSheetState(() {}),
-                        decoration: const InputDecoration(
-                          hintText: 'What would you like to change?',
-                          border: InputBorder.none,
-                          contentPadding: EdgeInsets.all(18),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${controller.text.length} characters',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              Navigator.pop(sheetContext);
-                            },
-                            child: const Text('Cancel'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: () async {
-                              await repository.updateCommunityTopic(
-                                topicId: topic.id,
-                                title: topic.title,
-                                content: controller.text,
-                              );
-
-                              if (sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
-                              }
-
-                              if (mounted) {
-                                setState(() {});
-                              }
+                      const SizedBox(height: 6),
+                      Align(alignment: Alignment.centerRight, child: Text('${controller.text.length}/500', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Cancel'))),
+                          const SizedBox(width: 10),
+                          Expanded(child: FilledButton.icon(
+                            onPressed: controller.text.trim().isEmpty ? null : () async {
+                              await repository.updateCommunityTopic(topicId: topic.id, title: topic.title, content: controller.text.trim());
+                              if (sheetContext.mounted) Navigator.pop(sheetContext);
+                              if (mounted) setState(() {});
                             },
                             icon: const Icon(Icons.check_rounded),
                             label: const Text('Save changes'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                          )),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -953,11 +933,26 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _deletePost(CommunityTopic topic) async {
-    await repository.deleteCommunityTopic(topic.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded),
+        title: const Text('Delete post?'),
+        content: const Text('This will permanently remove the post and its comments from this device.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
 
-    if (mounted) {
-      setState(() {});
-    }
+    await repository.deleteCommunityTopic(topic.id);
+    if (mounted) setState(() {});
   }
 
   Widget _buildFeed() {
@@ -1027,7 +1022,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildCircles() {
-    final rooms = _circles.allRooms;
+    final rooms = _circles.liveRooms;
     final scheme = Theme.of(context).colorScheme;
 
     return ListView(
@@ -1257,7 +1252,7 @@ class _HomePageState extends State<HomePage> {
       title: result.title,
       description: result.description,
       hostId: AppRepository.currentUserId,
-      hostName: 'You',
+      hostName: repository.getUserName(AppRepository.currentUserId),
       isPrivate: result.isPrivate,
     );
 
@@ -1279,16 +1274,16 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: -1),
         ),
         actions: [
-          Badge(
-            isLabelVisible: _pulseUnreadCount > 0,
-            label: Text(
-              _pulseUnreadCount > 99 ? '99+' : _pulseUnreadCount.toString(),
-            ),
-            child: IconButton(
-              tooltip: 'Pulse',
-              onPressed: widget.onNotifications,
-              icon: const Icon(Icons.notifications_none_rounded),
-            ),
+          IconButton(
+            tooltip: 'Visitors',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VisitorsPage(userId: AppRepository.currentUserId),
+                ),
+              );
+            },
+            icon: const Icon(Icons.visibility_outlined),
           ),
           const SizedBox(width: 6),
         ],
@@ -1437,104 +1432,6 @@ class _ReactionSummary extends StatelessWidget {
     required this.onChanged,
   });
 
-  static const List<String> _pickerReactions = [
-    '❤️',
-    '😂',
-    '👍',
-    '🔥',
-    '🎉',
-    '😍',
-    '👏',
-    '🤔',
-    '😮',
-    '😢',
-    '😡',
-    '🤝',
-  ];
-
-  Future<void> _toggleDefault(BuildContext context) async {
-    final current = repository.getCurrentCommunityReaction(topicId);
-
-    await repository.setCommunityReaction(
-      topicId: topicId,
-      reaction: current ?? '❤️',
-    );
-
-    onChanged();
-  }
-
-  Future<void> _showPicker(BuildContext context) async {
-    final box = context.findRenderObject() as RenderBox?;
-    final overlay =
-        Overlay.of(context).context.findRenderObject() as RenderBox?;
-
-    if (box == null || overlay == null) {
-      return;
-    }
-
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-
-    final bottomRight = box.localToGlobal(
-      box.size.bottomRight(Offset.zero),
-      ancestor: overlay,
-    );
-
-    final screen = MediaQuery.sizeOf(context);
-
-    final left = (topLeft.dx - 8).clamp(8.0, screen.width - 300.0);
-    final top = (topLeft.dy - 62).clamp(8.0, screen.height - 78.0);
-
-    final selected = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        left,
-        top,
-        screen.width - bottomRight.dx,
-        screen.height - bottomRight.dy + 8,
-      ),
-      elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      items: [
-        PopupMenuItem<String>(
-          enabled: false,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          child: SizedBox(
-            width: 282,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final reaction in _pickerReactions)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () {
-                        Navigator.of(context).pop(reaction);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(7),
-                        child: Text(
-                          reaction,
-                          style: const TextStyle(fontSize: 25),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-
-    if (selected == null || selected.trim().isEmpty) {
-      return;
-    }
-
-    await repository.setCommunityReaction(topicId: topicId, reaction: selected);
-
-    onChanged();
-  }
 
   Future<void> _showReactionUsers(BuildContext context, String reaction) async {
     final users = repository.getCommunityReactionsForType(topicId, reaction);
@@ -1697,34 +1594,23 @@ class _ReactionSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final types = repository.getCommunityReactionTypes(topicId);
+    final current = repository.getCurrentCommunityReaction(topicId);
     final visible = types.take(4).toList();
     final hiddenCount = types.length > 4 ? types.length - 4 : 0;
-    final current = repository.getCurrentCommunityReaction(topicId);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: () => _toggleDefault(context),
-          onLongPress: () => _showPicker(context),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(current ?? '♡', style: const TextStyle(fontSize: 22)),
-                Text(
-                  current == null
-                      ? 'React'
-                      : '${repository.getReactionCount(topicId, current)}',
-                  style: const TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        DudivoReactionTrigger(
+          selectedReaction: current,
+          hasReacted: current != null,
+          onReact: (reaction) async {
+            await repository.setCommunityReaction(
+              topicId: topicId,
+              reaction: reaction,
+            );
+            onChanged();
+          },
         ),
         if (visible.isNotEmpty) const SizedBox(width: 5),
         if (visible.isNotEmpty)

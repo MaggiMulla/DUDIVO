@@ -52,6 +52,20 @@ class ProfileService {
     final existing = await getProfile(user.uid);
 
     if (existing != null) {
+      final fallback = displayName?.trim().isNotEmpty == true
+          ? displayName!.trim()
+          : (user.displayName?.trim() ?? '');
+      final existingName = existing.displayName.trim();
+      final generic = existingName.isEmpty ||
+          existingName.toLowerCase() == 'user' ||
+          existingName.toLowerCase() == 'dudivo user';
+
+      if (generic && fallback.isNotEmpty) {
+        final repaired = existing.copyWith(displayName: fallback);
+        await saveProfile(repaired);
+        return repaired;
+      }
+
       return existing;
     }
 

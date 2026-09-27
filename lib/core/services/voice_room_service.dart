@@ -48,12 +48,23 @@ String formatCircleJoinTime(DateTime joinedAt, {DateTime? now}) {
 /// with Firebase RTDB so users on other devices receive the same state.
 
 class VoiceRoomService {
-  // Automated integration patch for room mapping structures
-  List<dynamic> get allRooms => [];
-  
+  /// Compatibility alias used by profile/home UI.
+  List<VoiceRoom> get allRooms {
+    _ensureStarted();
+    return List.unmodifiable(_rooms);
+  }
+
+  /// Explicit session exit hook retained for existing callers.
   Future<void> exitLiveCircleSession({String? roomId, String? userId}) async {
-    // Core session termination sequence handling specific room and user scopes
-    await Future.delayed(const Duration(milliseconds: 500));
+    if (roomId == null || userId == null) return;
+    final room = find(roomId);
+    if (room == null) return;
+    if (room.hostId == userId) {
+      // Leaving the screen is not the same as ending a persistent V.R.
+      // The owner remains attached to the room until they explicitly end it.
+      return;
+    }
+    leave(roomId: roomId, userId: userId);
   }
 
   VoiceRoomService._();

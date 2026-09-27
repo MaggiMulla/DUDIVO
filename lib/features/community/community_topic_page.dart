@@ -10,6 +10,7 @@ import '../../core/models/user_profile.dart';
 import '../../core/services/premium_access_service.dart';
 import '../../core/services/profile_service.dart';
 import '../../core/services/voice_note_service.dart';
+import '../../core/widgets/dudivo_reaction_picker.dart';
 import '../profile/profile_navigation.dart';
 
 class CommunityTopicPage extends StatefulWidget {
@@ -173,6 +174,11 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
             shrinkWrap: true,
             children: [
               ListTile(
+                leading: const Icon(Icons.emoji_emotions_outlined),
+                title: const Text('React'),
+                onTap: () => Navigator.pop(sheetContext, 'react'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.reply_rounded),
                 title: const Text('Reply'),
                 onTap: () => Navigator.pop(sheetContext, 'reply'),
@@ -182,6 +188,17 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                 title: const Text('Copy text'),
                 onTap: () => Navigator.pop(sheetContext, 'copy'),
               ),
+              ListTile(
+                leading: const Icon(Icons.person_outline_rounded),
+                title: const Text('View profile'),
+                onTap: () => Navigator.pop(sheetContext, 'profile'),
+              ),
+              if (own)
+                ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit comment'),
+                  onTap: () => Navigator.pop(sheetContext, 'edit'),
+                ),
               if (own)
                 ListTile(
                   leading: const Icon(Icons.delete_outline_rounded),
@@ -211,6 +228,51 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
     }
 
     switch (action) {
+      case 'react':
+        final selected = await showModalBottomSheet<String>(
+          context: context,
+          useSafeArea: true,
+          showDragHandle: true,
+          backgroundColor: Colors.transparent,
+          builder: (sheetContext) => DudivoReactionPicker(
+            selectedReaction: repository.getCurrentCommunityReaction(widget.topic.id, commentId: comment.id),
+            onReact: (emoji) => Navigator.of(sheetContext).pop(emoji),
+          ),
+        );
+        if (selected != null) {
+          await repository.setCommunityCommentReaction(
+            topicId: widget.topic.id,
+            commentId: comment.id,
+            reaction: selected,
+          );
+          if (mounted) setState(() {});
+        }
+        break;
+
+      case 'profile':
+        await ProfileNavigation.open(context, comment.userId);
+        break;
+
+      case 'edit':
+        final editController = TextEditingController(text: comment.text);
+        final edited = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Edit comment'),
+            content: TextField(controller: editController, maxLines: 5, autofocus: true),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, editController.text.trim()), child: const Text('Save')),
+            ],
+          ),
+        );
+        editController.dispose();
+        if (edited != null && edited.isNotEmpty) {
+          await repository.updateCommunityComment(comment.id, edited);
+          if (mounted) setState(() {});
+        }
+        break;
+
       case 'reply':
         setState(() {
           replyTo = comment.id;
@@ -232,6 +294,18 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
         break;
 
       case 'delete':
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Delete comment?'),
+            content: const Text('This comment will be removed.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+            ],
+          ),
+        );
+        if (confirmed != true) break;
         await repository.deleteCommunityComment(comment.id);
 
         if (mounted) {
@@ -320,16 +394,13 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
                     replies: replies,
                     onMenu: () => _commentMenu(comment),
                     onReplyMenu: _commentMenu,
-                    onLike: () async {
-                      await repository.toggleCommentOrTopicReaction(
+                    onReact: (emoji) async {
+                      await repository.setCommunityCommentReaction(
                         topicId: widget.topic.id,
                         commentId: comment.id,
-                        reaction: '❤️',
+                        reaction: emoji,
                       );
-
-                      if (mounted) {
-                        setState(() {});
-                      }
+                      if (mounted) setState(() {});
                     },
                     onOpenProfile: () =>
                         ProfileNavigation.open(context, comment.userId),
@@ -481,7 +552,7 @@ class _CommentTile extends StatelessWidget {
   final List<CommunityComment> replies;
   final VoidCallback onMenu;
   final Future<void> Function(CommunityComment) onReplyMenu;
-  final VoidCallback onLike;
+  final Future<void> Function(String) onReact;
   final VoidCallback onOpenProfile;
   final VoidCallback onCopyCode;
   final Future<void> Function(String) onPlayVoice;
@@ -492,7 +563,7 @@ class _CommentTile extends StatelessWidget {
     required this.replies,
     required this.onMenu,
     required this.onReplyMenu,
-    required this.onLike,
+    required this.onReact,
     required this.onOpenProfile,
     required this.onCopyCode,
     required this.onPlayVoice,
@@ -564,24 +635,24 @@ class _CommentTile extends StatelessWidget {
                       ),
                     ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 42, top: 3),
+                    padding: const EdgeInsets.only(left: 42, top: 5),
                     child: Row(
                       children: [
-                        IconButton(
-                          onPressed: onLike,
-                          icon: Icon(
-                            repository.hasCommunityReaction(
-                                  comment.topicId,
-                                  '❤️',
-                                  commentId: comment.id,
-                                )
-                                ? Icons.favorite_rounded
-                                : Icons.favorite_border_rounded,
-                            size: 19,
+                        DudivoReactionTrigger(
+                          selectedReaction: repository.getCurrentCommunityReaction(
+                            comment.topicId,
+                            commentId: comment.id,
                           ),
+                          hasReacted: repository.getCurrentCommunityReaction(
+                            comment.topicId,
+                            commentId: comment.id,
+                          ) != null,
+                          onReact: onReact,
                         ),
+                        const SizedBox(width: 6),
                         Text(
-                          '${repository.getReactionCount(comment.topicId, '❤️', commentId: comment.id)}',
+                          '${repository.getReactionTotal(comment.topicId, commentId: comment.id)}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
                     ),
