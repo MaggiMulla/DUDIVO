@@ -17,6 +17,7 @@ import '../chat/chat_page.dart';
 import '../profile/profile_navigation.dart';
 import '../../core/services/profile_service.dart';
 import '../../core/services/safety_service.dart';
+import '../../core/services/public_link_service.dart';
 import '../../core/widgets/dudivo_reaction_picker.dart';
 import '../community/community_topic_page.dart';
 import '../dudie/dudie_page.dart';
@@ -68,11 +69,9 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
 
-
     _pulseSubscription = _pulse.stream.listen((_) {
       if (!mounted) return;
-      setState(() {
-      });
+      setState(() {});
     });
 
     unawaited(_pulse.start());
@@ -132,7 +131,7 @@ class _HomePageState extends State<HomePage> {
     ).push(MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)));
   }
 
-  void _openCircle(VoiceRoom room) {
+  void _openVoiceRoom(VoiceRoom room) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => VoiceRoomPage(
@@ -222,7 +221,12 @@ class _HomePageState extends State<HomePage> {
             }
 
             return Padding(
-              padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).viewInsets.bottom + 14),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                10,
+                14,
+                MediaQuery.of(context).viewInsets.bottom + 14,
+              ),
               child: Material(
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(28),
@@ -238,17 +242,30 @@ class _HomePageState extends State<HomePage> {
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primaryContainer,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(15),
                             ),
-                            child: Icon(Icons.forum_rounded, color: Theme.of(context).colorScheme.onPrimaryContainer),
+                            child: Icon(
+                              Icons.forum_rounded,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onPrimaryContainer,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Start a conversation', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                                Text(
+                                  'Start a conversation',
+                                  style: TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                                 SizedBox(height: 3),
                                 Text('Share something people can respond to.'),
                               ],
@@ -259,9 +276,14 @@ class _HomePageState extends State<HomePage> {
                       const SizedBox(height: 18),
                       Container(
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: .42),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: .42),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+                          border: Border.all(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
                         ),
                         child: TextField(
                           controller: textController,
@@ -284,8 +306,16 @@ class _HomePageState extends State<HomePage> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: saving ? null : toggleRecording,
-                              icon: Icon(recording ? Icons.stop_rounded : Icons.mic_none_rounded),
-                              label: Text(recording ? 'Stop voice note' : 'Add voice note'),
+                              icon: Icon(
+                                recording
+                                    ? Icons.stop_rounded
+                                    : Icons.mic_none_rounded,
+                              ),
+                              label: Text(
+                                recording
+                                    ? 'Stop voice note'
+                                    : 'Add voice note',
+                              ),
                             ),
                           ),
                           if (voicePath != null) ...[
@@ -302,7 +332,10 @@ class _HomePageState extends State<HomePage> {
                       if (!_isPremium)
                         const Padding(
                           padding: EdgeInsets.only(top: 6),
-                          child: Text('Voice-note posting requires Premium. Text posts are free.', style: TextStyle(fontSize: 11)),
+                          child: Text(
+                            'Voice-note posting requires Premium. Text posts are free.',
+                            style: TextStyle(fontSize: 11),
+                          ),
                         ),
                       const SizedBox(height: 16),
                       SizedBox(
@@ -311,9 +344,17 @@ class _HomePageState extends State<HomePage> {
                         child: FilledButton.icon(
                           onPressed: saving ? null : post,
                           icon: saving
-                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
                               : const Icon(Icons.send_rounded),
-                          label: Text(saving ? 'Posting...' : 'Post conversation'),
+                          label: Text(
+                            saving ? 'Posting...' : 'Post conversation',
+                          ),
                         ),
                       ),
                     ],
@@ -360,10 +401,13 @@ class _HomePageState extends State<HomePage> {
     setState(() {});
   }
 
-  Future<void> _promoteCircle(VoiceRoom room) async {
+  Future<void> _promoteVoiceRoom(VoiceRoom room) async {
     const cost = 50;
 
-    final success = await repository.promoteCircle(roomId: room.id, cost: cost);
+    final success = await repository.promoteVoiceRoom(
+      roomId: room.id,
+      cost: cost,
+    );
 
     if (!mounted) return;
 
@@ -465,28 +509,77 @@ class _HomePageState extends State<HomePage> {
         break;
 
       case 'copy_post':
-        final code = (topic.shareCode ?? '').trim().isNotEmpty
-            ? topic.shareCode!.trim()
-            : topic.id;
-        await _copyText(
-          'https://dudivo.web.app/post/$code',
-          'DUDIVO post link copied.',
-        );
+        try {
+          final code = await PublicLinkService.instance.publishPost(topic);
+          await _copyText(
+            'https://dudivo.web.app/post/$code',
+            'DUDIVO post link copied.',
+          );
+        } catch (error) {
+          debugPrint('DUDIVO post link publishing failed -> $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Could not create the post link. Please try again.',
+                ),
+              ),
+            );
+          }
+        }
         break;
 
       case 'copy_profile':
-        final profile = repository.getUserProfile(topic.creatorId);
-        final profileCode = profile?.profileCode.trim() ?? '';
-        if (profileCode.isEmpty) {
-          await _copyText(
-            'DUDIVO profile: ${topic.creatorId}',
-            'Profile identity copied.',
-          );
-        } else {
-          await _copyText(
-            'https://dudivo.web.app/profile/$profileCode',
-            'DUDIVO profile link copied.',
-          );
+        try {
+          String? profileCode;
+
+          if (topic.creatorId == AppRepository.currentUserId) {
+            if (!repository.profileSettings.discoverable) {
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Enable profile discoverability before sharing your profile link.',
+                    ),
+                  ),
+                );
+              }
+              break;
+            }
+
+            profileCode = await PublicLinkService.instance
+                .publishCurrentProfile(discoverable: true);
+          } else {
+            profileCode = await PublicLinkService.instance.getPublicProfileCode(
+              topic.creatorId,
+            );
+          }
+
+          if (!mounted) return;
+
+          if (profileCode == null || profileCode.isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('This profile is not available to share.'),
+              ),
+            );
+          } else {
+            await _copyText(
+              'https://dudivo.web.app/profile/$profileCode',
+              'DUDIVO profile link copied.',
+            );
+          }
+        } catch (error) {
+          debugPrint('DUDIVO profile link publishing failed -> $error');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Could not create the profile link. Please try again.',
+                ),
+              ),
+            );
+          }
         }
         break;
 
@@ -860,7 +953,12 @@ class _HomePageState extends State<HomePage> {
             final scheme = Theme.of(context).colorScheme;
 
             return Padding(
-              padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).viewInsets.bottom + 14),
+              padding: EdgeInsets.fromLTRB(
+                14,
+                10,
+                14,
+                MediaQuery.of(context).viewInsets.bottom + 14,
+              ),
               child: Material(
                 color: scheme.surface,
                 borderRadius: BorderRadius.circular(28),
@@ -873,18 +971,33 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         children: [
                           Container(
-                            width: 46, height: 46,
-                            decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: BorderRadius.circular(15)),
-                            child: Icon(Icons.edit_rounded, color: scheme.onPrimaryContainer),
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: Icon(
+                              Icons.edit_rounded,
+                              color: scheme.onPrimaryContainer,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           const Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Edit post', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                                Text(
+                                  'Edit post',
+                                  style: TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
                                 SizedBox(height: 3),
-                                Text('Keep the conversation, refine the message.'),
+                                Text(
+                                  'Keep the conversation, refine the message.',
+                                ),
                               ],
                             ),
                           ),
@@ -892,31 +1005,97 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 18),
                       Container(
-                        decoration: BoxDecoration(color: scheme.surfaceContainerHighest.withValues(alpha: .42), borderRadius: BorderRadius.circular(20), border: Border.all(color: scheme.outlineVariant)),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(
+                            alpha: .42,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
                         child: TextField(
                           controller: controller,
-                          autofocus: true, minLines: 6, maxLines: 10, maxLength: 500,
+                          autofocus: true,
+                          minLines: 6,
+                          maxLines: 10,
+                          maxLength: 500,
                           textCapitalization: TextCapitalization.sentences,
                           onChanged: (_) => setSheetState(() {}),
-                          decoration: const InputDecoration(hintText: 'Update your conversation...', border: InputBorder.none, contentPadding: EdgeInsets.all(18)),
+                          decoration: const InputDecoration(
+                            hintText: 'Update your conversation...',
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.all(18),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Align(alignment: Alignment.centerRight, child: Text('${controller.text.length}/500', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant))),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${controller.text.length}/500',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 14),
                       Row(
                         children: [
-                          Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('Cancel'))),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.pop(sheetContext),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
                           const SizedBox(width: 10),
-                          Expanded(child: FilledButton.icon(
-                            onPressed: controller.text.trim().isEmpty ? null : () async {
-                              await repository.updateCommunityTopic(topicId: topic.id, title: topic.title, content: controller.text.trim());
-                              if (sheetContext.mounted) Navigator.pop(sheetContext);
-                              if (mounted) setState(() {});
-                            },
-                            icon: const Icon(Icons.check_rounded),
-                            label: const Text('Save changes'),
-                          )),
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: controller.text.trim().isEmpty
+                                  ? null
+                                  : () async {
+                                      final updatedContent = controller.text
+                                          .trim();
+                                      await repository.updateCommunityTopic(
+                                        topicId: topic.id,
+                                        title: topic.title,
+                                        content: updatedContent,
+                                      );
+
+                                      try {
+                                        await PublicLinkService.instance
+                                            .updatePublishedPost(
+                                              postId: topic.id,
+                                              title: topic.title,
+                                              content: updatedContent,
+                                            );
+                                      } catch (error) {
+                                        debugPrint(
+                                          'DUDIVO shared post update failed -> $error',
+                                        );
+                                        if (sheetContext.mounted) {
+                                          ScaffoldMessenger.of(
+                                            sheetContext,
+                                          ).showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Post saved here, but its shared link could not be updated.',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      }
+
+                                      if (sheetContext.mounted) {
+                                        Navigator.pop(sheetContext);
+                                      }
+                                      if (mounted) {
+                                        setState(() {});
+                                      }
+                                    },
+                              icon: const Icon(Icons.check_rounded),
+                              label: const Text('Save changes'),
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -938,11 +1117,18 @@ class _HomePageState extends State<HomePage> {
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.delete_outline_rounded),
         title: const Text('Delete post?'),
-        content: const Text('This will permanently remove the post and its comments from this device.'),
+        content: const Text(
+          'This will permanently remove the post and its comments from this device.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -951,8 +1137,28 @@ class _HomePageState extends State<HomePage> {
     );
     if (confirmed != true) return;
 
+    var cloudDeleteFailed = false;
+    try {
+      await PublicLinkService.instance.deletePublishedPost(topic.id);
+    } catch (error) {
+      cloudDeleteFailed = true;
+      debugPrint('DUDIVO shared post deletion failed -> $error');
+    }
+
     await repository.deleteCommunityTopic(topic.id);
-    if (mounted) setState(() {});
+
+    if (mounted) {
+      setState(() {});
+      if (cloudDeleteFailed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Post deleted here, but its shared link may remain available.',
+            ),
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildFeed() {
@@ -1021,7 +1227,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildCircles() {
+  Widget _buildVoiceRooms() {
     final rooms = _circles.liveRooms;
     final scheme = Theme.of(context).colorScheme;
 
@@ -1046,7 +1252,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             FilledButton.tonalIcon(
-              onPressed: _createCircleFromHome,
+              onPressed: _createVoiceRoomFromHome,
               icon: const Icon(Icons.add_rounded),
               label: const Text('Create'),
             ),
@@ -1107,11 +1313,11 @@ class _HomePageState extends State<HomePage> {
           ...rooms.map(
             (room) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _CircleFeedCard(
+              child: _VoiceRoomFeedCard(
                 room: room,
-                spotlight: repository.isCircleSpotlighted(room.id),
-                onOpen: () => _openCircle(room),
-                onPromote: () => _promoteCircle(room),
+                spotlight: repository.isVoiceRoomSpotlighted(room.id),
+                onOpen: () => _openVoiceRoom(room),
+                onPromote: () => _promoteVoiceRoom(room),
               ),
             ),
           ),
@@ -1119,12 +1325,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _createCircleFromHome() async {
+  Future<void> _createVoiceRoomFromHome() async {
     final title = TextEditingController();
     final description = TextEditingController();
-    var privateCircle = false;
+    var privateVoiceRoom = false;
 
-    final result = await showModalBottomSheet<_HomeCircleDraft>(
+    final result = await showModalBottomSheet<_HomeVoiceRoomDraft>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -1196,15 +1402,15 @@ class _HomePageState extends State<HomePage> {
                       ),
                       SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
-                        value: privateCircle,
+                        value: privateVoiceRoom,
                         onChanged: (value) =>
-                            setSheetState(() => privateCircle = value),
+                            setSheetState(() => privateVoiceRoom = value),
                         title: Text(
-                          privateCircle ? 'Private V.R' : 'Public V.R',
+                          privateVoiceRoom ? 'Private V.R' : 'Public V.R',
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                         subtitle: Text(
-                          privateCircle
+                          privateVoiceRoom
                               ? 'Only invited people can enter.'
                               : 'Anyone can discover and enter.',
                         ),
@@ -1220,10 +1426,10 @@ class _HomePageState extends State<HomePage> {
                             if (value.isEmpty) return;
 
                             Navigator.of(sheetContext).pop(
-                              _HomeCircleDraft(
+                              _HomeVoiceRoomDraft(
                                 title: value,
                                 description: description.text.trim(),
-                                isPrivate: privateCircle,
+                                isPrivate: privateVoiceRoom,
                               ),
                             );
                           },
@@ -1259,7 +1465,7 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
 
     setState(() {});
-    _openCircle(room);
+    _openVoiceRoom(room);
   }
 
   @override
@@ -1279,7 +1485,8 @@ class _HomePageState extends State<HomePage> {
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => VisitorsPage(userId: AppRepository.currentUserId),
+                  builder: (_) =>
+                      VisitorsPage(userId: AppRepository.currentUserId),
                 ),
               );
             },
@@ -1366,7 +1573,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            Expanded(child: _tab == 0 ? _buildFeed() : _buildCircles()),
+            Expanded(child: _tab == 0 ? _buildFeed() : _buildVoiceRooms()),
           ],
         ),
       ),
@@ -1374,12 +1581,12 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _HomeCircleDraft {
+class _HomeVoiceRoomDraft {
   final String title;
   final String description;
   final bool isPrivate;
 
-  const _HomeCircleDraft({
+  const _HomeVoiceRoomDraft({
     required this.title,
     required this.description,
     required this.isPrivate,
@@ -1431,7 +1638,6 @@ class _ReactionSummary extends StatelessWidget {
     required this.repository,
     required this.onChanged,
   });
-
 
   Future<void> _showReactionUsers(BuildContext context, String reaction) async {
     final users = repository.getCommunityReactionsForType(topicId, reaction);
@@ -1977,13 +2183,13 @@ class _VoicePlayer extends StatelessWidget {
   }
 }
 
-class _CircleFeedCard extends StatelessWidget {
+class _VoiceRoomFeedCard extends StatelessWidget {
   final VoiceRoom room;
   final bool spotlight;
   final VoidCallback onOpen;
   final VoidCallback onPromote;
 
-  const _CircleFeedCard({
+  const _VoiceRoomFeedCard({
     required this.room,
     required this.spotlight,
     required this.onOpen,

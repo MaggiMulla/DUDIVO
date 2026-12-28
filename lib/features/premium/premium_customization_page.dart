@@ -297,14 +297,14 @@ class _PremiumCustomizationPageState extends State<PremiumCustomizationPage> {
     );
   }
 
-  Widget _circleProtectionSection() {
+  Widget _voiceRoomProtectionSection() {
     final enabled = service.profile.circlePasswordProtection;
 
     return Card(
       child: SwitchListTile(
         value: enabled,
         onChanged: (value) {
-          if (service.setCirclePasswordProtection(value)) {
+          if (service.setVoiceRoomPasswordProtection(value)) {
             setState(() {});
           } else {
             _showPremiumMessage();
@@ -354,7 +354,7 @@ class _PremiumCustomizationPageState extends State<PremiumCustomizationPage> {
           const SizedBox(height: 12),
           _badgeStyleSection(),
           const SizedBox(height: 12),
-          _circleProtectionSection(),
+          _voiceRoomProtectionSection(),
           const SizedBox(height: 12),
           _visitorSection(),
         ],

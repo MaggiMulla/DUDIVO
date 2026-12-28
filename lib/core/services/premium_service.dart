@@ -139,7 +139,7 @@ class PremiumService {
     return true;
   }
 
-  bool setCirclePasswordProtection(bool enabled) {
+  bool setVoiceRoomPasswordProtection(bool enabled) {
     if (!isPremium) return false;
 
     profile.circlePasswordProtection = enabled;
@@ -151,7 +151,7 @@ class PremiumService {
     return isPremium && profile.showProfileVisitors;
   }
 
-  bool get canProtectCircles {
+  bool get canProtectVoiceRooms {
     return isPremium;
   }
 }

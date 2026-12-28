@@ -118,9 +118,11 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
   }
 
   Future<void> _saveAndClose() async {
-    final premium = widget.profile.premium ||
+    final premium =
+        widget.profile.premium ||
         PremiumAccessService.instance.hasPremium(widget.profile.id);
-    final shapeChanged = _activeShape != ProfileCustomizationService.avatarShape;
+    final shapeChanged =
+        _activeShape != ProfileCustomizationService.avatarShape;
     final backdropChanged = _previewBackdropPath != null;
 
     if ((shapeChanged || backdropChanged) && !premium) {
@@ -128,8 +130,12 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
       return;
     }
 
-    if (shapeChanged) ProfileCustomizationService.setAvatarShape(_activeShape);
-    if (backdropChanged) ProfileCustomizationService.setBackground(_previewBackdropPath);
+    if (shapeChanged) {
+      ProfileCustomizationService.setAvatarShape(_activeShape);
+    }
+    if (backdropChanged) {
+      ProfileCustomizationService.setBackground(_previewBackdropPath);
+    }
 
     widget.onImageSaved(_previewImagePath);
     if (mounted) Navigator.pop(context);
@@ -224,7 +230,10 @@ class _ProfileStudioSheetState extends State<ProfileStudioSheet> {
                       Positioned.fill(
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(24),
-                          child: Image.file(File(_previewBackdropPath!), fit: BoxFit.cover),
+                          child: Image.file(
+                            File(_previewBackdropPath!),
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                     Container(

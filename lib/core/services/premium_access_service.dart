@@ -8,11 +8,9 @@ import 'premium_state_service.dart';
 class PremiumAccessService {
   PremiumAccessService._();
 
-  static final PremiumAccessService instance =
-      PremiumAccessService._();
+  static final PremiumAccessService instance = PremiumAccessService._();
 
-  final PremiumStateService _premium =
-      PremiumStateService.instance;
+  final PremiumStateService _premium = PremiumStateService.instance;
 
   PremiumProfile profile(String userId) {
     return _premium.profileFor(userId);

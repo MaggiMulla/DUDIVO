@@ -1,16 +1,17 @@
 import 'dart:async';
-import '../models/circle_membership.dart';
+import 'dart:developer' as developer;
+import '../models/voice_room_membership.dart';
 import '../models/voice_room.dart';
 import '../models/voice_room_speak_request.dart';
 import 'firebase_voice_room_service.dart';
 import '../models/pulse_item.dart';
 import 'pulse_service.dart';
-import 'circle_batch5_runtime.dart';
-import 'circle_batch6_safety_runtime.dart';
-import '../models/circle_governance.dart';
-import 'circle_governance_service.dart';
+import 'voice_room_batch5_runtime.dart';
+import 'voice_room_safety_runtime.dart';
+import '../models/voice_room_governance.dart';
+import 'voice_room_governance_service.dart';
 
-String formatCircleJoinTime(DateTime joinedAt, {DateTime? now}) {
+String formatVoiceRoomJoinTime(DateTime joinedAt, {DateTime? now}) {
   final current = now ?? DateTime.now();
   final difference = current.difference(joinedAt);
 
@@ -39,7 +40,7 @@ String formatCircleJoinTime(DateTime joinedAt, {DateTime? now}) {
   return 'Joined $day/$month/$year';
 }
 
-/// Main Circle state engine.
+/// Main Voice Room state engine.
 ///
 /// Existing UI remains compatible with the synchronous API while Firebase
 /// operations are mirrored asynchronously in the background.
@@ -55,7 +56,10 @@ class VoiceRoomService {
   }
 
   /// Explicit session exit hook retained for existing callers.
-  Future<void> exitLiveCircleSession({String? roomId, String? userId}) async {
+  Future<void> exitLiveVoiceRoomSession({
+    String? roomId,
+    String? userId,
+  }) async {
     if (roomId == null || userId == null) return;
     final room = find(roomId);
     if (room == null) return;
@@ -75,15 +79,19 @@ class VoiceRoomService {
 
   final List<VoiceRoom> _rooms = [];
 
+  // Rooms awaiting their initial Firebase transaction must not be removed
+  // by an earlier or overlapping live-room stream snapshot.
+  final Set<String> _pendingRoomCreations = <String>{};
+
   final Map<String, List<VoiceRoomParticipant>> _participants = {};
 
   final Map<String, List<VoiceRoomChatMessage>> _messages = {};
 
   final Map<String, List<VoiceRoomSpeakRequest>> _requests = {};
 
-  // Persistent Circle relationships.
-  // Live participation and Circle belonging are separate concepts.
-  final Map<String, Map<String, CircleMembership>> _memberships = {};
+  // Persistent Voice Room relationships.
+  // Live participation and Voice Room belonging are separate concepts.
+  final Map<String, Map<String, VoiceRoomMembership>> _memberships = {};
 
   final StreamController<List<VoiceRoom>> _roomsController =
       StreamController<List<VoiceRoom>>.broadcast();
@@ -92,6 +100,10 @@ class VoiceRoomService {
       StreamController<String>.broadcast();
 
   bool _started = false;
+  bool _disposed = false;
+  Future<void>? _disposeFuture;
+
+  StreamSubscription<List<VoiceRoom>>? _liveRoomsSubscription;
 
   // ==========================================================
   // Phase 5 — Batch 3
@@ -122,7 +134,7 @@ class VoiceRoomService {
   final Map<String, StreamSubscription<List<VoiceRoomSpeakRequest>>>
   _requestSubscriptions = {};
 
-  final Map<String, StreamSubscription<List<CircleMembership>>>
+  final Map<String, StreamSubscription<List<VoiceRoomMembership>>>
   _membershipSubscriptions = {};
 
   Stream<List<VoiceRoom>> get roomsStream => _roomsController.stream;
@@ -142,7 +154,7 @@ class VoiceRoomService {
   }
 
   Future<void> start() async {
-    if (_started) {
+    if (_disposed || _started) {
       return;
     }
 
@@ -150,11 +162,19 @@ class VoiceRoomService {
 
     await _firebase.start();
 
-    _firebase.liveRoomsStream().listen(_mergeRemoteRooms, onError: (_, _) {});
+    // Disposal may have happened while Firebase startup was awaiting.
+    if (_disposed) {
+      return;
+    }
+
+    _liveRoomsSubscription = _firebase.liveRoomsStream().listen(
+      _mergeRemoteRooms,
+      onError: (_, _) {},
+    );
   }
 
   void _ensureStarted() {
-    if (_started) {
+    if (_started || _disposed) {
       return;
     }
 
@@ -166,7 +186,9 @@ class VoiceRoomService {
 
     _rooms.removeWhere(
       (room) =>
-          !remoteIds.contains(room.id) && room.status == VoiceRoomStatus.live,
+          !remoteIds.contains(room.id) &&
+          room.status == VoiceRoomStatus.live &&
+          !_pendingRoomCreations.contains(room.id),
     );
 
     for (final remoteRoom in remoteRooms) {
@@ -177,6 +199,12 @@ class VoiceRoomService {
       } else {
         _rooms.add(remoteRoom);
       }
+
+      VoiceRoomGovernanceService.instance.syncPermanentAuthorities(
+        roomId: remoteRoom.id,
+        ownerId: remoteRoom.hostId,
+        adminIds: remoteRoom.adminIds,
+      );
 
       _listenToRoom(remoteRoom.id);
     }
@@ -218,7 +246,7 @@ class VoiceRoomService {
     }
 
     // A temporary network disconnect must not be interpreted as
-    // an abandoned Circle. Batch 3 owns reconnection recovery.
+    // an abandoned Voice Room. Batch 3 owns reconnection recovery.
     if (_disconnectedRooms.contains(roomId)) {
       _cancelEmptyRoomCleanup(roomId);
       return;
@@ -298,7 +326,7 @@ class VoiceRoomService {
       _membershipSubscriptions[roomId] = _firebase
           .membershipsStream(roomId)
           .listen((items) {
-            final mapped = <String, CircleMembership>{};
+            final mapped = <String, VoiceRoomMembership>{};
 
             for (final item in items) {
               mapped[item.userId] = item;
@@ -314,18 +342,18 @@ class VoiceRoomService {
   // PULSE EVENT ENGINE — CIRCLES
   // ============================================================
 
-  /// Resolves people who have a meaningful relationship with a Circle.
+  /// Resolves people who have a meaningful relationship with a Voice Room.
   ///
   /// This intentionally combines:
-  /// - persistent Circle relationships
-  /// - Circle Team
+  /// - persistent Voice Room relationships
+  /// - Voice Room Team
   /// - currently active participants
   ///
   /// A Set prevents duplicate recipient delivery.
 
-  /// Resolves everyone meaningfully connected to a Circle.
+  /// Resolves everyone meaningfully connected to a Voice Room.
   ///
-  /// Includes persistent Circle relationships, Circle Team members,
+  /// Includes persistent Voice Room relationships, Voice Room Team members,
   /// and people currently participating in the live conversation.
   /// A Set prevents duplicate Pulse delivery.
   Set<String> _circlePulseRecipients(String roomId) {
@@ -348,12 +376,12 @@ class VoiceRoomService {
     return recipients;
   }
 
-  void _pulseCircleCreated(VoiceRoom room) {
+  void _pulseVoiceRoomCreated(VoiceRoom room) {
     // Personal activity for the host.
     unawaited(
       PulseService.instance.add(
         type: PulseType.circle,
-        title: 'Your Circle is live',
+        title: 'Your Voice Room is live',
         message: '${room.title} is now open for conversation.',
         actorId: room.hostId,
         actorName: room.hostName,
@@ -368,7 +396,7 @@ class VoiceRoomService {
       ),
     );
 
-    // Social delivery for people already connected to this Circle.
+    // Social delivery for people already connected to this Voice Room.
     final recipients = _circlePulseRecipients(room.id);
 
     if (recipients.isNotEmpty) {
@@ -378,7 +406,7 @@ class VoiceRoomService {
           type: PulseType.circle,
           title: '${room.title} is live',
           message:
-              '${room.hostName} opened the Circle. Join the conversation when you feel like it.',
+              '${room.hostName} opened the Voice Room. Join the conversation when you feel like it.',
           actorId: room.hostId,
           actorName: room.hostName,
           roomId: room.id,
@@ -395,7 +423,7 @@ class VoiceRoomService {
     }
   }
 
-  void _pulseCircleJoined({
+  void _pulseVoiceRoomJoined({
     required VoiceRoom room,
     required String userId,
     required String userName,
@@ -403,7 +431,7 @@ class VoiceRoomService {
     unawaited(
       PulseService.instance.add(
         type: PulseType.circle,
-        title: 'You found a live Circle',
+        title: 'You found a live Voice Room',
         message:
             'You joined ${room.title}. See where the conversation takes you.',
         actorId: userId,
@@ -428,7 +456,7 @@ class VoiceRoomService {
     unawaited(
       PulseService.instance.add(
         type: PulseType.circle,
-        title: 'Your voice joined the Circle',
+        title: 'Your voice joined the Voice Room',
         message: 'You are now part of the conversation in ${room.title}.',
         actorId: userId,
         actorName: userName,
@@ -474,12 +502,12 @@ class VoiceRoomService {
     );
   }
 
-  void _pulseCircleClosed(VoiceRoom room) {
+  void _pulseVoiceRoomClosed(VoiceRoom room) {
     // Personal activity for the host.
     unawaited(
       PulseService.instance.add(
         type: PulseType.circle,
-        title: 'Circle ended',
+        title: 'Voice Room ended',
         message: '${room.title} has wrapped up for now.',
         actorId: room.hostId,
         actorName: room.hostName,
@@ -494,7 +522,7 @@ class VoiceRoomService {
       ),
     );
 
-    // Notify people connected to the Circle.
+    // Notify people connected to the Voice Room.
     final recipients = _circlePulseRecipients(room.id);
 
     if (recipients.isNotEmpty) {
@@ -504,7 +532,7 @@ class VoiceRoomService {
           type: PulseType.circle,
           title: '${room.title} wrapped up',
           message:
-              'The live conversation has ended. The Circle will be here again.',
+              'The live conversation has ended. The Voice Room will be here again.',
           actorId: room.hostId,
           actorName: room.hostName,
           roomId: room.id,
@@ -529,28 +557,28 @@ class VoiceRoomService {
   // 🫧 Familiar
   // 🪐 Regular
   // ❤️ Member
-  // 🛡️ Circle Team
+  // 🛡️ Voice Room Team
   //
   // This intentionally replaces the traditional "Join Club" model.
   // Relationships evolve naturally through participation, while
   // becoming a Member remains an explicit personal choice.
 
-  /// Persistent Circle relationships.
+  /// Persistent Voice Room relationships.
   ///
   /// A user without a stored relationship is considered a Visitor.
-  List<CircleMembership> memberships(String roomId) {
+  List<VoiceRoomMembership> memberships(String roomId) {
     _ensureStarted();
 
-    final items = (_memberships[roomId] ?? const <String, CircleMembership>{})
-        .values
-        .toList();
+    final items =
+        (_memberships[roomId] ?? const <String, VoiceRoomMembership>{}).values
+            .toList();
 
     items.sort((a, b) => a.connectedAt.compareTo(b.connectedAt));
 
     return List.unmodifiable(items);
   }
 
-  CircleMembership? membership(String roomId, String userId) {
+  VoiceRoomMembership? membership(String roomId, String userId) {
     _ensureStarted();
     return _memberships[roomId]?[userId];
   }
@@ -558,7 +586,7 @@ class VoiceRoomService {
   /// Returns the relationship level.
   ///
   /// Users without a persistent relationship are Visitors.
-  CircleMembershipLevel relationshipLevelFor(String roomId, String userId) {
+  VoiceRoomMembershipLevel relationshipLevelFor(String roomId, String userId) {
     final room = find(roomId);
 
     if (room != null) {
@@ -567,31 +595,32 @@ class VoiceRoomService {
       if (voiceRole == VoiceRoomRole.owner ||
           voiceRole == VoiceRoomRole.admin ||
           voiceRole == VoiceRoomRole.callMod) {
-        return CircleMembershipLevel.circleTeam;
+        return VoiceRoomMembershipLevel.circleTeam;
       }
     }
 
-    return membership(roomId, userId)?.level ?? CircleMembershipLevel.visitor;
+    return membership(roomId, userId)?.level ??
+        VoiceRoomMembershipLevel.visitor;
   }
 
   String relationshipLabelFor(String roomId, String userId) {
     final level = relationshipLevelFor(roomId, userId);
 
     switch (level) {
-      case CircleMembershipLevel.visitor:
+      case VoiceRoomMembershipLevel.visitor:
         return '👀 Visitor';
-      case CircleMembershipLevel.familiar:
+      case VoiceRoomMembershipLevel.familiar:
         return '🫧 Familiar';
-      case CircleMembershipLevel.regular:
+      case VoiceRoomMembershipLevel.regular:
         return '🪐 Regular';
-      case CircleMembershipLevel.member:
+      case VoiceRoomMembershipLevel.member:
         return '❤️ Member';
-      case CircleMembershipLevel.circleTeam:
-        return '🛡️ Circle Team';
+      case VoiceRoomMembershipLevel.circleTeam:
+        return '🛡️ Voice Room Team';
     }
   }
 
-  bool isCircleMember(String roomId, String userId) {
+  bool isVoiceRoomMember(String roomId, String userId) {
     return membership(roomId, userId)?.isMember ?? false;
   }
 
@@ -599,14 +628,14 @@ class VoiceRoomService {
     return _memberships[roomId]?.length ?? 0;
   }
 
-  Stream<List<CircleMembership>> membershipsStream(String roomId) {
+  Stream<List<VoiceRoomMembership>> membershipsStream(String roomId) {
     return _firebase.membershipsStream(roomId);
   }
 
-  /// Creates or refreshes a persistent Circle relationship.
+  /// Creates or refreshes a persistent Voice Room relationship.
   ///
   /// The first meaningful interaction moves a person beyond Visitor.
-  Future<CircleMembership> _ensureRelationship({
+  Future<VoiceRoomMembership> _ensureRelationship({
     required String roomId,
     required String userId,
     required String userName,
@@ -615,7 +644,7 @@ class VoiceRoomService {
 
     final roomMemberships = _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     );
 
     final existing = roomMemberships[userId];
@@ -629,11 +658,11 @@ class VoiceRoomService {
       return updated;
     }
 
-    final created = CircleMembership(
+    final created = VoiceRoomMembership(
       roomId: roomId,
       userId: userId,
       userName: userName,
-      level: CircleMembershipLevel.familiar,
+      level: VoiceRoomMembershipLevel.familiar,
       connectedAt: now,
       lastActiveAt: now,
     );
@@ -644,8 +673,8 @@ class VoiceRoomService {
     return created;
   }
 
-  /// Records a live Circle session.
-  Future<void> recordCircleSession({
+  /// Records a live Voice Room session.
+  Future<void> recordVoiceRoomSession({
     required String roomId,
     required String userId,
     required String userName,
@@ -665,15 +694,15 @@ class VoiceRoomService {
 
     _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[userId] = updated;
 
     unawaited(_firebase.updateMembership(updated));
     _notifyChange(roomId);
   }
 
-  /// Records meaningful Circle chat participation.
-  Future<void> recordCircleMessage({
+  /// Records meaningful Voice Room chat participation.
+  Future<void> recordVoiceRoomMessage({
     required String roomId,
     required String userId,
     required String userName,
@@ -693,7 +722,7 @@ class VoiceRoomService {
 
     _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[userId] = updated;
 
     unawaited(_firebase.updateMembership(updated));
@@ -701,7 +730,7 @@ class VoiceRoomService {
   }
 
   /// Records voice-panel participation.
-  Future<void> recordCircleSpeaking({
+  Future<void> recordVoiceRoomSpeaking({
     required String roomId,
     required String userId,
     required String userName,
@@ -721,7 +750,7 @@ class VoiceRoomService {
 
     _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[userId] = updated;
 
     unawaited(_firebase.updateMembership(updated));
@@ -732,8 +761,8 @@ class VoiceRoomService {
   ///
   /// This is intentionally NOT automatic.
   /// Familiar and Regular are earned organically, while Member means:
-  /// "I personally choose to belong to this Circle."
-  Future<bool> chooseCircleMembership({
+  /// "I personally choose to belong to this Voice Room."
+  Future<bool> chooseVoiceRoomMembership({
     required String roomId,
     required String userId,
     required String userName,
@@ -745,13 +774,13 @@ class VoiceRoomService {
     );
 
     final updated = current.copyWith(
-      level: CircleMembershipLevel.member,
+      level: VoiceRoomMembershipLevel.member,
       lastActiveAt: DateTime.now(),
     );
 
     _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[userId] = updated;
 
     await _firebase.updateMembership(updated);
@@ -764,7 +793,7 @@ class VoiceRoomService {
   ///
   /// Organic participation history remains, so a user can return to
   /// Familiar/Regular instead of becoming an anonymous stranger again.
-  Future<bool> leaveCircleMembership({
+  Future<bool> leaveVoiceRoomMembership({
     required String roomId,
     required String userId,
   }) async {
@@ -776,14 +805,14 @@ class VoiceRoomService {
 
     final updated = _evaluateRelationship(
       current.copyWith(
-        level: CircleMembershipLevel.familiar,
+        level: VoiceRoomMembershipLevel.familiar,
         lastActiveAt: DateTime.now(),
       ),
     );
 
     _memberships.putIfAbsent(
       roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[userId] = updated;
 
     await _firebase.updateMembership(updated);
@@ -802,10 +831,10 @@ class VoiceRoomService {
   ///
   /// Member:
   ///   Never automatically assigned.
-  CircleMembership _evaluateRelationship(CircleMembership membership) {
+  VoiceRoomMembership _evaluateRelationship(VoiceRoomMembership membership) {
     if (membership.isMember ||
-        membership.level == CircleMembershipLevel.member) {
-      return membership.copyWith(level: CircleMembershipLevel.member);
+        membership.level == VoiceRoomMembershipLevel.member) {
+      return membership.copyWith(level: VoiceRoomMembershipLevel.member);
     }
 
     final becomesRegular =
@@ -814,10 +843,10 @@ class VoiceRoomService {
         membership.speakingSessions >= 3;
 
     if (becomesRegular) {
-      return membership.copyWith(level: CircleMembershipLevel.regular);
+      return membership.copyWith(level: VoiceRoomMembershipLevel.regular);
     }
 
-    return membership.copyWith(level: CircleMembershipLevel.familiar);
+    return membership.copyWith(level: VoiceRoomMembershipLevel.familiar);
   }
 
   VoiceRoom? find(String roomId) {
@@ -866,6 +895,7 @@ class VoiceRoomService {
     );
 
     _rooms.add(room);
+    _pendingRoomCreations.add(roomId);
 
     final owner = VoiceRoomParticipant(
       userId: hostId,
@@ -883,17 +913,12 @@ class VoiceRoomService {
 
     _syncRoomCounts(roomId, pushRemote: false);
 
-    unawaited(_firebase.createRoom(find(roomId)!));
-
-    unawaited(_firebase.upsertParticipant(roomId, owner));
+    unawaited(_persistCreatedRoom(roomId, owner));
 
     _notifyRooms();
     _notifyChange(roomId);
 
-    final createdRoom = find(roomId)!;
-    _pulseCircleCreated(createdRoom);
-
-    return createdRoom;
+    return find(roomId)!;
   }
 
   bool joinAsListener({
@@ -909,7 +934,7 @@ class VoiceRoomService {
       return false;
     }
 
-    if (!CircleBatch6SafetyRuntime.instance.canJoin(
+    if (!VoiceRoomSafetyRuntime.instance.canJoin(
       roomId: roomId,
       userId: userId,
     )) {
@@ -937,11 +962,15 @@ class VoiceRoomService {
 
     list.add(participant);
 
-    _recordCircleVisit(roomId: roomId, userId: userId, userName: userName);
+    _recordVoiceRoomVisit(roomId: roomId, userId: userId, userName: userName);
 
     final joinedRoom = find(roomId);
     if (joinedRoom != null) {
-      _pulseCircleJoined(room: joinedRoom, userId: userId, userName: userName);
+      _pulseVoiceRoomJoined(
+        room: joinedRoom,
+        userId: userId,
+        userName: userName,
+      );
     }
 
     _cancelEmptyRoomCleanup(roomId);
@@ -958,13 +987,13 @@ class VoiceRoomService {
   /// Moves a participant back to the audience/listener area.
   ///
   /// This is session-level speaker moderation and does not affect
-  /// Circle membership or permanent identity.
+  /// Voice Room membership or permanent identity.
   bool canModerateParticipant({
     required String roomId,
     required String actorId,
     required String targetUserId,
   }) {
-    return CircleGovernanceService.instance.canModerateUser(
+    return VoiceRoomGovernanceService.instance.canModerateUser(
       roomId: roomId,
       actorId: actorId,
       targetUserId: targetUserId,
@@ -980,7 +1009,7 @@ class VoiceRoomService {
       return false;
     }
 
-    final governance = CircleGovernanceService.instance;
+    final governance = VoiceRoomGovernanceService.instance;
 
     if (!governance.canSessionModerate(roomId: roomId, userId: actorId)) {
       return false;
@@ -998,7 +1027,7 @@ class VoiceRoomService {
       userId: targetUserId,
     );
 
-    if (targetAuthority == CircleAuthority.normal) {
+    if (targetAuthority == VoiceRoomAuthority.normal) {
       return true;
     }
 
@@ -1040,6 +1069,15 @@ class VoiceRoomService {
       handRaised: false,
     );
 
+    unawaited(
+      _firebase.setParticipantRole(
+        roomId: roomId,
+        userId: userId,
+        role: VoiceRoomRole.listener,
+        muted: true,
+        handRaised: false,
+      ),
+    );
     _syncRoomCounts(roomId, pushRemote: true);
     _notifyChange(roomId);
 
@@ -1060,6 +1098,10 @@ class VoiceRoomService {
     }
 
     final existing = participant(roomId, userId);
+
+    if (existing != null) {
+      _rejectPendingSpeakRequestsForUser(roomId: roomId, userId: userId);
+    }
 
     list.removeWhere((person) => person.userId == userId);
 
@@ -1093,6 +1135,9 @@ class VoiceRoomService {
 
     _cancelEmptyRoomCleanup(roomId);
 
+    // A closed room must not retain pending speak requests.
+    _rejectAllPendingSpeakRequests(roomId);
+
     final index = _rooms.indexWhere((room) => room.id == roomId);
 
     if (index >= 0) {
@@ -1101,7 +1146,7 @@ class VoiceRoomService {
 
     final closingRoom = find(roomId);
     if (closingRoom != null) {
-      _pulseCircleClosed(closingRoom);
+      _pulseVoiceRoomClosed(closingRoom);
     }
 
     unawaited(_firebase.endRoom(roomId));
@@ -1109,8 +1154,11 @@ class VoiceRoomService {
     // Batch 3: clear disconnect/reconnection runtime state.
     _clearRoomRuntimeState(roomId);
 
+    // Session-only Call Mod permissions end with the live room.
+    VoiceRoomGovernanceService.instance.clearSessionRoles(roomId);
+
     // Batch 6: live safety restrictions are session-scoped.
-    CircleBatch6SafetyRuntime.instance.endSession(roomId: roomId);
+    VoiceRoomSafetyRuntime.instance.endSession(roomId: roomId);
 
     // Room listeners are no longer needed after permanent closure.
     unawaited(_disposeRoomSubscriptions(roomId));
@@ -1121,10 +1169,10 @@ class VoiceRoomService {
     return true;
   }
 
-  bool closeCircle({required String roomId, required String userId}) {
+  bool closeVoiceRoom({required String roomId, required String userId}) {
     final currentRoom = find(roomId);
 
-    if (currentRoom == null || !currentRoom.canEndCircle(userId)) {
+    if (currentRoom == null || !currentRoom.canEndVoiceRoom(userId)) {
       return false;
     }
 
@@ -1190,7 +1238,7 @@ class VoiceRoomService {
     people[index] = updated;
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setMuted(roomId: roomId, userId: targetUserId, muted: muted),
     );
 
     _notifyChange(roomId);
@@ -1254,12 +1302,68 @@ class VoiceRoomService {
     people[index] = updated;
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setMuted(roomId: roomId, userId: userId, muted: updated.muted),
     );
 
     _notifyChange(roomId);
 
     return true;
+  }
+
+  void _rejectAllPendingSpeakRequests(String roomId) {
+    final requests = _requests[roomId];
+    if (requests == null) return;
+
+    for (var i = 0; i < requests.length; i++) {
+      final request = requests[i];
+      if (request.status != VoiceRoomSpeakRequestStatus.pending) {
+        continue;
+      }
+
+      final rejected = VoiceRoomSpeakRequest(
+        id: request.id,
+        roomId: request.roomId,
+        userId: request.userId,
+        userName: request.userName,
+        createdAt: request.createdAt,
+        status: VoiceRoomSpeakRequestStatus.rejected,
+      );
+
+      requests[i] = rejected;
+      unawaited(_firebase.updateSpeakRequest(rejected));
+    }
+  }
+
+  void _rejectPendingSpeakRequestsForUser({
+    required String roomId,
+    required String userId,
+  }) {
+    final requests = _requests[roomId];
+
+    if (requests == null) {
+      return;
+    }
+
+    for (var i = 0; i < requests.length; i++) {
+      final request = requests[i];
+
+      if (request.userId != userId ||
+          request.status != VoiceRoomSpeakRequestStatus.pending) {
+        continue;
+      }
+
+      final rejected = VoiceRoomSpeakRequest(
+        id: request.id,
+        roomId: request.roomId,
+        userId: request.userId,
+        userName: request.userName,
+        createdAt: request.createdAt,
+        status: VoiceRoomSpeakRequestStatus.rejected,
+      );
+
+      requests[i] = rejected;
+      unawaited(_firebase.updateSpeakRequest(rejected));
+    }
   }
 
   bool requestToSpeak({
@@ -1279,10 +1383,22 @@ class VoiceRoomService {
       return false;
     }
 
-    if (!CircleBatch6SafetyRuntime.instance.canSpeak(
+    if (!VoiceRoomSafetyRuntime.instance.canSpeak(
       roomId: roomId,
       userId: userId,
     )) {
+      return false;
+    }
+
+    final people = _participants[roomId];
+
+    if (people == null) {
+      return false;
+    }
+
+    final index = people.indexWhere((item) => item.userId == userId);
+
+    if (index < 0) {
       return false;
     }
 
@@ -1309,31 +1425,15 @@ class VoiceRoomService {
       createdAt: DateTime.now(),
     );
 
-    requests.add(request);
-
-    final people = _participants[roomId];
-
-    if (people == null) {
-      return false;
-    }
-
-    final index = people.indexWhere((item) => item.userId == userId);
-
-    if (index < 0) {
-      return false;
-    }
-
     final updatedParticipant = people[index].copyWith(handRaised: true);
+    requests.add(request);
 
     people[index] = updatedParticipant;
 
     unawaited(_firebase.createSpeakRequest(request));
 
     unawaited(
-      _firebase.updateParticipant(
-        roomId: roomId,
-        participant: updatedParticipant,
-      ),
+      _firebase.setHandRaised(roomId: roomId, userId: userId, handRaised: true),
     );
 
     _notifyChange(roomId);
@@ -1351,7 +1451,19 @@ class VoiceRoomService {
     );
   }
 
-  bool approveSpeaker({required String roomId, required String userId}) {
+  bool approveSpeaker({
+    required String roomId,
+    required String actorId,
+    required String userId,
+  }) {
+    if (!canApproveParticipant(
+      roomId: roomId,
+      actorId: actorId,
+      targetUserId: userId,
+    )) {
+      return false;
+    }
+
     final list = _participants[roomId];
 
     if (list == null) {
@@ -1370,7 +1482,7 @@ class VoiceRoomService {
       return false;
     }
 
-    final safetyRuntime = CircleBatch6SafetyRuntime.instance;
+    final safetyRuntime = VoiceRoomSafetyRuntime.instance;
 
     if (!safetyRuntime.canRequestPanel(roomId: roomId, userId: userId) ||
         !safetyRuntime.canSpeak(roomId: roomId, userId: userId)) {
@@ -1383,7 +1495,7 @@ class VoiceRoomService {
       handRaised: false,
     );
 
-    _recordCircleSpeaking(roomId: roomId, userId: userId);
+    _recordVoiceRoomSpeaking(roomId: roomId, userId: userId);
 
     final speakingRoom = find(roomId);
     final speakingParticipant = participant(roomId, userId);
@@ -1425,7 +1537,13 @@ class VoiceRoomService {
     _syncRoomCounts(roomId, pushRemote: true);
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setParticipantRole(
+        roomId: roomId,
+        userId: userId,
+        role: VoiceRoomRole.speaker,
+        muted: true,
+        handRaised: false,
+      ),
     );
 
     _notifyChange(roomId);
@@ -1453,7 +1571,7 @@ class VoiceRoomService {
           userId: request.userId,
           userName: request.userName,
           createdAt: request.createdAt,
-          status: VoiceRoomSpeakRequestStatus.approved,
+          status: VoiceRoomSpeakRequestStatus.rejected,
         );
 
         requests[i] = rejected;
@@ -1512,13 +1630,15 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.removeFromSession(
+    VoiceRoomSafetyRuntime.instance.removeFromSession(
       roomId: roomId,
       userId: userId,
-      reason: 'Removed from the live Circle session',
+      reason: 'Removed from the live Voice Room session',
     );
 
     list.removeAt(index);
+
+    _rejectPendingSpeakRequestsForUser(roomId: roomId, userId: userId);
 
     _syncRoomCounts(roomId, pushRemote: true);
 
@@ -1529,7 +1649,7 @@ class VoiceRoomService {
     return true;
   }
 
-  /// Removes a participant completely from the current Circle session.
+  /// Removes a participant completely from the current Voice Room session.
   ///
   /// Unlike [removeSpeaker], this removes the participant from the live room
   /// rather than only moving them back into the listener area.
@@ -1565,7 +1685,13 @@ class VoiceRoomService {
     _syncRoomCounts(roomId, pushRemote: true);
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setParticipantRole(
+        roomId: roomId,
+        userId: userId,
+        role: VoiceRoomRole.listener,
+        muted: true,
+        handRaised: false,
+      ),
     );
 
     _notifyChange(roomId);
@@ -1597,7 +1723,11 @@ class VoiceRoomService {
     list[index] = updated;
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setHandRaised(
+        roomId: roomId,
+        userId: userId,
+        handRaised: updated.handRaised,
+      ),
     );
 
     _notifyChange(roomId);
@@ -1638,7 +1768,7 @@ class VoiceRoomService {
 
     _messages.putIfAbsent(roomId, () => <VoiceRoomChatMessage>[]).add(message);
 
-    _recordCircleMessage(roomId: roomId, userId: userId, userName: userName);
+    _recordVoiceRoomMessage(roomId: roomId, userId: userId, userName: userName);
 
     final updatedMembership = membership(roomId, userId);
     final messageRoom = find(roomId);
@@ -1699,7 +1829,14 @@ class VoiceRoomService {
 
     list[index] = updated;
 
-    unawaited(_firebase.updateMessage(updated));
+    unawaited(
+      _firebase.toggleReaction(
+        roomId: roomId,
+        messageId: messageId,
+        userId: userId,
+        emoji: emoji,
+      ),
+    );
 
     _notifyChange(roomId);
 
@@ -1723,7 +1860,7 @@ class VoiceRoomService {
 
     _rooms[index] = updated;
 
-    unawaited(_firebase.updateRoom(updated));
+    unawaited(_firebase.updateRoomSlowChat(roomId: roomId, enabled: enabled));
 
     _notifyRooms();
     _notifyChange(roomId);
@@ -1731,7 +1868,7 @@ class VoiceRoomService {
     return true;
   }
 
-  bool updateCircle({
+  bool updateVoiceRoom({
     required String roomId,
     String? title,
     String? description,
@@ -1757,7 +1894,14 @@ class VoiceRoomService {
 
     _rooms[index] = updated;
 
-    unawaited(_firebase.updateRoom(updated));
+    unawaited(
+      _firebase.updateRoomDetails(
+        roomId: roomId,
+        title: title,
+        description: description,
+        isPrivate: isPrivate,
+      ),
+    );
 
     _notifyRooms();
     _notifyChange(roomId);
@@ -1769,10 +1913,10 @@ class VoiceRoomService {
   // CIRCLE GRAVITY + CLAIM YOUR PLACE
   // ================================================================
 
-  /// Returns the user's remembered relationship with a Circle.
+  /// Returns the user's remembered relationship with a Voice Room.
   ///
   /// If no relationship exists yet, the user is simply a Visitor.
-  CircleMembership? circleConnection({
+  VoiceRoomMembership? voiceRoomConnection({
     required String roomId,
     required String userId,
   }) {
@@ -1787,17 +1931,17 @@ class VoiceRoomService {
     required String roomId,
     required String userId,
   }) {
-    final membership = circleConnection(roomId: roomId, userId: userId);
+    final membership = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (membership == null ||
         membership.isMember ||
-        membership.isCircleTeam ||
+        membership.isVoiceRoomTeam ||
         membership.hasClaimedPlace) {
       return false;
     }
 
     // Meaningful connection threshold.
-    return membership.level == CircleMembershipLevel.regular ||
+    return membership.level == VoiceRoomMembershipLevel.regular ||
         membership.visits >= 5 ||
         membership.sessionsJoined >= 5 ||
         membership.messagesSent >= 8 ||
@@ -1808,55 +1952,63 @@ class VoiceRoomService {
   ///
   /// The UI should show this naturally, not as a permanent generic
   /// membership button.
-  CircleGravityPrompt circleGravityPrompt({
+  VoiceRoomGravityPrompt voiceRoomGravityPrompt({
     required String roomId,
     required String userId,
-    required String circleName,
+    required String voiceRoomName,
   }) {
-    final membership = circleConnection(roomId: roomId, userId: userId);
+    final membership = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (membership == null) {
-      return const CircleGravityPrompt(title: '', message: '', eligible: false);
+      return const VoiceRoomGravityPrompt(
+        title: '',
+        message: '',
+        eligible: false,
+      );
     }
 
     if (membership.isMember) {
-      return CircleGravityPrompt(
-        title: 'This Circle is with you.',
-        message: 'You have a place in $circleName.',
+      return VoiceRoomGravityPrompt(
+        title: 'This Voice Room is with you.',
+        message: "You have a place in $voiceRoomName's Voice Room.",
         actionLabel: 'YOUR PLACE',
         eligible: false,
       );
     }
 
     if (!shouldOfferClaimYourPlace(roomId: roomId, userId: userId)) {
-      return const CircleGravityPrompt(title: '', message: '', eligible: false);
+      return const VoiceRoomGravityPrompt(
+        title: '',
+        message: '',
+        eligible: false,
+      );
     }
 
     if (membership.visits >= 5) {
-      return CircleGravityPrompt(
+      return VoiceRoomGravityPrompt(
         title: "You've found your way back here.",
         message:
-            '$circleName has noticed you returning. '
-            'This Circle feels familiar.',
+            '$voiceRoomName has noticed you returning. '
+            'This Voice Room feels familiar.',
         eligible: true,
       );
     }
 
     if (membership.speakingSessions >= 2) {
-      return CircleGravityPrompt(
+      return VoiceRoomGravityPrompt(
         title: 'Your voice belongs in this space.',
         message:
-            "You've already shared moments with $circleName. "
-            'Keep this Circle close.',
+            "You've already shared moments with $voiceRoomName. "
+            'Keep this Voice Room close.',
         eligible: true,
       );
     }
 
-    return CircleGravityPrompt(
+    return VoiceRoomGravityPrompt(
       title: 'You seem to like it here.',
       message:
-          '$circleName has become part of your journey. '
-          'Keep this Circle with you?',
+          '$voiceRoomName has become part of your journey. '
+          'Keep this Voice Room with you?',
       eligible: true,
     );
   }
@@ -1864,7 +2016,7 @@ class VoiceRoomService {
   /// Explicit consent action.
   ///
   /// This is the ONLY path that converts a relationship into permanent
-  /// Circle membership. Familiarity alone never does this.
+  /// Voice Room membership. Familiarity alone never does this.
   bool claimYourPlace({
     required String roomId,
     required String userId,
@@ -1872,11 +2024,11 @@ class VoiceRoomService {
   }) {
     final now = DateTime.now();
 
-    final existing = circleConnection(roomId: roomId, userId: userId);
+    final existing = voiceRoomConnection(roomId: roomId, userId: userId);
 
     final membership =
         existing ??
-        CircleMembership(
+        VoiceRoomMembership(
           roomId: roomId,
           userId: userId,
           userName: userName,
@@ -1886,16 +2038,18 @@ class VoiceRoomService {
           sessionsJoined: 1,
         );
 
-    if (membership.isCircleTeam) {
+    if (membership.isVoiceRoomTeam) {
       return false;
     }
 
     final story = [...membership.story];
 
-    if (!membership.hasMilestone(CircleStoryMilestoneType.placeClaimed)) {
+    if (!membership.hasMilestone(
+      VoiceRoomMembershipMilestoneType.placeClaimed,
+    )) {
       story.add(
-        CircleStoryMilestone(
-          type: CircleStoryMilestoneType.placeClaimed,
+        VoiceRoomMembershipMilestone(
+          type: VoiceRoomMembershipMilestoneType.placeClaimed,
           happenedAt: now,
         ),
       );
@@ -1903,7 +2057,7 @@ class VoiceRoomService {
 
     final claimed = membership.copyWith(
       userName: userName,
-      level: CircleMembershipLevel.member,
+      level: VoiceRoomMembershipLevel.member,
       claimedAt: now,
       lastActiveAt: now,
       story: story,
@@ -1918,11 +2072,11 @@ class VoiceRoomService {
   /// Presentation data for the user's conceptual personal place.
   ///
   /// A Place is identity/history, never a limited physical capacity.
-  CirclePersonalPlace? personalCirclePlace({
+  VoiceRoomPersonalPlace? personalVoiceRoomPlace({
     required String roomId,
     required String userId,
   }) {
-    final membership = circleConnection(roomId: roomId, userId: userId);
+    final membership = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (membership == null) {
       return null;
@@ -1931,28 +2085,28 @@ class VoiceRoomService {
     String title;
     String subtitle;
 
-    if (membership.isCircleTeam) {
-      title = 'Circle Team';
-      subtitle = 'Helping shape this Circle';
+    if (membership.isVoiceRoomTeam) {
+      title = 'Voice Room Team';
+      subtitle = 'Helping shape this Voice Room';
     } else if (membership.isMember) {
       title = membership.visits <= 5
           ? 'Early Explorer'
           : membership.visits >= 25
-          ? 'Circle Keeper'
+          ? 'Voice Room Keeper'
           : 'Claimed Place';
-      subtitle = 'A remembered part of this Circle';
+      subtitle = 'A remembered part of this Voice Room';
     } else if (membership.isRegular) {
       title = 'Orbiting';
-      subtitle = 'This Circle has become familiar';
+      subtitle = 'This Voice Room has become familiar';
     } else if (membership.isFamiliar) {
       title = 'Finding Your Way';
       subtitle = 'You have returned here before';
     } else {
       title = 'Exploring';
-      subtitle = 'Every Circle begins with a visit';
+      subtitle = 'Every Voice Room begins with a visit';
     }
 
-    return CirclePersonalPlace(
+    return VoiceRoomPersonalPlace(
       title: title,
       subtitle: subtitle,
       connectionLabel: '${membership.levelEmoji} ${membership.levelLabel}',
@@ -1962,8 +2116,8 @@ class VoiceRoomService {
     );
   }
 
-  /// Records a natural return to the Circle.
-  void _recordCircleVisit({
+  /// Records a natural return to the Voice Room.
+  void _recordVoiceRoomVisit({
     required String roomId,
     required String userId,
     required String userName,
@@ -1973,18 +2127,18 @@ class VoiceRoomService {
 
     if (existing == null) {
       _storeMembership(
-        CircleMembership(
+        VoiceRoomMembership(
           roomId: roomId,
           userId: userId,
           userName: userName,
-          level: CircleMembershipLevel.visitor,
+          level: VoiceRoomMembershipLevel.visitor,
           connectedAt: now,
           lastActiveAt: now,
           visits: 1,
           sessionsJoined: 1,
           story: [
-            CircleStoryMilestone(
-              type: CircleStoryMilestoneType.firstDiscovered,
+            VoiceRoomMembershipMilestone(
+              type: VoiceRoomMembershipMilestoneType.firstDiscovered,
               happenedAt: now,
             ),
           ],
@@ -2013,8 +2167,8 @@ class VoiceRoomService {
     _storeMembership(updated);
   }
 
-  /// Records meaningful public Circle conversation.
-  void _recordCircleMessage({
+  /// Records meaningful public Voice Room conversation.
+  void _recordVoiceRoomMessage({
     required String roomId,
     required String userId,
     required String userName,
@@ -2024,7 +2178,7 @@ class VoiceRoomService {
 
     final base =
         existing ??
-        CircleMembership(
+        VoiceRoomMembership(
           roomId: roomId,
           userId: userId,
           userName: userName,
@@ -2053,7 +2207,10 @@ class VoiceRoomService {
   }
 
   /// Records participation as a speaker.
-  void _recordCircleSpeaking({required String roomId, required String userId}) {
+  void _recordVoiceRoomSpeaking({
+    required String roomId,
+    required String userId,
+  }) {
     final existing = _memberships[roomId]?[userId];
 
     if (existing == null) {
@@ -2081,19 +2238,19 @@ class VoiceRoomService {
   ///
   /// Crucially, this method NEVER returns Member.
   /// Member requires explicit Claim Your Place consent.
-  CircleMembershipLevel _automaticRelationshipLevel({
-    required CircleMembership existing,
+  VoiceRoomMembershipLevel _automaticRelationshipLevel({
+    required VoiceRoomMembership existing,
     required int visits,
     required int sessionsJoined,
     required int messagesSent,
     required int speakingSessions,
   }) {
-    if (existing.isCircleTeam) {
-      return CircleMembershipLevel.circleTeam;
+    if (existing.isVoiceRoomTeam) {
+      return VoiceRoomMembershipLevel.circleTeam;
     }
 
     if (existing.isMember) {
-      return CircleMembershipLevel.member;
+      return VoiceRoomMembershipLevel.member;
     }
 
     final meaningfulConnection =
@@ -2103,7 +2260,7 @@ class VoiceRoomService {
         speakingSessions >= 2;
 
     if (meaningfulConnection) {
-      return CircleMembershipLevel.regular;
+      return VoiceRoomMembershipLevel.regular;
     }
 
     final familiar =
@@ -2113,14 +2270,14 @@ class VoiceRoomService {
         speakingSessions >= 1;
 
     if (familiar) {
-      return CircleMembershipLevel.familiar;
+      return VoiceRoomMembershipLevel.familiar;
     }
 
-    return CircleMembershipLevel.visitor;
+    return VoiceRoomMembershipLevel.visitor;
   }
 
-  /// Circle management roles automatically appear as Circle Team.
-  void _markCircleTeam({
+  /// Voice Room management roles automatically appear as Voice Room Team.
+  void _markVoiceRoomTeam({
     required String roomId,
     required String userId,
     required String userName,
@@ -2130,15 +2287,15 @@ class VoiceRoomService {
 
     final base =
         existing ??
-        CircleMembership(
+        VoiceRoomMembership(
           roomId: roomId,
           userId: userId,
           userName: userName,
           connectedAt: now,
           lastActiveAt: now,
           story: [
-            CircleStoryMilestone(
-              type: CircleStoryMilestoneType.firstDiscovered,
+            VoiceRoomMembershipMilestone(
+              type: VoiceRoomMembershipMilestoneType.firstDiscovered,
               happenedAt: now,
             ),
           ],
@@ -2146,10 +2303,10 @@ class VoiceRoomService {
 
     final story = [...base.story];
 
-    if (!base.hasMilestone(CircleStoryMilestoneType.becameCircleTeam)) {
+    if (!base.hasMilestone(VoiceRoomMembershipMilestoneType.becameCircleTeam)) {
       story.add(
-        CircleStoryMilestone(
-          type: CircleStoryMilestoneType.becameCircleTeam,
+        VoiceRoomMembershipMilestone(
+          type: VoiceRoomMembershipMilestoneType.becameCircleTeam,
           happenedAt: now,
         ),
       );
@@ -2158,7 +2315,7 @@ class VoiceRoomService {
     _storeMembership(
       base.copyWith(
         userName: userName,
-        level: CircleMembershipLevel.circleTeam,
+        level: VoiceRoomMembershipLevel.circleTeam,
         lastActiveAt: now,
         story: story,
       ),
@@ -2169,18 +2326,18 @@ class VoiceRoomService {
   // CIRCLE STORY + IDENTITY PRIVACY
   // ================================================================
 
-  /// Returns Circle Story milestones.
+  /// Returns Voice Room Story milestones.
   ///
   /// Owner visibility rules are handled by the UI/viewer context.
-  List<CircleStoryMilestone> circleStory({
+  List<VoiceRoomMembershipMilestone> voiceRoomStory({
     required String roomId,
     required String userId,
     bool includeHidden = false,
   }) {
-    final membership = circleConnection(roomId: roomId, userId: userId);
+    final membership = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (membership == null) {
-      return const <CircleStoryMilestone>[];
+      return const <VoiceRoomMembershipMilestone>[];
     }
 
     final items = includeHidden
@@ -2195,13 +2352,13 @@ class VoiceRoomService {
   /// Controls whether the user's claimed date is visible to ordinary viewers.
   ///
   /// The user always retains access to their own date.
-  /// Circle Owner override is applied by the viewer UI.
+  /// Voice Room Owner override is applied by the viewer UI.
   bool setClaimedDateVisibility({
     required String roomId,
     required String userId,
     required bool visible,
   }) {
-    final existing = circleConnection(roomId: roomId, userId: userId);
+    final existing = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (existing == null || !existing.hasClaimedPlace) {
       return false;
@@ -2215,14 +2372,14 @@ class VoiceRoomService {
     return true;
   }
 
-  /// Updates Circle Story visibility without deleting the milestone.
-  bool setCircleStoryMilestoneVisibility({
+  /// Updates Voice Room Story visibility without deleting the milestone.
+  bool setVoiceRoomStoryMilestoneVisibility({
     required String roomId,
     required String userId,
-    required CircleStoryMilestoneType type,
+    required VoiceRoomMembershipMilestoneType type,
     required bool visible,
   }) {
-    final existing = circleConnection(roomId: roomId, userId: userId);
+    final existing = voiceRoomConnection(roomId: roomId, userId: userId);
 
     if (existing == null) {
       return false;
@@ -2252,9 +2409,9 @@ class VoiceRoomService {
 
   /// Adds a milestone once.
   // ignore: unused_element
-  void _recordCircleStoryMilestone({
-    required CircleMembership membership,
-    required CircleStoryMilestoneType type,
+  void _recordVoiceRoomStoryMilestone({
+    required VoiceRoomMembership membership,
+    required VoiceRoomMembershipMilestoneType type,
     DateTime? happenedAt,
     bool visible = true,
   }) {
@@ -2264,7 +2421,7 @@ class VoiceRoomService {
 
     final story = [
       ...membership.story,
-      CircleStoryMilestone(
+      VoiceRoomMembershipMilestone(
         type: type,
         happenedAt: happenedAt ?? DateTime.now(),
         visible: visible,
@@ -2279,10 +2436,10 @@ class VoiceRoomService {
     );
   }
 
-  void _storeMembership(CircleMembership membership) {
+  void _storeMembership(VoiceRoomMembership membership) {
     _memberships.putIfAbsent(
       membership.roomId,
-      () => <String, CircleMembership>{},
+      () => <String, VoiceRoomMembership>{},
     )[membership.userId] = membership;
 
     unawaited(_firebase.upsertMembership(membership));
@@ -2301,16 +2458,15 @@ class VoiceRoomService {
     final listenerIds = <String>[];
     final coHostIds = <String>[];
     final coOwnerIds = <String>[];
-    final callModIds = <String>[];
 
     for (final person in people) {
-      // Owner and Admin are persistent Circle Team identities.
+      // Owner and Admin are persistent Voice Room Team identities.
       //
       // Call Mod is intentionally NOT included here:
       // it is a temporary permission for the current live session only.
       if (person.role == VoiceRoomRole.owner ||
           person.role == VoiceRoomRole.admin) {
-        _markCircleTeam(
+        _markVoiceRoomTeam(
           roomId: roomId,
           userId: person.userId,
           userName: person.name,
@@ -2326,7 +2482,6 @@ class VoiceRoomService {
           break;
 
         case VoiceRoomRole.callMod:
-          callModIds.add(person.userId);
           break;
 
         case VoiceRoomRole.speaker:
@@ -2344,7 +2499,13 @@ class VoiceRoomService {
       listenerIds: listenerIds,
       coHostIds: coHostIds,
       coOwnerIds: coOwnerIds,
-      callModIds: callModIds,
+      callModIds: const [],
+    );
+
+    VoiceRoomGovernanceService.instance.syncPermanentAuthorities(
+      roomId: roomId,
+      ownerId: updated.hostId,
+      adminIds: updated.adminIds,
     );
 
     final index = _rooms.indexWhere((room) => room.id == roomId);
@@ -2354,7 +2515,16 @@ class VoiceRoomService {
     }
 
     if (pushRemote) {
-      unawaited(_firebase.updateRoom(updated));
+      unawaited(
+        _firebase.updateRoomCounts(
+          roomId: roomId,
+          speakerIds: speakerIds,
+          listenerIds: listenerIds,
+          coHostIds: coHostIds,
+          coOwnerIds: coOwnerIds,
+          callModIds: const [],
+        ),
+      );
     }
 
     _notifyRooms();
@@ -2385,9 +2555,9 @@ class VoiceRoomService {
     return _disconnectedAt[roomId];
   }
 
-  /// Marks a Circle runtime as temporarily disconnected.
+  /// Marks a Voice Room runtime as temporarily disconnected.
   ///
-  /// This does not remove participants or end the Circle. It preserves
+  /// This does not remove participants or end the Voice Room. It preserves
   /// local room state so the runtime can reconnect safely.
   bool markDisconnected(String roomId) {
     final room = find(roomId);
@@ -2429,6 +2599,67 @@ class VoiceRoomService {
     _disconnectedAt.remove(roomId);
   }
 
+  Future<void> _persistCreatedRoom(
+    String roomId,
+    VoiceRoomParticipant owner,
+  ) async {
+    try {
+      final room = find(roomId);
+      if (room == null) {
+        _pendingRoomCreations.remove(roomId);
+        return;
+      }
+
+      await _firebase.createRoom(room, <VoiceRoomParticipant>[owner]);
+
+      _pendingRoomCreations.remove(roomId);
+
+      // Service disposal takes precedence over post-creation notifications.
+      if (_disposed) {
+        return;
+      }
+
+      // Only announce a room that still exists locally and whose
+      // initial Firebase transaction completed successfully.
+      final persistedRoom = find(roomId);
+      if (persistedRoom != null) {
+        _pulseVoiceRoomCreated(persistedRoom);
+      }
+    } catch (error, stackTrace) {
+      _pendingRoomCreations.remove(roomId);
+
+      if (!_disposed) {
+        await _rollbackFailedRoomCreation(roomId);
+      }
+
+      developer.log(
+        'Voice Room creation failed: $roomId',
+        name: 'DUDIVO.VoiceRoomService',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  Future<void> _rollbackFailedRoomCreation(String roomId) async {
+    _cancelEmptyRoomCleanup(roomId);
+    _clearRoomRuntimeState(roomId);
+
+    _rooms.removeWhere((room) => room.id == roomId);
+
+    _participants.remove(roomId);
+    _messages.remove(roomId);
+    _requests.remove(roomId);
+    _memberships.remove(roomId);
+
+    await _disposeRoomSubscriptions(roomId);
+
+    VoiceRoomSafetyRuntime.instance.endSession(roomId: roomId);
+
+    _notifyRooms();
+    _notifyChange(roomId);
+  }
+
   Future<void> _disposeRoomSubscriptions(String roomId) async {
     final participantSubscription = _participantSubscriptions.remove(roomId);
     if (participantSubscription != null) {
@@ -2456,7 +2687,7 @@ class VoiceRoomService {
   // Voice Room Lifecycle Reliability
   // ==========================================================
 
-  /// Transfers Circle ownership to an existing participant.
+  /// Transfers Voice Room ownership to an existing participant.
   ///
   /// The current host must explicitly initiate this operation.
   /// The new host cannot be a listener-only placeholder outside
@@ -2526,19 +2757,31 @@ class VoiceRoomService {
 
     _syncRoomCounts(roomId, pushRemote: true);
 
-    unawaited(_firebase.updateRoom(updatedRoom));
-
     unawaited(
-      _firebase.updateParticipant(
+      _firebase.updateRoomHost(
         roomId: roomId,
-        participant: list[currentHostIndex],
+        hostId: incomingHost.userId,
+        hostName: incomingHost.name,
       ),
     );
 
     unawaited(
-      _firebase.updateParticipant(
+      _firebase.setParticipantRole(
         roomId: roomId,
-        participant: list[newHostIndex],
+        userId: currentHostId,
+        role: VoiceRoomRole.admin,
+        muted: false,
+        handRaised: false,
+      ),
+    );
+
+    unawaited(
+      _firebase.setParticipantRole(
+        roomId: roomId,
+        userId: newHostId,
+        role: VoiceRoomRole.owner,
+        muted: false,
+        handRaised: false,
       ),
     );
 
@@ -2586,7 +2829,12 @@ class VoiceRoomService {
       // Then call moderator.
       replacement ??= () {
         for (final person in list) {
-          if (person.userId != userId && person.role == VoiceRoomRole.callMod) {
+          if (person.userId != userId &&
+              VoiceRoomGovernanceService.instance.authority(
+                    roomId: roomId,
+                    userId: person.userId,
+                  ) ==
+                  VoiceRoomAuthority.callMod) {
             return person;
           }
         }
@@ -2636,6 +2884,8 @@ class VoiceRoomService {
 
     participantsList.removeWhere((person) => person.userId == userId);
 
+    _rejectPendingSpeakRequestsForUser(roomId: roomId, userId: userId);
+
     _syncRoomCounts(roomId, pushRemote: true);
 
     unawaited(_firebase.removeParticipant(roomId, userId));
@@ -2662,12 +2912,9 @@ class VoiceRoomService {
       return false;
     }
 
-    // Batch 7B: permanent Circle moderation takes precedence over
+    // Batch 7B: permanent Voice Room moderation takes precedence over
     // temporary reconnection restoration.
-    if (!canRestoreParticipant(
-      roomId: roomId,
-      userId: userId,
-    )) {
+    if (!canRestoreParticipant(roomId: roomId, userId: userId)) {
       return false;
     }
 
@@ -2734,53 +2981,45 @@ class VoiceRoomService {
     return endRoom(roomId);
   }
 
-
   // ==========================================================
   // Phase 5 — Batch 7B
-  // Persistent Circle Governance Enforcement
+  // Persistent Voice Room Governance Enforcement
   // ==========================================================
 
-  /// Returns whether [userId] is permanently banned from the Circle.
-  bool isCircleBanned({
-    required String roomId,
-    required String userId,
-  }) {
-    return CircleGovernanceService.instance
+  /// Returns whether [userId] is permanently banned from the Voice Room.
+  bool isVoiceRoomBanned({required String roomId, required String userId}) {
+    return VoiceRoomGovernanceService.instance
         .moderationProfile(roomId: roomId, userId: userId)
         .isBanned;
   }
 
-  /// Returns whether [userId] has been permanently revoked from the Circle.
-  bool isCircleRevoked({
-    required String roomId,
-    required String userId,
-  }) {
-    return CircleGovernanceService.instance
+  /// Returns whether [userId] has been permanently revoked from the Voice Room.
+  bool isVoiceRoomRevoked({required String roomId, required String userId}) {
+    return VoiceRoomGovernanceService.instance
         .moderationProfile(roomId: roomId, userId: userId)
         .isRevoked;
   }
 
   /// Permanent moderation restrictions take precedence over all
   /// temporary live-session permissions.
-  bool canEnterCircle({
-    required String roomId,
-    required String userId,
-  }) {
-    final governance = CircleGovernanceService.instance;
+  bool canEnterVoiceRoom({required String roomId, required String userId}) {
+    final governance = VoiceRoomGovernanceService.instance;
 
-    final profile =
-        governance.moderationProfile(roomId: roomId, userId: userId);
+    final profile = governance.moderationProfile(
+      roomId: roomId,
+      userId: userId,
+    );
 
     return !profile.isBanned && !profile.isRevoked;
   }
 
-  /// Removes a participant from the active Circle session when permanent
+  /// Removes a participant from the active Voice Room session when permanent
   /// moderation changes require immediate enforcement.
   bool enforcePermanentModeration({
     required String roomId,
     required String userId,
   }) {
-    if (canEnterCircle(roomId: roomId, userId: userId)) {
+    if (canEnterVoiceRoom(roomId: roomId, userId: userId)) {
       return false;
     }
 
@@ -2790,15 +3029,15 @@ class VoiceRoomService {
       return false;
     }
 
-    final index = list.indexWhere(
-      (person) => person.userId == userId,
-    );
+    final index = list.indexWhere((person) => person.userId == userId);
 
     if (index < 0) {
       return false;
     }
 
     list.removeAt(index);
+
+    _rejectPendingSpeakRequestsForUser(roomId: roomId, userId: userId);
 
     _syncRoomCounts(roomId, pushRemote: true);
 
@@ -2813,48 +3052,49 @@ class VoiceRoomService {
 
   /// Enforces all currently active permanent moderation restrictions.
   ///
-  /// This is safe to call after governance changes or when a Circle is
+  /// This is safe to call after governance changes or when a Voice Room is
   /// restored from Firebase.
-  void enforceCircleModeration(String roomId) {
+  void enforceVoiceRoomModeration(String roomId) {
     final list = List<VoiceRoomParticipant>.from(
       _participants[roomId] ?? const <VoiceRoomParticipant>[],
     );
 
     for (final participant in list) {
-      enforcePermanentModeration(
-        roomId: roomId,
-        userId: participant.userId,
-      );
+      enforcePermanentModeration(roomId: roomId, userId: participant.userId);
     }
   }
 
   /// Batch 7B safe participant entry gate.
   ///
   /// A permanently banned or revoked user cannot be restored into a live
-  /// Circle through reconnect flows.
-  bool canRestoreParticipant({
-    required String roomId,
-    required String userId,
-  }) {
+  /// Voice Room through reconnect flows.
+  bool canRestoreParticipant({required String roomId, required String userId}) {
     final room = find(roomId);
 
     if (room == null || room.status != VoiceRoomStatus.live) {
       return false;
     }
 
-    return canEnterCircle(
-      roomId: roomId,
-      userId: userId,
-    );
+    return canEnterVoiceRoom(roomId: roomId, userId: userId);
   }
 
-
-  /// Performs lifecycle cleanup after a Circle has ended.
+  /// Performs lifecycle cleanup after a Voice Room has ended.
   ///
   /// Runtime state is cleared locally after remote end propagation
   /// has been requested. Subscription ownership remains managed by
   /// dispose(), preventing accidental cancellation of shared streams.
-  Future<void> dispose() async {
+  Future<void> dispose() {
+    return _disposeFuture ??= _disposeInternal();
+  }
+
+  Future<void> _disposeInternal() async {
+    // Disposal is terminal because the broadcast controllers are closed.
+    _disposed = true;
+    _pendingRoomCreations.clear();
+
+    await _liveRoomsSubscription?.cancel();
+    _liveRoomsSubscription = null;
+
     for (final timer in _emptyRoomCleanupTimers.values) {
       timer.cancel();
     }
@@ -2889,32 +3129,37 @@ class VoiceRoomService {
 
     await _firebase.dispose();
 
-    await _roomsController.close();
-    await _changesController.close();
+    if (!_roomsController.isClosed) {
+      await _roomsController.close();
+    }
+
+    if (!_changesController.isClosed) {
+      await _changesController.close();
+    }
 
     _started = false;
   }
 
   // ===== BATCH 5.1.1 FIREBASE REAL-TIME CIRCLE BRIDGE =====
 
-  /// Creates the Circle in Firebase while preserving the existing
-  /// synchronous local Circle API.
-  Future<void> persistCircle({
+  /// Creates the Voice Room in Firebase while preserving the existing
+  /// synchronous local Voice Room API.
+  Future<void> persistVoiceRoom({
     required VoiceRoom room,
     required VoiceRoomParticipant host,
   }) async {
     await _firebase.createRoom(room, <VoiceRoomParticipant>[host]);
   }
 
-  /// Global live Circle stream.
+  /// Global live Voice Room stream.
   ///
-  /// Circles are intentionally global, allowing users from different
-  /// cities and countries to discover the same active Circle.
-  Stream<List<VoiceRoom>> watchGlobalLiveCircles() {
+  /// Voice Rooms are intentionally global, allowing users from different
+  /// cities and countries to discover the same active Voice Room.
+  Stream<List<VoiceRoom>> watchGlobalLiveVoiceRooms() {
     return _firebase.watchLiveRooms();
   }
 
-  Stream<VoiceRoom?> watchRemoteCircle(String roomId) {
+  Stream<VoiceRoom?> watchRemoteVoiceRoom(String roomId) {
     return _firebase.watchRoom(roomId);
   }
 
@@ -2955,13 +3200,7 @@ class VoiceRoomService {
       roomId: roomId,
       userId: userId,
       role: role,
-    );
-    if (muted != null) {
-      await _firebase.setMuted(roomId: roomId, userId: userId, muted: muted);
-    }
-    await _firebase.setHandRaised(
-      roomId: roomId,
-      userId: userId,
+      muted: muted,
       handRaised: handRaised,
     );
   }
@@ -3016,15 +3255,15 @@ class VoiceRoomService {
     );
   }
 
-  Future<void> closeCircleRemotely(String roomId) async {
+  Future<void> closeVoiceRoomRemotely(String roomId) async {
     await _firebase.closeRoom(roomId);
   }
 
-  Future<void> updateCircleRemotely(VoiceRoom room) async {
+  Future<void> updateVoiceRoomRemotely(VoiceRoom room) async {
     await _firebase.updateRoom(room);
   }
 
-  Future<VoiceRoom?> fetchRemoteCircle(String roomId) {
+  Future<VoiceRoom?> fetchRemoteVoiceRoom(String roomId) {
     return _firebase.fetchRoom(roomId);
   }
 
@@ -3033,14 +3272,14 @@ class VoiceRoomService {
   /// Batch 5 compatibility lifecycle hook.
   ///
   /// Call Mod assignments are session-only and are cleared when
-  /// the current Circle session ends.
+  /// the current Voice Room session ends.
 
   // ==========================================================
-  // Batch 5 — Circle session moderation compatibility
+  // Batch 5 — Voice Room session moderation compatibility
   // ==========================================================
 
-  Future<void> clearCircleSessionModerators({required String roomId}) async {
-    await CircleBatch5Runtime.instance.endSession(roomId: roomId);
+  Future<void> clearVoiceRoomSessionModerators({required String roomId}) async {
+    await VoiceRoomBatch5Runtime.instance.endSession(roomId: roomId);
   }
 
   // ==========================================================
@@ -3049,7 +3288,7 @@ class VoiceRoomService {
 
   /// Returns whether [userId] currently has live session moderation authority.
   ///
-  /// Moderation authority is intentionally session-based. Persistent Circle
+  /// Moderation authority is intentionally session-based. Persistent Voice Room
   /// membership alone never grants microphone or participant control.
   bool canModerate({required String roomId, required String userId}) {
     final person = participant(roomId, userId);
@@ -3108,7 +3347,7 @@ class VoiceRoomService {
     list[index] = updated;
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setMuted(roomId: roomId, userId: targetUserId, muted: muted),
     );
 
     _notifyChange(roomId);
@@ -3160,7 +3399,13 @@ class VoiceRoomService {
     _syncRoomCounts(roomId, pushRemote: true);
 
     unawaited(
-      _firebase.updateParticipant(roomId: roomId, participant: updated),
+      _firebase.setParticipantRole(
+        roomId: roomId,
+        userId: targetUserId,
+        role: VoiceRoomRole.listener,
+        muted: true,
+        handRaised: false,
+      ),
     );
 
     _notifyChange(roomId);
@@ -3168,10 +3413,10 @@ class VoiceRoomService {
     return true;
   }
 
-  /// Moderation-safe participant removal from the live Circle session.
+  /// Moderation-safe participant removal from the live Voice Room session.
   ///
   /// This removes only the current live session presence. It does not delete
-  /// the user's Circle membership or permanent account relationship.
+  /// the user's Voice Room membership or permanent account relationship.
   bool removeParticipantByModerator({
     required String roomId,
     required String actorId,
@@ -3206,9 +3451,11 @@ class VoiceRoomService {
 
     list.removeAt(index);
 
+    _rejectPendingSpeakRequestsForUser(roomId: roomId, userId: targetUserId);
+
     // Batch 6: prevent immediate re-entry into the same live session.
-    // This remains session-only and is cleared when the Circle ends.
-    CircleBatch6SafetyRuntime.instance.removeFromSession(
+    // This remains session-only and is cleared when the Voice Room ends.
+    VoiceRoomSafetyRuntime.instance.removeFromSession(
       roomId: roomId,
       userId: targetUserId,
     );
@@ -3228,18 +3475,16 @@ class VoiceRoomService {
     required String userId,
     bool explicitlyInvited = false,
   }) async {
-    final safetyRuntime = CircleBatch6SafetyRuntime.instance;
+    final safetyRuntime = VoiceRoomSafetyRuntime.instance;
 
     if (!safetyRuntime.canRequestPanel(roomId: roomId, userId: userId)) {
       return false;
     }
 
-    final moderationState = await CircleBatch5Runtime.instance.moderationStatus(
-      roomId: roomId,
-      userId: userId,
-    );
+    final moderationState = await VoiceRoomBatch5Runtime.instance
+        .moderationStatus(roomId: roomId, userId: userId);
 
-    return CircleBatch5Runtime.instance.canRequestPanel(
+    return VoiceRoomBatch5Runtime.instance.canRequestPanel(
       moderationState: moderationState,
       explicitlyInvited: explicitlyInvited,
     );
@@ -3250,21 +3495,21 @@ class VoiceRoomService {
   // ==========================================================
 
   bool isSessionRemoved({required String roomId, required String userId}) {
-    return CircleBatch6SafetyRuntime.instance.isRemoved(
+    return VoiceRoomSafetyRuntime.instance.isRemoved(
       roomId: roomId,
       userId: userId,
     );
   }
 
   bool isPanelRestricted({required String roomId, required String userId}) {
-    return CircleBatch6SafetyRuntime.instance.isPanelRestricted(
+    return VoiceRoomSafetyRuntime.instance.isPanelRestricted(
       roomId: roomId,
       userId: userId,
     );
   }
 
   bool isSpeakingRestricted({required String roomId, required String userId}) {
-    return CircleBatch6SafetyRuntime.instance.isSpeakingRestricted(
+    return VoiceRoomSafetyRuntime.instance.isSpeakingRestricted(
       roomId: roomId,
       userId: userId,
     );
@@ -3290,7 +3535,7 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.restrictPanel(
+    VoiceRoomSafetyRuntime.instance.restrictPanel(
       roomId: roomId,
       userId: userId,
       reason: reason,
@@ -3317,7 +3562,7 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.restorePanel(
+    VoiceRoomSafetyRuntime.instance.restorePanel(
       roomId: roomId,
       userId: userId,
     );
@@ -3346,7 +3591,7 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.restrictSpeaking(
+    VoiceRoomSafetyRuntime.instance.restrictSpeaking(
       roomId: roomId,
       userId: userId,
       reason: reason,
@@ -3373,7 +3618,7 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.restoreSpeaking(
+    VoiceRoomSafetyRuntime.instance.restoreSpeaking(
       roomId: roomId,
       userId: userId,
     );
@@ -3391,7 +3636,7 @@ class VoiceRoomService {
       return false;
     }
 
-    CircleBatch6SafetyRuntime.instance.restoreToSession(
+    VoiceRoomSafetyRuntime.instance.restoreToSession(
       roomId: roomId,
       userId: userId,
     );
@@ -3400,7 +3645,7 @@ class VoiceRoomService {
     return true;
   }
 
-  void clearCircleSessionSafety({required String roomId}) {
-    CircleBatch6SafetyRuntime.instance.endSession(roomId: roomId);
+  void clearVoiceRoomSessionSafety({required String roomId}) {
+    VoiceRoomSafetyRuntime.instance.endSession(roomId: roomId);
   }
 }

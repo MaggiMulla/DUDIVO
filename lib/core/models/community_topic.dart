@@ -1,9 +1,4 @@
-enum CommentRestriction {
-  everyone,
-  favourites,
-  favOf,
-  specificPeople,
-}
+enum CommentRestriction { everyone, favourites, favOf, specificPeople }
 
 class CommunityTopic {
   final String id;
@@ -15,8 +10,8 @@ class CommunityTopic {
   final int likes;
   final int comments;
   final String? voicePath;
-  final bool isCircle;
-  final String? circleId;
+  final bool isVoiceRoom;
+  final String? voiceRoomId;
   final bool isSpotlight;
   final String? promotedBy;
   final bool commentsDisabled;
@@ -37,8 +32,8 @@ class CommunityTopic {
     this.likes = 0,
     this.comments = 0,
     this.voicePath,
-    this.isCircle = false,
-    this.circleId,
+    this.isVoiceRoom = false,
+    this.voiceRoomId,
     this.isSpotlight = false,
     this.promotedBy,
     this.commentsDisabled = false,
@@ -54,9 +49,9 @@ class CommunityTopic {
     int? comments,
     String? voicePath,
     bool clearVoicePath = false,
-    bool? isCircle,
-    String? circleId,
-    bool clearCircleId = false,
+    bool? isVoiceRoom,
+    String? voiceRoomId,
+    bool clearVoiceRoomId = false,
     bool? isSpotlight,
     String? promotedBy,
     bool clearPromotedBy = false,
@@ -74,14 +69,13 @@ class CommunityTopic {
       likes: likes ?? this.likes,
       comments: comments ?? this.comments,
       voicePath: clearVoicePath ? null : (voicePath ?? this.voicePath),
-      isCircle: isCircle ?? this.isCircle,
-      circleId: clearCircleId ? null : (circleId ?? this.circleId),
+      isVoiceRoom: isVoiceRoom ?? this.isVoiceRoom,
+      voiceRoomId: clearVoiceRoomId ? null : (voiceRoomId ?? this.voiceRoomId),
       isSpotlight: isSpotlight ?? this.isSpotlight,
       promotedBy: clearPromotedBy ? null : (promotedBy ?? this.promotedBy),
       commentsDisabled: commentsDisabled ?? this.commentsDisabled,
       commentRestriction: commentRestriction ?? this.commentRestriction,
-      allowedCommenterIds:
-          allowedCommenterIds ?? this.allowedCommenterIds,
+      allowedCommenterIds: allowedCommenterIds ?? this.allowedCommenterIds,
     );
   }
 }

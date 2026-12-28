@@ -4,9 +4,7 @@ import '../../core/data/app_repository.dart';
 import '../../core/models/dudie_topic.dart';
 
 class TopicsPage extends StatelessWidget {
-  const TopicsPage({
-    super.key,
-  });
+  const TopicsPage({super.key});
 
   IconData _iconFor(DudiePostType type) {
     switch (type) {
@@ -38,35 +36,23 @@ class TopicsPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'Topics',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
       body: topics.isEmpty
           ? const _EmptyTopics()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                12,
-                16,
-                28,
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
                 const Text(
                   'Explore conversations',
-                  style: TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w900,
-                  ),
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   'Browse topics and find something worth talking about.',
                   style: TextStyle(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurfaceVariant,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -108,16 +94,12 @@ class _TopicCard extends StatelessWidget {
             CircleAvatar(
               radius: 24,
               backgroundColor: scheme.primaryContainer,
-              child: Icon(
-                icon,
-                color: scheme.primary,
-              ),
+              child: Icon(icon, color: scheme.primary),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
@@ -141,12 +123,7 @@ class _TopicCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 7),
-                  Text(
-                    topic.content,
-                    style: const TextStyle(
-                      height: 1.35,
-                    ),
-                  ),
+                  Text(topic.content, style: const TextStyle(height: 1.35)),
                 ],
               ),
             ),
@@ -171,17 +148,12 @@ class _EmptyTopics extends StatelessWidget {
             Icon(
               Icons.forum_outlined,
               size: 58,
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary,
+              color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 16),
             const Text(
               'No topics yet',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-              ),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 7),
             const Text(

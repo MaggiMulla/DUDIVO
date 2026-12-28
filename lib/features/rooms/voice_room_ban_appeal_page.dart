@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
-import '../../core/services/circle_governance_service.dart';
+import '../../core/services/voice_room_governance_service.dart';
 
-class CircleBanAppealPage extends StatefulWidget {
+class VoiceRoomBanAppealPage extends StatefulWidget {
   final String roomId;
   final String roomName;
 
   final String userId;
   final String userName;
 
-  const CircleBanAppealPage({
+  const VoiceRoomBanAppealPage({
     super.key,
     required this.roomId,
     required this.roomName,
@@ -18,12 +18,12 @@ class CircleBanAppealPage extends StatefulWidget {
   });
 
   @override
-  State<CircleBanAppealPage> createState() => _CircleBanAppealPageState();
+  State<VoiceRoomBanAppealPage> createState() => _VoiceRoomBanAppealPageState();
 }
 
-class _CircleBanAppealPageState extends State<CircleBanAppealPage> {
+class _VoiceRoomBanAppealPageState extends State<VoiceRoomBanAppealPage> {
   final controller = TextEditingController();
-  final governance = CircleGovernanceService.instance;
+  final governance = VoiceRoomGovernanceService.instance;
 
   @override
   void dispose() {

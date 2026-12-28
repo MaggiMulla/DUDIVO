@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/models/circle_membership.dart';
-import '../../../core/models/circle_governance.dart';
+import '../../../core/models/voice_room_membership.dart';
+import '../../../core/models/voice_room_governance.dart';
 
-class CircleIdentityCard extends StatelessWidget {
+class VoiceRoomIdentityCard extends StatelessWidget {
   final String name;
-  final CircleMembership? membership;
-  final CircleAuthority authority;
+  final VoiceRoomMembership? membership;
+  final VoiceRoomAuthority authority;
 
   final bool showClaimedDate;
   final bool viewerIsOwner;
 
   final VoidCallback? onTap;
 
-  const CircleIdentityCard({
+  const VoiceRoomIdentityCard({
     super.key,
     required this.name,
     required this.membership,
-    this.authority = CircleAuthority.normal,
+    this.authority = VoiceRoomAuthority.normal,
     this.showClaimedDate = true,
     this.viewerIsOwner = false,
     this.onTap,
@@ -32,12 +32,12 @@ class CircleIdentityCard extends StatelessWidget {
   }
 
   String get _identity {
-    if (authority == CircleAuthority.owner ||
-        authority == CircleAuthority.admin) {
+    if (authority == VoiceRoomAuthority.owner ||
+        authority == VoiceRoomAuthority.admin) {
       return '🛡️ V.R Team';
     }
 
-    if (authority == CircleAuthority.callMod) {
+    if (authority == VoiceRoomAuthority.callMod) {
       return '🛡️ Call Mod';
     }
 
@@ -61,15 +61,15 @@ class CircleIdentityCard extends StatelessWidget {
   }
 
   Color _identityColor(ColorScheme scheme) {
-    if (authority == CircleAuthority.admin) {
+    if (authority == VoiceRoomAuthority.admin) {
       return scheme.error;
     }
 
-    if (authority == CircleAuthority.callMod) {
+    if (authority == VoiceRoomAuthority.callMod) {
       return Colors.deepPurple;
     }
 
-    if (authority == CircleAuthority.owner) {
+    if (authority == VoiceRoomAuthority.owner) {
       return scheme.primary;
     }
 

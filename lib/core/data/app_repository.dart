@@ -65,7 +65,7 @@ class AppRepository {
 
   final List<CommunityReaction> _communityReactions = [];
 
-  final Map<String, String> _spotlightCircles = <String, String>{};
+  final Map<String, String> _spotlightVoiceRooms = <String, String>{};
 
   final Set<String> _hiddenCommunityTopics = <String>{};
   final Set<String> _mutedCommunityTopics = <String>{};
@@ -83,7 +83,7 @@ class AppRepository {
     _loadCommunity();
     _loadCommunityComments();
     _loadCommunityReactions();
-    _loadSpotlightCircles();
+    _loadSpotlightVoiceRooms();
   }
 
   Person? personForUserId(String userId) {
@@ -157,7 +157,7 @@ class AppRepository {
     _loadCommunity();
     _loadCommunityComments();
     _loadCommunityReactions();
-    _loadSpotlightCircles();
+    _loadSpotlightVoiceRooms();
     _loadCommunityVisibility();
     await _loadDudieMessages();
     await createDudieConversation();
@@ -244,8 +244,8 @@ class AppRepository {
           likes: value['likes'] is int ? value['likes'] as int : 0,
           comments: value['comments'] is int ? value['comments'] as int : 0,
           voicePath: value['voicePath']?.toString(),
-          isCircle: value['isCircle'] == true,
-          circleId: value['circleId']?.toString(),
+          isVoiceRoom: value['isCircle'] == true,
+          voiceRoomId: value['circleId']?.toString(),
           isSpotlight: value['isSpotlight'] == true,
           promotedBy: value['promotedBy']?.toString(),
           commentsDisabled: value['commentsDisabled'] == true,
@@ -328,13 +328,13 @@ class AppRepository {
     await _box.put('mutedCommunityTopics', _mutedCommunityTopics.toList());
   }
 
-  void _loadSpotlightCircles() {
+  void _loadSpotlightVoiceRooms() {
     final raw = _box.get(
       'dudivoSpotlightCircles',
       defaultValue: const <dynamic>[],
     );
 
-    _spotlightCircles.clear();
+    _spotlightVoiceRooms.clear();
 
     if (raw is! List) {
       return;
@@ -349,16 +349,16 @@ class AppRepository {
             roomId.isNotEmpty &&
             promoterId != null &&
             promoterId.isNotEmpty) {
-          _spotlightCircles[roomId] = promoterId;
+          _spotlightVoiceRooms[roomId] = promoterId;
         }
       }
     }
   }
 
-  Future<void> _saveSpotlightCircles() async {
+  Future<void> _saveSpotlightVoiceRooms() async {
     await _box.put(
       'dudivoSpotlightCircles',
-      _spotlightCircles.entries
+      _spotlightVoiceRooms.entries
           .map((entry) => {'roomId': entry.key, 'promotedBy': entry.value})
           .toList(),
     );
@@ -982,8 +982,8 @@ class AppRepository {
               'likes': t.likes,
               'comments': t.comments,
               'voicePath': t.voicePath,
-              'isCircle': t.isCircle,
-              'circleId': t.circleId,
+              'isCircle': t.isVoiceRoom,
+              'circleId': t.voiceRoomId,
               'isSpotlight': t.isSpotlight,
               'promotedBy': t.promotedBy,
               'commentsDisabled': t.commentsDisabled,
@@ -1336,20 +1336,24 @@ class AppRepository {
     if (value.isEmpty) return;
 
     final existing = _communityReactions
-        .where((item) =>
-            item.topicId == topicId &&
-            item.commentId == commentId &&
-            item.userId == currentUserId)
+        .where(
+          (item) =>
+              item.topicId == topicId &&
+              item.commentId == commentId &&
+              item.userId == currentUserId,
+        )
         .toList();
     final same = existing.where((item) => item.reaction == value).toList();
 
     if (same.isNotEmpty) {
       _communityReactions.remove(same.first);
     } else {
-      _communityReactions.removeWhere((item) =>
-          item.topicId == topicId &&
-          item.commentId == commentId &&
-          item.userId == currentUserId);
+      _communityReactions.removeWhere(
+        (item) =>
+            item.topicId == topicId &&
+            item.commentId == commentId &&
+            item.userId == currentUserId,
+      );
       _communityReactions.add(
         CommunityReaction(
           id: DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1541,8 +1545,8 @@ class AppRepository {
         _mutedCommunityTopics.contains(topicId);
   }
 
-  bool isCircleSpotlighted(String roomId) =>
-      _spotlightCircles.containsKey(roomId);
+  bool isVoiceRoomSpotlighted(String roomId) =>
+      _spotlightVoiceRooms.containsKey(roomId);
 
   Future<bool> promoteCommunityTopic({
     required String topicId,
@@ -1569,10 +1573,10 @@ class AppRepository {
     return true;
   }
 
-  Future<bool> promoteCircle({required String roomId, int cost = 50}) async {
+  Future<bool> promoteVoiceRoom({required String roomId, int cost = 50}) async {
     if (roomId.trim().isEmpty || cost <= 0) return false;
 
-    if (isCircleSpotlighted(roomId)) {
+    if (isVoiceRoomSpotlighted(roomId)) {
       return false;
     }
 
@@ -1580,8 +1584,8 @@ class AppRepository {
       return false;
     }
 
-    _spotlightCircles[roomId] = currentUserId;
-    await _saveSpotlightCircles();
+    _spotlightVoiceRooms[roomId] = currentUserId;
+    await _saveSpotlightVoiceRooms();
     return true;
   }
 
@@ -1623,7 +1627,8 @@ class AppRepository {
     }
 
     final firebaseName = usable(FirebaseAuth.instance.currentUser?.displayName);
-    if (firebaseName.isNotEmpty && userId == FirebaseAuth.instance.currentUser?.uid) {
+    if (firebaseName.isNotEmpty &&
+        userId == FirebaseAuth.instance.currentUser?.uid) {
       return firebaseName;
     }
 
@@ -2167,7 +2172,7 @@ Keep making DUDIVO a better place!
     }
 
     _profileSettings = ProfileSettings(
-      discoverable: data['discoverable'] ?? true,
+      discoverable: data['discoverable'] ?? false,
 
       allowEcho: data['allowEcho'] ?? true,
 

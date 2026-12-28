@@ -1,34 +1,34 @@
-enum CircleMembershipRequestStatus { pending, approved, rejected }
+enum VoiceRoomMembershipRequestStatus { pending, approved, rejected }
 
-class CircleMembershipRequest {
+class VoiceRoomMembershipRequest {
   final String id;
   final String roomId;
   final String userId;
   final String userName;
   final DateTime createdAt;
-  final CircleMembershipRequestStatus status;
+  final VoiceRoomMembershipRequestStatus status;
   final DateTime? reviewedAt;
   final String? reviewedById;
 
-  const CircleMembershipRequest({
+  const VoiceRoomMembershipRequest({
     required this.id,
     required this.roomId,
     required this.userId,
     required this.userName,
     required this.createdAt,
-    this.status = CircleMembershipRequestStatus.pending,
+    this.status = VoiceRoomMembershipRequestStatus.pending,
     this.reviewedAt,
     this.reviewedById,
   });
 
-  bool get isPending => status == CircleMembershipRequestStatus.pending;
+  bool get isPending => status == VoiceRoomMembershipRequestStatus.pending;
 
-  CircleMembershipRequest copyWith({
-    CircleMembershipRequestStatus? status,
+  VoiceRoomMembershipRequest copyWith({
+    VoiceRoomMembershipRequestStatus? status,
     DateTime? reviewedAt,
     String? reviewedById,
   }) {
-    return CircleMembershipRequest(
+    return VoiceRoomMembershipRequest(
       id: id,
       roomId: roomId,
       userId: userId,
@@ -53,7 +53,7 @@ class CircleMembershipRequest {
     };
   }
 
-  factory CircleMembershipRequest.fromMap(Map<dynamic, dynamic> map) {
+  factory VoiceRoomMembershipRequest.fromMap(Map<dynamic, dynamic> map) {
     DateTime readDate(dynamic value, DateTime fallback) {
       if (value is int) {
         return DateTime.fromMillisecondsSinceEpoch(value);
@@ -70,9 +70,9 @@ class CircleMembershipRequest {
 
     final statusName = map['status']?.toString() ?? 'pending';
 
-    final status = CircleMembershipRequestStatus.values.firstWhere(
+    final status = VoiceRoomMembershipRequestStatus.values.firstWhere(
       (item) => item.name == statusName,
-      orElse: () => CircleMembershipRequestStatus.pending,
+      orElse: () => VoiceRoomMembershipRequestStatus.pending,
     );
 
     final rawReviewedAt = map['reviewedAt'];
@@ -85,7 +85,7 @@ class CircleMembershipRequest {
       reviewedAt = DateTime.fromMillisecondsSinceEpoch(rawReviewedAt.toInt());
     }
 
-    return CircleMembershipRequest(
+    return VoiceRoomMembershipRequest(
       id: map['id']?.toString() ?? '',
       roomId: map['roomId']?.toString() ?? '',
       userId: map['userId']?.toString() ?? '',

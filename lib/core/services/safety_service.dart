@@ -107,11 +107,11 @@ class SafetyService {
     );
   }
 
-  /// Submits a report originating from a Circle.
+  /// Submits a report originating from a Voice Room.
   ///
-  /// Circle context is attached to the canonical report description while
+  /// Voice Room context is attached to the canonical report description while
   /// the actual report remains stored by ReportService under reports/{reportId}.
-  Future<String> reportCircleUser({
+  Future<String> reportVoiceRoomUser({
     required String userId,
     required String reportedUserId,
     required String reason,
@@ -122,7 +122,7 @@ class SafetyService {
     final normalizedRoomId = roomId.trim();
 
     if (normalizedRoomId.isEmpty) {
-      throw ArgumentError('Circle room ID cannot be empty.');
+      throw ArgumentError('Voice Room ID cannot be empty.');
     }
 
     final context = <String>[

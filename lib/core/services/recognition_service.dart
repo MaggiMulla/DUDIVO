@@ -103,7 +103,8 @@ class RecognitionService {
         : _currentDisplayName();
 
     final now = DateTime.now();
-    final dedupeKey = 'mention:${actor ?? 'system'}:$recipient:$roomId:$targetId:$message';
+    final dedupeKey =
+        'mention:${actor ?? 'system'}:$recipient:$roomId:$targetId:$message';
 
     await PulseService.instance.addForUser(
       userId: recipient,
@@ -196,14 +197,9 @@ class RecognitionService {
       type: 'badge',
       actorId: actor,
       actorName: resolvedActorName,
-      message: cleanDescription.isEmpty
-          ? 'Unlocked $badge'
-          : cleanDescription,
+      message: cleanDescription.isEmpty ? 'Unlocked $badge' : cleanDescription,
       targetId: targetId,
-      data: <String, dynamic>{
-        'badgeName': badge,
-        ...data,
-      },
+      data: <String, dynamic>{'badgeName': badge, ...data},
       createdAt: now,
     );
   }
@@ -222,9 +218,7 @@ class RecognitionService {
     final cleanTitle = title.trim();
     final cleanMessage = message.trim();
 
-    if (recipient.isEmpty ||
-        cleanTitle.isEmpty ||
-        cleanMessage.isEmpty) {
+    if (recipient.isEmpty || cleanTitle.isEmpty || cleanMessage.isEmpty) {
       return;
     }
 
@@ -237,8 +231,7 @@ class RecognitionService {
         : _currentDisplayName();
 
     final now = DateTime.now();
-    final dedupeKey =
-        'achievement:$recipient:$cleanTitle:$cleanMessage';
+    final dedupeKey = 'achievement:$recipient:$cleanTitle:$cleanMessage';
 
     await PulseService.instance.addForUser(
       userId: recipient,
@@ -264,10 +257,7 @@ class RecognitionService {
       actorName: resolvedActorName,
       message: cleanMessage,
       targetId: targetId,
-      data: <String, dynamic>{
-        'title': cleanTitle,
-        ...data,
-      },
+      data: <String, dynamic>{'title': cleanTitle, ...data},
       createdAt: now,
     );
   }

@@ -5,10 +5,7 @@ import 'package:flutter/material.dart';
 class DudivoIntroPage extends StatefulWidget {
   final VoidCallback onFinished;
 
-  const DudivoIntroPage({
-    super.key,
-    required this.onFinished,
-  });
+  const DudivoIntroPage({super.key, required this.onFinished});
 
   @override
   State<DudivoIntroPage> createState() => _DudivoIntroPageState();
@@ -34,38 +31,22 @@ class _DudivoIntroPageState extends State<DudivoIntroPage>
 
     _flight = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.0,
-        0.40,
-        curve: Curves.easeInOutCubic,
-      ),
+      curve: const Interval(0.0, 0.40, curve: Curves.easeInOutCubic),
     );
 
     _wing = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.30,
-        0.62,
-        curve: Curves.easeInOutBack,
-      ),
+      curve: const Interval(0.30, 0.62, curve: Curves.easeInOutBack),
     );
 
     _letters = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.52,
-        0.86,
-        curve: Curves.easeOutCubic,
-      ),
+      curve: const Interval(0.52, 0.86, curve: Curves.easeOutCubic),
     );
 
     _settle = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(
-        0.82,
-        1.0,
-        curve: Curves.easeOutBack,
-      ),
+      curve: const Interval(0.82, 1.0, curve: Curves.easeOutBack),
     );
 
     _start();
@@ -76,9 +57,7 @@ class _DudivoIntroPageState extends State<DudivoIntroPage>
 
     if (!mounted) return;
 
-    await Future<void>.delayed(
-      const Duration(milliseconds: 350),
-    );
+    await Future<void>.delayed(const Duration(milliseconds: 350));
 
     if (mounted) {
       widget.onFinished();
@@ -107,23 +86,16 @@ class _DudivoIntroPageState extends State<DudivoIntroPage>
             final letters = _letters.value;
             final settle = _settle.value;
 
-            final birdX = math.sin(
-                  flight * math.pi * 1.15,
-                ) *
-                115;
+            final birdX = math.sin(flight * math.pi * 1.15) * 115;
 
-            final birdY = 85 -
-                (flight * 170) +
-                math.sin(flight * math.pi * 2) * 16;
+            final birdY =
+                85 - (flight * 170) + math.sin(flight * math.pi * 2) * 16;
 
-            final birdScale =
-                0.72 + (flight * 0.28);
+            final birdScale = 0.72 + (flight * 0.28);
 
-            final birdOpacity =
-                1.0 - (math.max(0.0, letters - 0.25) / 0.75);
+            final birdOpacity = 1.0 - (math.max(0.0, letters - 0.25) / 0.75);
 
-            final logoScale =
-                0.96 + (0.04 * settle);
+            final logoScale = 0.96 + (0.04 * settle);
 
             return Transform.scale(
               scale: logoScale,
@@ -185,9 +157,7 @@ class _FlyingBird extends StatelessWidget {
               child: const Text(
                 '🐥',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 62,
-                ),
+                style: TextStyle(fontSize: 62),
               ),
             ),
           ),
@@ -212,9 +182,7 @@ class _DudivoLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final wing = Curves.easeInOutBack.transform(
-      wingProgress.clamp(0.0, 1.0),
-    );
+    final wing = Curves.easeInOutBack.transform(wingProgress.clamp(0.0, 1.0));
 
     return SizedBox(
       height: 80,
@@ -222,11 +190,7 @@ class _DudivoLogo extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _Letters(
-            text: 'DUDI',
-            progress: lettersProgress,
-            color: textColor,
-          ),
+          _Letters(text: 'DUDI', progress: lettersProgress, color: textColor),
 
           const SizedBox(width: 2),
 
@@ -234,10 +198,7 @@ class _DudivoLogo extends StatelessWidget {
             width: 48,
             height: 65,
             child: CustomPaint(
-              painter: _WingVPainter(
-                progress: wing,
-                color: color,
-              ),
+              painter: _WingVPainter(progress: wing, color: color),
             ),
           ),
 
@@ -245,8 +206,7 @@ class _DudivoLogo extends StatelessWidget {
 
           _Letters(
             text: 'O',
-            progress: (lettersProgress - 0.22)
-                .clamp(0.0, 1.0),
+            progress: (lettersProgress - 0.22).clamp(0.0, 1.0),
             color: textColor,
           ),
         ],
@@ -272,41 +232,32 @@ class _Letters extends StatelessWidget {
 
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-        characters.length,
-        (index) {
-          final start = index * 0.12;
+      children: List.generate(characters.length, (index) {
+        final start = index * 0.12;
 
-          final local = ((progress - start) / 0.55)
-              .clamp(0.0, 1.0);
+        final local = ((progress - start) / 0.55).clamp(0.0, 1.0);
 
-          final curved = Curves.easeOutBack.transform(
-            local,
-          );
+        final curved = Curves.easeOutBack.transform(local);
 
-          return Opacity(
-            opacity: local,
-            child: Transform.translate(
-              offset: Offset(
-                0,
-                20 * (1 - curved),
-              ),
-              child: Transform.scale(
-                scale: 0.65 + (0.35 * curved),
-                child: Text(
-                  characters[index],
-                  style: TextStyle(
-                    fontSize: 35,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
-                    color: color,
-                  ),
+        return Opacity(
+          opacity: local,
+          child: Transform.translate(
+            offset: Offset(0, 20 * (1 - curved)),
+            child: Transform.scale(
+              scale: 0.65 + (0.35 * curved),
+              child: Text(
+                characters[index],
+                style: TextStyle(
+                  fontSize: 35,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1,
+                  color: color,
                 ),
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      }),
     );
   }
 }
@@ -315,10 +266,7 @@ class _WingVPainter extends CustomPainter {
   final double progress;
   final Color color;
 
-  const _WingVPainter({
-    required this.progress,
-    required this.color,
-  });
+  const _WingVPainter({required this.progress, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,73 +276,31 @@ class _WingVPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    final center = Offset(
-      size.width / 2,
-      size.height * 0.28,
-    );
+    final center = Offset(size.width / 2, size.height * 0.28);
 
-    final startLeft = Offset(
-      size.width * 0.10,
-      size.height * 0.12,
-    );
+    final startLeft = Offset(size.width * 0.10, size.height * 0.12);
 
-    final startRight = Offset(
-      size.width * 0.90,
-      size.height * 0.12,
-    );
+    final startRight = Offset(size.width * 0.90, size.height * 0.12);
 
-    final leftEnd = Offset(
-      size.width * 0.50,
-      size.height * 0.82,
-    );
+    final leftEnd = Offset(size.width * 0.50, size.height * 0.82);
 
-    final rightEnd = Offset(
-      size.width * 0.50,
-      size.height * 0.82,
-    );
+    final rightEnd = Offset(size.width * 0.50, size.height * 0.82);
 
-    final left = Offset.lerp(
-      startLeft,
-      leftEnd,
-      progress,
-    )!;
+    final left = Offset.lerp(startLeft, leftEnd, progress)!;
 
-    final right = Offset.lerp(
-      startRight,
-      rightEnd,
-      progress,
-    )!;
+    final right = Offset.lerp(startRight, rightEnd, progress)!;
 
-    final leftStart = Offset.lerp(
-      center,
-      startLeft,
-      progress,
-    )!;
+    final leftStart = Offset.lerp(center, startLeft, progress)!;
 
-    final rightStart = Offset.lerp(
-      center,
-      startRight,
-      progress,
-    )!;
+    final rightStart = Offset.lerp(center, startRight, progress)!;
 
-    canvas.drawLine(
-      leftStart,
-      left,
-      paint,
-    );
+    canvas.drawLine(leftStart, left, paint);
 
-    canvas.drawLine(
-      rightStart,
-      right,
-      paint,
-    );
+    canvas.drawLine(rightStart, right, paint);
   }
 
   @override
-  bool shouldRepaint(
-    covariant _WingVPainter oldDelegate,
-  ) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.color != color;
+  bool shouldRepaint(covariant _WingVPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }

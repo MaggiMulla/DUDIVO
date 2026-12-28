@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
-void showDudivoReactionPicker(BuildContext context, {required ValueChanged<String> onReact}) {
+void showDudivoReactionPicker(
+  BuildContext context, {
+  required ValueChanged<String> onReact,
+}) {
   showModalBottomSheet(
     context: context,
     showDragHandle: true,
@@ -9,12 +12,20 @@ void showDudivoReactionPicker(BuildContext context, {required ValueChanged<Strin
       final customController = TextEditingController();
       return SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(20, 4, 20, MediaQuery.of(context).viewInsets.bottom + 20),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            4,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 20,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('React', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              const Text(
+                'React',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 24,
@@ -31,7 +42,10 @@ void showDudivoReactionPicker(BuildContext context, {required ValueChanged<Strin
                 }).toList(),
               ),
               const SizedBox(height: 24),
-              const Text('Or use any emoji from your keyboard:', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const Text(
+                'Or use any emoji from your keyboard:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: [
@@ -52,8 +66,13 @@ void showDudivoReactionPicker(BuildContext context, {required ValueChanged<Strin
                   const SizedBox(width: 10),
                   FilledButton(
                     style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                        horizontal: 20,
+                      ),
                     ),
                     onPressed: () {
                       final val = customController.text.trim();
@@ -62,7 +81,10 @@ void showDudivoReactionPicker(BuildContext context, {required ValueChanged<Strin
                         Navigator.pop(context);
                       }
                     },
-                    child: const Text('React', style: TextStyle(fontWeight: FontWeight.w800)),
+                    child: const Text(
+                      'React',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ],
               ),
@@ -89,9 +111,9 @@ class DudivoReactionPills extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (reactions.isEmpty) return const SizedBox.shrink();
-    
+
     final scheme = Theme.of(context).colorScheme;
-    
+
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -99,7 +121,7 @@ class DudivoReactionPills extends StatelessWidget {
         final emoji = entry.key;
         final count = entry.value.length;
         final hasReacted = entry.value.contains(currentUserId);
-        
+
         if (count == 0) return const SizedBox.shrink();
 
         return InkWell(
@@ -109,12 +131,12 @@ class DudivoReactionPills extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              color: hasReacted 
-                  ? scheme.primary.withValues(alpha: 0.12) 
+              color: hasReacted
+                  ? scheme.primary.withValues(alpha: 0.12)
                   : scheme.surfaceContainerHighest.withValues(alpha: 0.4),
               border: Border.all(
-                color: hasReacted 
-                    ? scheme.primary.withValues(alpha: 0.3) 
+                color: hasReacted
+                    ? scheme.primary.withValues(alpha: 0.3)
                     : scheme.outlineVariant.withValues(alpha: 0.2),
               ),
             ),
@@ -124,11 +146,13 @@ class DudivoReactionPills extends StatelessWidget {
                 Text(emoji, style: const TextStyle(fontSize: 14)),
                 const SizedBox(width: 5),
                 Text(
-                  '$count', 
+                  '$count',
                   style: TextStyle(
-                    fontSize: 12, 
-                    fontWeight: FontWeight.w800, 
-                    color: hasReacted ? scheme.primary : scheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: hasReacted
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ],

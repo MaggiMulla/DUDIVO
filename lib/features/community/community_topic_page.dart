@@ -103,18 +103,13 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
       return;
     }
 
-    final allowed =
-        await repository.canCurrentUserComment(
-      widget.topic.id,
-    );
+    final allowed = await repository.canCurrentUserComment(widget.topic.id);
 
     if (!allowed) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'You are not allowed to comment on this post.',
-            ),
+            content: Text('You are not allowed to comment on this post.'),
           ),
         );
       }
@@ -125,8 +120,7 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
       sending = true;
     });
 
-    final saved =
-        await repository.addCommunityComment(
+    final saved = await repository.addCommunityComment(
       topicId: widget.topic.id,
       text: text,
       voicePath: voicePath,
@@ -141,9 +135,7 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
-              'You are not allowed to comment on this post.',
-            ),
+            content: Text('You are not allowed to comment on this post.'),
           ),
         );
       }
@@ -235,7 +227,10 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
           showDragHandle: true,
           backgroundColor: Colors.transparent,
           builder: (sheetContext) => DudivoReactionPicker(
-            selectedReaction: repository.getCurrentCommunityReaction(widget.topic.id, commentId: comment.id),
+            selectedReaction: repository.getCurrentCommunityReaction(
+              widget.topic.id,
+              commentId: comment.id,
+            ),
             onReact: (emoji) => Navigator.of(sheetContext).pop(emoji),
           ),
         );
@@ -259,10 +254,21 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Edit comment'),
-            content: TextField(controller: editController, maxLines: 5, autofocus: true),
+            content: TextField(
+              controller: editController,
+              maxLines: 5,
+              autofocus: true,
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, editController.text.trim()), child: const Text('Save')),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(dialogContext, editController.text.trim()),
+                child: const Text('Save'),
+              ),
             ],
           ),
         );
@@ -300,8 +306,14 @@ class _CommunityTopicPageState extends State<CommunityTopicPage> {
             title: const Text('Delete comment?'),
             content: const Text('This comment will be removed.'),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Delete')),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete'),
+              ),
             ],
           ),
         );
@@ -639,14 +651,17 @@ class _CommentTile extends StatelessWidget {
                     child: Row(
                       children: [
                         DudivoReactionTrigger(
-                          selectedReaction: repository.getCurrentCommunityReaction(
-                            comment.topicId,
-                            commentId: comment.id,
-                          ),
-                          hasReacted: repository.getCurrentCommunityReaction(
-                            comment.topicId,
-                            commentId: comment.id,
-                          ) != null,
+                          selectedReaction: repository
+                              .getCurrentCommunityReaction(
+                                comment.topicId,
+                                commentId: comment.id,
+                              ),
+                          hasReacted:
+                              repository.getCurrentCommunityReaction(
+                                comment.topicId,
+                                commentId: comment.id,
+                              ) !=
+                              null,
                           onReact: onReact,
                         ),
                         const SizedBox(width: 6),

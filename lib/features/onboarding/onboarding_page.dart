@@ -3,20 +3,14 @@ import 'package:flutter/material.dart';
 class OnboardingPage extends StatefulWidget {
   final VoidCallback onFinished;
 
-  const OnboardingPage({
-    super.key,
-    required this.onFinished,
-  });
+  const OnboardingPage({super.key, required this.onFinished});
 
   @override
-  State<OnboardingPage> createState() =>
-      _OnboardingPageState();
+  State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
-class _OnboardingPageState
-    extends State<OnboardingPage> {
-  final PageController _controller =
-      PageController();
+class _OnboardingPageState extends State<OnboardingPage> {
+  final PageController _controller = PageController();
 
   int _page = 0;
 
@@ -57,8 +51,7 @@ class _OnboardingPageState
 
   @override
   Widget build(BuildContext context) {
-    final scheme =
-        Theme.of(context).colorScheme;
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       body: SafeArea(
@@ -77,13 +70,9 @@ class _OnboardingPageState
                   final item = items[index];
 
                   return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(
-                      horizontal: 28,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
                     child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Container(
                           width: 150,
@@ -91,48 +80,32 @@ class _OnboardingPageState
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: LinearGradient(
-                              colors: [
-                                scheme.primary,
-                                scheme.secondary,
-                              ],
+                              colors: [scheme.primary, scheme.secondary],
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: scheme.primary
-                                    .withValues(alpha: 0.22),
+                                color: scheme.primary.withValues(alpha: 0.22),
                                 blurRadius: 35,
                                 spreadRadius: 5,
                               ),
                             ],
                           ),
-                          child: Icon(
-                            item.$1,
-                            size: 72,
-                            color: Colors.white,
-                          ),
+                          child: Icon(item.$1, size: 72, color: Colors.white),
                         ),
                         const SizedBox(height: 42),
                         Text(
                           item.$2,
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .headlineSmall
-                              ?.copyWith(
-                                fontWeight:
-                                    FontWeight.w900,
-                              ),
+                          style: Theme.of(context).textTheme.headlineSmall
+                              ?.copyWith(fontWeight: FontWeight.w900),
                         ),
                         const SizedBox(height: 16),
                         Text(
                           item.$3,
                           textAlign: TextAlign.center,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyLarge
-                              ?.copyWith(
-                                height: 1.55,
-                              ),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyLarge?.copyWith(height: 1.55),
                         ),
                       ],
                     ),
@@ -141,50 +114,27 @@ class _OnboardingPageState
               ),
             ),
             Padding(
-              padding:
-                  const EdgeInsets.fromLTRB(
-                24,
-                12,
-                24,
-                28,
-              ),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
               child: Column(
                 children: [
                   Row(
-                    mainAxisAlignment:
-                        MainAxisAlignment.center,
-                    children: List.generate(
-                      items.length,
-                      (index) {
-                        final selected =
-                            index == _page;
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(items.length, (index) {
+                      final selected = index == _page;
 
-                        return AnimatedContainer(
-                          duration:
-                              const Duration(
-                            milliseconds: 250,
-                          ),
-                          margin:
-                              const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          width:
-                              selected ? 24 : 8,
-                          height: 8,
-                          decoration:
-                              BoxDecoration(
-                            color: selected
-                                ? scheme.primary
-                                : scheme
-                                    .outlineVariant,
-                            borderRadius:
-                                BorderRadius.circular(
-                              20,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: selected ? 24 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      );
+                    }),
                   ),
                   const SizedBox(height: 28),
                   SizedBox(
@@ -193,19 +143,14 @@ class _OnboardingPageState
                     child: FilledButton(
                       onPressed: _next,
                       child: Text(
-                        _page == items.length - 1
-                            ? 'Get started'
-                            : 'Continue',
+                        _page == items.length - 1 ? 'Get started' : 'Continue',
                       ),
                     ),
                   ),
-                  if (_page <
-                      items.length - 1)
+                  if (_page < items.length - 1)
                     TextButton(
-                      onPressed:
-                          widget.onFinished,
-                      child:
-                          const Text('Skip'),
+                      onPressed: widget.onFinished,
+                      child: const Text('Skip'),
                     ),
                 ],
               ),

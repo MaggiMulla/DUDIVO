@@ -48,7 +48,9 @@ class DudivoReactionTrigger extends StatelessWidget {
               : scheme.surfaceContainerHighest.withValues(alpha: .65),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: hasReacted ? scheme.primary.withValues(alpha: .45) : scheme.outlineVariant,
+            color: hasReacted
+                ? scheme.primary.withValues(alpha: .45)
+                : scheme.outlineVariant,
           ),
         ),
         child: Row(
@@ -62,9 +64,16 @@ class DudivoReactionTrigger extends StatelessWidget {
               color: hasReacted ? scheme.primary : scheme.onSurfaceVariant,
             ),
             const SizedBox(width: 5),
-            const Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            const Text(
+              label,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(width: 3),
-            Icon(Icons.expand_more_rounded, size: 16, color: scheme.onSurfaceVariant),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 16,
+              color: scheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -83,7 +92,18 @@ class DudivoReactionPicker extends StatelessWidget {
   });
 
   static const _reactions = [
-    '❤️', '😂', '👍', '🔥', '🎉', '😍', '👏', '🤔', '😮', '😢', '😡', '🤝',
+    '❤️',
+    '😂',
+    '👍',
+    '🔥',
+    '🎉',
+    '😍',
+    '👏',
+    '🤔',
+    '😮',
+    '😢',
+    '😡',
+    '🤝',
   ];
 
   @override
@@ -99,9 +119,15 @@ class DudivoReactionPicker extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Choose a reaction', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              const Text(
+                'Choose a reaction',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+              ),
               const SizedBox(height: 5),
-              Text('Tap the same reaction again to remove it.', style: TextStyle(color: scheme.onSurfaceVariant)),
+              Text(
+                'Tap the same reaction again to remove it.',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
               const SizedBox(height: 16),
               Wrap(
                 spacing: 8,
@@ -117,9 +143,17 @@ class DudivoReactionPicker extends StatelessWidget {
                       height: 52,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHighest.withValues(alpha: .55),
+                        color: selected
+                            ? scheme.primaryContainer
+                            : scheme.surfaceContainerHighest.withValues(
+                                alpha: .55,
+                              ),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
+                        border: Border.all(
+                          color: selected
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                        ),
                       ),
                       child: Text(emoji, style: const TextStyle(fontSize: 25)),
                     ),

@@ -8,13 +8,13 @@ import 'call_signaling_service.dart';
 import 'safety_service.dart';
 import 'voice_call_service.dart';
 
-/// Coordinates live Circle audio using the existing DUDIVO WebRTC and
+/// Coordinates live Voice Room audio using the existing DUDIVO WebRTC and
 /// Firebase signaling stack.
 ///
 /// Firebase carries signaling/control messages only.
 /// Actual audio always travels through WebRTC.
-class CircleVoiceService {
-  CircleVoiceService({
+class VoiceRoomAudioService {
+  VoiceRoomAudioService({
     required this.roomId,
     required this.userId,
     CallSignalingService? signaling,
@@ -444,6 +444,6 @@ class CircleVoiceService {
   }
 }
 
-/// Kept local to this file so Circle voice state does not introduce a
+/// Kept local to this file so Voice Room voice state does not introduce a
 /// dependency on the UI call page.
 enum VoiceCallSessionState { idle, connecting, connected, ended, failed }

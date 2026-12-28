@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
 
 import '../models/echo_request.dart';
 import '../models/pulse_item.dart';
+import 'echo_api_service.dart';
 import 'echo_service.dart';
 import 'pulse_service.dart';
 
@@ -11,13 +11,7 @@ class EchoRequestService {
 
   static final List<EchoRequest> _requests = <EchoRequest>[];
 
-  static final FirebaseDatabase _database = FirebaseDatabase.instance;
-
   static List<EchoRequest> get all => List.unmodifiable(_requests);
-
-  static DatabaseReference _userRef(String userId) {
-    return _database.ref('echo_requests/$userId');
-  }
 
   static void _dispatchPulse(Future<void> future) {
     future.catchError((_) {});
@@ -26,15 +20,114 @@ class EchoRequestService {
   static String _displayName(String userId) {
     final value = userId.trim();
 
-    if (value.isEmpty) {
-      return 'Someone';
-    }
-
-    if (value.length <= 12) {
-      return value;
-    }
+    if (value.isEmpty) return 'Someone';
+    if (value.length <= 12) return value;
 
     return '${value.substring(0, 8)}…';
+  }
+
+  static EchoRequest? _decodeRequest(dynamic value) {
+    if (value is! Map) return null;
+
+    try {
+      final map = Map<String, dynamic>.from(
+        value.map((key, item) => MapEntry(key.toString(), item)),
+      );
+
+      final request = EchoRequest.fromMap(map);
+      if (request.id.isEmpty ||
+          request.senderId.isEmpty ||
+          request.receiverId.isEmpty) {
+        return null;
+      }
+      return request;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void _applyServerState(Map<String, dynamic> state) {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    _requests.removeWhere(
+      (request) =>
+          request.senderId == user.uid || request.receiverId == user.uid,
+    );
+
+    final raw = state['requests'];
+    if (raw is Map) {
+      for (final entry in raw.entries) {
+        final request = _decodeRequest(entry.value);
+        if (request == null) continue;
+
+        final index = _requests.indexWhere((item) => item.id == request.id);
+
+        if (index == -1) {
+          _requests.add(request);
+        } else {
+          _requests[index] = request;
+        }
+      }
+    }
+
+    EchoService.applyServerState(state);
+  }
+
+  static Future<void> initializeCurrentUser() async {
+    await refreshCurrentUser();
+  }
+
+  static Future<void> refreshCurrentUser() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _requests.clear();
+      return;
+    }
+
+    final state = await EchoApiService.instance.getState();
+    _applyServerState(state);
+  }
+
+  static EchoRequest? find({
+    required String senderId,
+    required String receiverId,
+  }) {
+    for (final request in _requests.reversed) {
+      if (request.senderId == senderId &&
+          request.receiverId == receiverId &&
+          request.status == EchoRequestStatus.pending) {
+        return request;
+      }
+    }
+    return null;
+  }
+
+  static EchoRequest? findById(String id) {
+    for (final request in _requests) {
+      if (request.id == id) return request;
+    }
+    return null;
+  }
+
+  static List<EchoRequest> incoming(String userId) {
+    return _requests
+        .where(
+          (request) =>
+              request.receiverId == userId &&
+              request.status == EchoRequestStatus.pending,
+        )
+        .toList(growable: false);
+  }
+
+  static List<EchoRequest> outgoing(String userId) {
+    return _requests
+        .where(
+          (request) =>
+              request.senderId == userId &&
+              request.status == EchoRequestStatus.pending,
+        )
+        .toList(growable: false);
   }
 
   static void _notifyRequestCreated(EchoRequest request) {
@@ -133,211 +226,82 @@ class EchoRequestService {
     );
   }
 
-  static EchoRequest? find({
+  static Future<EchoRequest?> send({
     required String senderId,
     required String receiverId,
-  }) {
-    for (final request in _requests.reversed) {
-      if (request.senderId == senderId &&
-          request.receiverId == receiverId &&
-          request.status == EchoRequestStatus.pending) {
-        return request;
-      }
-    }
-
-    return null;
-  }
-
-  static EchoRequest? findById(String id) {
-    for (final request in _requests) {
-      if (request.id == id) {
-        return request;
-      }
-    }
-
-    return null;
-  }
-
-  static EchoRequest send({
-    required String senderId,
-    required String receiverId,
-  }) {
+  }) async {
     final sender = senderId.trim();
     final receiver = receiverId.trim();
-
-    final existing = find(senderId: sender, receiverId: receiver);
-
-    if (existing != null) {
-      return existing;
-    }
-
-    final reverse = find(senderId: receiver, receiverId: sender);
-
-    if (reverse != null) {
-      return reverse;
-    }
-
-    final request = EchoRequest(
-      id: 'echo-request-${DateTime.now().microsecondsSinceEpoch}',
-      senderId: sender,
-      receiverId: receiver,
-      status: EchoRequestStatus.pending,
-      createdAt: DateTime.now(),
-    );
-
-    _requests.add(request);
-    _persist(request);
-    _notifyRequestCreated(request);
-
-    return request;
-  }
-
-  static void _persist(EchoRequest request) {
-    final data = request.toMap();
-
-    _userRef(request.receiverId).child(request.id).set(data).catchError((_) {});
-
-    _userRef(request.senderId).child(request.id).set(data).catchError((_) {});
-  }
-
-  static bool cancel(String id) {
-    final request = findById(id);
-
-    if (request == null || request.status != EchoRequestStatus.pending) {
-      return false;
-    }
-
-    final success = _update(id, EchoRequestStatus.cancelled);
-
-    if (success) {
-      _notifyRequestCancelled(request);
-    }
-
-    return success;
-  }
-
-  static bool accept(String id) {
-    final request = findById(id);
-
-    if (request == null || request.status != EchoRequestStatus.pending) {
-      return false;
-    }
-
-    final success = _update(id, EchoRequestStatus.accepted);
-
-    if (success) {
-      EchoService.add(request.senderId, request.receiverId);
-
-      _notifyRequestAccepted(request);
-    }
-
-    return success;
-  }
-
-  static bool decline(String id) {
-    final request = findById(id);
-
-    if (request == null || request.status != EchoRequestStatus.pending) {
-      return false;
-    }
-
-    final success = _update(id, EchoRequestStatus.declined);
-
-    if (success) {
-      _notifyRequestDeclined(request);
-    }
-
-    return success;
-  }
-
-  static bool _update(String id, EchoRequestStatus status) {
-    final index = _requests.indexWhere((request) => request.id == id);
-
-    if (index == -1) {
-      return false;
-    }
-
-    final updated = _requests[index].copyWith(
-      status: status,
-      updatedAt: DateTime.now(),
-    );
-
-    _requests[index] = updated;
-    _persist(updated);
-
-    return true;
-  }
-
-  static List<EchoRequest> incoming(String userId) {
-    return _requests
-        .where(
-          (request) =>
-              request.receiverId == userId &&
-              request.status == EchoRequestStatus.pending,
-        )
-        .toList(growable: false);
-  }
-
-  static List<EchoRequest> outgoing(String userId) {
-    return _requests
-        .where(
-          (request) =>
-              request.senderId == userId &&
-              request.status == EchoRequestStatus.pending,
-        )
-        .toList(growable: false);
-  }
-
-  static Future<void> initializeCurrentUser() async {
     final user = FirebaseAuth.instance.currentUser;
 
-    if (user == null) {
-      return;
+    if (user == null || user.uid != sender) {
+      throw StateError('Sign in as the sender to create an Echo request.');
+    }
+    if (receiver.isEmpty || receiver == sender) {
+      throw ArgumentError('Choose another valid user.');
     }
 
-    final snapshot = await _userRef(user.uid).get();
+    // Always synchronize with the server before trusting cached requests.
+    await refreshCurrentUser();
 
-    _requests.removeWhere(
-      (request) =>
-          request.senderId == user.uid || request.receiverId == user.uid,
+    final existing = find(senderId: sender, receiverId: receiver);
+    if (existing != null) return existing;
+
+    final reverse = find(senderId: receiver, receiverId: sender);
+    if (reverse != null) return reverse;
+
+    final result = await EchoApiService.instance.post(
+      'echo-send',
+      <String, dynamic>{'receiverId': receiver},
     );
 
-    if (snapshot.value is! Map) {
-      return;
+    await refreshCurrentUser();
+
+    final request = _decodeRequest(result['request']);
+    if (result['created'] == true && request != null) {
+      _notifyRequestCreated(request);
+      return request;
     }
 
-    final raw = Map<Object?, Object?>.from(snapshot.value as Map);
-
-    for (final entry in raw.entries) {
-      if (entry.value is! Map) {
-        continue;
-      }
-
-      try {
-        final map = Map<String, dynamic>.from(
-          (entry.value as Map).map(
-            (key, value) => MapEntry(key.toString(), value),
-          ),
-        );
-
-        final request = EchoRequest.fromMap(map);
-
-        if (request.id.isEmpty) {
-          continue;
-        }
-
-        final existingIndex = _requests.indexWhere(
-          (item) => item.id == request.id,
-        );
-
-        if (existingIndex == -1) {
-          _requests.add(request);
-        } else {
-          _requests[existingIndex] = request;
-        }
-      } catch (_) {
-        // Ignore malformed records.
-      }
+    final requestId = result['requestId']?.toString();
+    if (requestId != null && requestId.isNotEmpty) {
+      return findById(requestId);
     }
+
+    return null;
   }
+
+  static Future<bool> _transition(String id, String action) async {
+    final request = findById(id);
+
+    final result = await EchoApiService.instance.post(
+      'echo-$action',
+      <String, dynamic>{'requestId': id},
+    );
+
+    final updated = _decodeRequest(result['request']);
+    await refreshCurrentUser();
+
+    if (request != null) {
+      switch (action) {
+        case 'accept':
+          _notifyRequestAccepted(request);
+          break;
+        case 'decline':
+          _notifyRequestDeclined(request);
+          break;
+        case 'cancel':
+          _notifyRequestCancelled(request);
+          break;
+      }
+    }
+
+    return result['updated'] == true && updated != null;
+  }
+
+  static Future<bool> accept(String id) => _transition(id, 'accept');
+
+  static Future<bool> decline(String id) => _transition(id, 'decline');
+
+  static Future<bool> cancel(String id) => _transition(id, 'cancel');
 }

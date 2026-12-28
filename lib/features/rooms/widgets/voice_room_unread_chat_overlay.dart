@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 
 /// A lightweight transparent unread-chat indicator for use while someone is
-/// actively participating in a Circle.
+/// actively participating in a Voice Room.
 ///
 /// It deliberately does not own message state. The parent room UI supplies
 /// the unread count and decides when the overlay should be visible.
-class CircleUnreadChatOverlay extends StatelessWidget {
+class VoiceRoomUnreadChatOverlay extends StatelessWidget {
   final int unreadCount;
   final VoidCallback onTap;
 
-  const CircleUnreadChatOverlay({
+  const VoiceRoomUnreadChatOverlay({
     super.key,
     required this.unreadCount,
     required this.onTap,

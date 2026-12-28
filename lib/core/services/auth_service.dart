@@ -28,10 +28,9 @@ class AuthService {
   Future<void>? _googleSignInInitialization;
 
   Future<void> _ensureGoogleSignInInitialized() {
-    return _googleSignInInitialization ??=
-        GoogleSignIn.instance.initialize(
-          serverClientId: _googleServerClientId,
-        );
+    return _googleSignInInitialization ??= GoogleSignIn.instance.initialize(
+      serverClientId: _googleServerClientId,
+    );
   }
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();

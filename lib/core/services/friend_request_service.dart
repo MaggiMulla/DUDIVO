@@ -20,22 +20,22 @@ class FriendRequestService {
     return EchoRequestService.findById(id);
   }
 
-  static EchoRequest? send({
+  static Future<EchoRequest?> send({
     required String senderId,
     required String receiverId,
   }) {
     return EchoRequestService.send(senderId: senderId, receiverId: receiverId);
   }
 
-  static bool cancel(String id) {
+  static Future<bool> cancel(String id) {
     return EchoRequestService.cancel(id);
   }
 
-  static bool accept(String id) {
+  static Future<bool> accept(String id) {
     return EchoRequestService.accept(id);
   }
 
-  static bool decline(String id) {
+  static Future<bool> decline(String id) {
     return EchoRequestService.decline(id);
   }
 

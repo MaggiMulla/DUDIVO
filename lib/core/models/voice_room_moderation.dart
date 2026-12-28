@@ -1,14 +1,14 @@
-enum CircleModerationStatus { normal, revoked, banned }
+enum VoiceRoomModerationStatus { normal, revoked, banned }
 
-enum CircleModerationActionType { revoke, unrevoke, ban, unban }
+enum VoiceRoomModerationActionType { revoke, unrevoke, ban, unban }
 
-enum CircleAppealStatus { pending, reviewed, accepted, rejected }
+enum VoiceRoomAppealStatus { pending, reviewed, accepted, rejected }
 
-class CircleModerationRecord {
+class VoiceRoomModerationRecord {
   final String id;
   final String roomId;
   final String userId;
-  final CircleModerationStatus status;
+  final VoiceRoomModerationStatus status;
   final String? reason;
   final String moderatorId;
   final String moderatorName;
@@ -16,7 +16,7 @@ class CircleModerationRecord {
   final DateTime updatedAt;
   final Map<String, dynamic> data;
 
-  const CircleModerationRecord({
+  const VoiceRoomModerationRecord({
     required this.id,
     required this.roomId,
     required this.userId,
@@ -29,15 +29,15 @@ class CircleModerationRecord {
     this.data = const {},
   });
 
-  CircleModerationRecord copyWith({
-    CircleModerationStatus? status,
+  VoiceRoomModerationRecord copyWith({
+    VoiceRoomModerationStatus? status,
     String? reason,
     String? moderatorId,
     String? moderatorName,
     DateTime? updatedAt,
     Map<String, dynamic>? data,
   }) {
-    return CircleModerationRecord(
+    return VoiceRoomModerationRecord(
       id: id,
       roomId: roomId,
       userId: userId,
@@ -51,9 +51,9 @@ class CircleModerationRecord {
     );
   }
 
-  bool get isNormal => status == CircleModerationStatus.normal;
-  bool get isRevoked => status == CircleModerationStatus.revoked;
-  bool get isBanned => status == CircleModerationStatus.banned;
+  bool get isNormal => status == VoiceRoomModerationStatus.normal;
+  bool get isRevoked => status == VoiceRoomModerationStatus.revoked;
+  bool get isBanned => status == VoiceRoomModerationStatus.banned;
 
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
@@ -69,12 +69,15 @@ class CircleModerationRecord {
     };
   }
 
-  factory CircleModerationRecord.fromMap(String id, Map<Object?, Object?> map) {
+  factory VoiceRoomModerationRecord.fromMap(
+    String id,
+    Map<Object?, Object?> map,
+  ) {
     final rawStatus = map['status']?.toString();
 
-    final status = CircleModerationStatus.values.firstWhere(
+    final status = VoiceRoomModerationStatus.values.firstWhere(
       (item) => item.name == rawStatus,
-      orElse: () => CircleModerationStatus.normal,
+      orElse: () => VoiceRoomModerationStatus.normal,
     );
 
     final rawData = map['data'];
@@ -85,7 +88,7 @@ class CircleModerationRecord {
           )
         : <String, dynamic>{};
 
-    return CircleModerationRecord(
+    return VoiceRoomModerationRecord(
       id: id,
       roomId: map['roomId']?.toString() ?? '',
       userId: map['userId']?.toString() ?? '',
@@ -104,26 +107,26 @@ class CircleModerationRecord {
   }
 }
 
-class CircleAppeal {
+class VoiceRoomAppeal {
   final String id;
   final String roomId;
   final String userId;
   final String moderationRecordId;
   final String text;
-  final CircleAppealStatus status;
+  final VoiceRoomAppealStatus status;
   final DateTime submittedAt;
   final DateTime? reviewedAt;
   final String? reviewerId;
   final String? reviewerName;
   final String? reviewNote;
 
-  const CircleAppeal({
+  const VoiceRoomAppeal({
     required this.id,
     required this.roomId,
     required this.userId,
     required this.moderationRecordId,
     required this.text,
-    this.status = CircleAppealStatus.pending,
+    this.status = VoiceRoomAppealStatus.pending,
     required this.submittedAt,
     this.reviewedAt,
     this.reviewerId,
@@ -131,14 +134,14 @@ class CircleAppeal {
     this.reviewNote,
   });
 
-  CircleAppeal copyWith({
-    CircleAppealStatus? status,
+  VoiceRoomAppeal copyWith({
+    VoiceRoomAppealStatus? status,
     DateTime? reviewedAt,
     String? reviewerId,
     String? reviewerName,
     String? reviewNote,
   }) {
-    return CircleAppeal(
+    return VoiceRoomAppeal(
       id: id,
       roomId: roomId,
       userId: userId,
@@ -168,17 +171,17 @@ class CircleAppeal {
     };
   }
 
-  factory CircleAppeal.fromMap(String id, Map<Object?, Object?> map) {
+  factory VoiceRoomAppeal.fromMap(String id, Map<Object?, Object?> map) {
     final rawStatus = map['status']?.toString();
 
-    final status = CircleAppealStatus.values.firstWhere(
+    final status = VoiceRoomAppealStatus.values.firstWhere(
       (item) => item.name == rawStatus,
-      orElse: () => CircleAppealStatus.pending,
+      orElse: () => VoiceRoomAppealStatus.pending,
     );
 
     final reviewedMillis = int.tryParse(map['reviewedAt']?.toString() ?? '');
 
-    return CircleAppeal(
+    return VoiceRoomAppeal(
       id: id,
       roomId: map['roomId']?.toString() ?? '',
       userId: map['userId']?.toString() ?? '',
@@ -198,11 +201,11 @@ class CircleAppeal {
   }
 }
 
-class CircleModerationLog {
+class VoiceRoomModerationLog {
   final String id;
   final String roomId;
   final String targetUserId;
-  final CircleModerationActionType action;
+  final VoiceRoomModerationActionType action;
   final String? reason;
   final String moderatorId;
   final String moderatorName;
@@ -210,7 +213,7 @@ class CircleModerationLog {
   final DateTime expiresAt;
   final List<String> contextMessageIds;
 
-  const CircleModerationLog({
+  const VoiceRoomModerationLog({
     required this.id,
     required this.roomId,
     required this.targetUserId,
@@ -239,12 +242,12 @@ class CircleModerationLog {
     };
   }
 
-  factory CircleModerationLog.fromMap(String id, Map<Object?, Object?> map) {
+  factory VoiceRoomModerationLog.fromMap(String id, Map<Object?, Object?> map) {
     final rawAction = map['action']?.toString();
 
-    final action = CircleModerationActionType.values.firstWhere(
+    final action = VoiceRoomModerationActionType.values.firstWhere(
       (item) => item.name == rawAction,
-      orElse: () => CircleModerationActionType.revoke,
+      orElse: () => VoiceRoomModerationActionType.revoke,
     );
 
     final rawContext = map['contextMessageIds'];
@@ -253,7 +256,7 @@ class CircleModerationLog {
         ? rawContext.map((item) => item.toString()).toList()
         : <String>[];
 
-    return CircleModerationLog(
+    return VoiceRoomModerationLog(
       id: id,
       roomId: map['roomId']?.toString() ?? '',
       targetUserId: map['targetUserId']?.toString() ?? '',

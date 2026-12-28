@@ -139,7 +139,10 @@ class _MessagesPageState extends State<MessagesPage> {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          setState(() {});
+          await EchoService.refreshCurrentUser();
+          if (mounted) {
+            setState(() {});
+          }
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),

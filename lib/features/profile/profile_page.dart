@@ -14,6 +14,7 @@ import '../../core/services/voice_room_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/founder_service.dart';
 import '../../core/services/profile_service.dart';
+import '../../core/services/safety_service.dart';
 import '../../core/services/visitor_service.dart';
 import '../community/community_topic_page.dart';
 import '../rooms/voice_room_page.dart';
@@ -143,45 +144,46 @@ class _ProfilePageState extends State<ProfilePage>
 
   Future<void> load() async {
     try {
-      UserProfile? loaded = widget.initialProfile;
+      final currentUserId = AuthService.instance.currentUser?.uid;
+      final requestedUserId =
+          widget.profileUserId ?? widget.initialProfile?.id ?? currentUserId;
 
-      if (loaded == null) {
-        final userId =
-            widget.profileUserId ?? AuthService.instance.currentUser?.uid;
-
-        if (userId == null || userId.trim().isEmpty) {
-          return;
-        }
-
-        // Own profile: ensure it exists.
-        if (widget.profileUserId == null) {
-          final user = AuthService.instance.currentUser;
-
-          loaded = await ProfileService.instance.ensureProfile(
-            displayName: user?.displayName,
-          );
-        } else {
-          // Another user's profile: never create it locally.
-          loaded = await ProfileService.instance.getProfile(userId);
-        }
-      }
-
-      if (loaded == null) {
+      if (requestedUserId == null || requestedUserId.trim().isEmpty) {
         return;
       }
 
-      // Generate a DUDIVO Code only for the signed-in user's own profile.
-      final isOwnProfile = loaded.id == AuthService.instance.currentUser?.uid;
+      final isRequestedOwnProfile = requestedUserId == currentUserId;
 
+      UserProfile? loaded;
+
+      // Navigation-supplied profiles are trusted only for the owner.
+      if (isRequestedOwnProfile) {
+        loaded =
+            widget.initialProfile ??
+            await ProfileService.instance.ensureProfile(
+              displayName: AuthService.instance.currentUser?.displayName,
+            );
+      } else {
+        loaded = await ProfileService.instance.getProfile(requestedUserId);
+      }
+
+      if (loaded == null) return;
+
+      final isOwnProfile = loaded.id == currentUserId;
       var resolvedProfile = loaded;
 
       if (isOwnProfile) {
-        final accountName = AppRepository.instance.currentAccount?.name.trim() ?? '';
-        final authName = AuthService.instance.currentUser?.displayName?.trim() ?? '';
+        final accountName =
+            AppRepository.instance.currentAccount?.name.trim() ?? '';
+        final authName =
+            AuthService.instance.currentUser?.displayName?.trim() ?? '';
         final fallbackName = accountName.isNotEmpty ? accountName : authName;
         final currentName = loaded.displayName.trim().toLowerCase();
+
         if (fallbackName.isNotEmpty &&
-            (currentName.isEmpty || currentName == 'user' || currentName == 'dudivo user')) {
+            (currentName.isEmpty ||
+                currentName == 'user' ||
+                currentName == 'dudivo user')) {
           resolvedProfile = loaded.copyWith(displayName: fallbackName);
           await ProfileService.instance.saveProfile(resolvedProfile);
         }
@@ -189,19 +191,19 @@ class _ProfilePageState extends State<ProfilePage>
 
       if (isOwnProfile && resolvedProfile.profileCode.trim().isEmpty) {
         final profileCode = _generateProfileCode(loaded.id);
-
-        resolvedProfile = loaded.copyWith(profileCode: profileCode);
-
+        resolvedProfile = resolvedProfile.copyWith(profileCode: profileCode);
         await ProfileService.instance.saveProfile(resolvedProfile);
       }
 
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
 
       _applyProfile(resolvedProfile);
 
-      await _initializeVisitorTracking(resolvedProfile);
+      if (!resolvedProfile.privatePreview) {
+        await _initializeVisitorTracking(resolvedProfile);
+      }
+
+      if (!mounted) return;
 
       setState(() {
         profile = resolvedProfile;
@@ -217,6 +219,209 @@ class _ProfilePageState extends State<ProfilePage>
           loading = false;
         });
       }
+    }
+  }
+
+  Widget _buildPrivatePreview(UserProfile current) {
+    final username = current.username?.trim() ?? '';
+
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const SizedBox(height: 36),
+          Center(
+            child: CircleAvatar(
+              radius: 48,
+              backgroundImage:
+                  current.profileImagePath != null &&
+                      current.profileImagePath!.trim().isNotEmpty
+                  ? (current.profileImagePath!.startsWith('http')
+                        ? NetworkImage(current.profileImagePath!)
+                        : FileImage(File(current.profileImagePath!))
+                              as ImageProvider)
+                  : null,
+              child:
+                  current.profileImagePath == null ||
+                      current.profileImagePath!.trim().isEmpty
+                  ? const Icon(Icons.person_outline, size: 44)
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 18),
+          Center(
+            child: Text(
+              current.displayName,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          if (username.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Center(child: Text('@${username.replaceFirst('@', '')}')),
+          ],
+          const SizedBox(height: 28),
+          const Icon(Icons.lock_outline, size: 34),
+          const SizedBox(height: 10),
+          const Center(
+            child: Text(
+              'Private profile',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Center(
+            child: Text(
+              'This user has chosen to keep their profile details private.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: _showSafetyActions,
+            icon: const Icon(Icons.shield_outlined),
+            label: const Text('Safety options'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSafetyActions() async {
+    final targetId = profile?.id;
+    final reporterId = AuthService.instance.currentUser?.uid;
+
+    if (targetId == null || reporterId == null || targetId == reporterId) {
+      return;
+    }
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Report profile'),
+              onTap: () => Navigator.pop(sheetContext, 'report'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.block_outlined),
+              title: const Text('Block user'),
+              onTap: () => Navigator.pop(sheetContext, 'block'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || action == null) return;
+
+    if (action == 'report') {
+      await _reportProfile(targetId, reporterId);
+    } else if (action == 'block') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Block this user?'),
+          content: const Text(
+            'You will no longer be able to interact with this user.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Block'),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed == true && mounted) {
+        SafetyService.instance.block(reporterId, targetId);
+        showMessage('User blocked.');
+      }
+    }
+  }
+
+  Future<void> _reportProfile(String targetId, String reporterId) async {
+    var selectedReason = SafetyService.reportReasons.isNotEmpty
+        ? SafetyService.reportReasons.first
+        : 'other';
+
+    final detailsController = TextEditingController();
+
+    try {
+      final result = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Report profile'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: selectedReason,
+                  decoration: const InputDecoration(labelText: 'Reason'),
+                  items: SafetyService.reportReasons
+                      .map(
+                        (reason) => DropdownMenuItem(
+                          value: reason,
+                          child: Text(reason.replaceAll('_', ' ')),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() {
+                        selectedReason = value;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: detailsController,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Additional details (optional)',
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Submit report'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (result != true || !mounted) return;
+
+      await SafetyService.instance.report(
+        userId: reporterId,
+        reportedUserId: targetId,
+        reason: selectedReason,
+        details: detailsController.text,
+      );
+
+      if (mounted) showMessage('Report submitted.');
+    } catch (error) {
+      if (mounted) showMessage('Could not submit report: $error');
+    } finally {
+      detailsController.dispose();
     }
   }
 
@@ -683,6 +888,12 @@ class _ProfilePageState extends State<ProfilePage>
               onPressed: _copyProfileIdentity,
               icon: const Icon(Icons.copy_outlined),
             ),
+          if (!editing && !canEdit)
+            IconButton(
+              tooltip: 'Safety options',
+              onPressed: _showSafetyActions,
+              icon: const Icon(Icons.shield_outlined),
+            ),
           if (!editing && canEdit)
             IconButton(
               tooltip: 'Settings',
@@ -696,141 +907,184 @@ class _ProfilePageState extends State<ProfilePage>
             ),
         ],
       ),
-      body: SafeArea(
-        child: editing
-            ? _buildEditor(context, current)
-            : RefreshIndicator(
-                onRefresh: load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
-                  children: [
-                    ProfileHeader(
-                      name: current.displayName,
-                      username:
-                          current.username == null ||
-                              current.username!.trim().isEmpty
-                          ? '@dudivo'
-                          : '@${current.username!.replaceFirst('@', '')}',
-                      profileImagePath: current.profileImagePath,
-                      onTap: () {
-                        if (canEdit) {
-                          ProfileStudioSheet.show(
-                            context,
-                            current,
-                            selectedProfileImagePath,
-                            (path) {
-                              if (!mounted) return;
-                              setState(() {
-                                selectedProfileImagePath = path;
-                                profileImageChanged = true;
-                              });
-                            },
-                          );
-                        }
-                      },
-                      onLongPress: _copyProfileCode,
-                      badge: _profileBadge(current),
-                    ),
-                    const SizedBox(height: 18),
-                    if (FounderService.instance.isFounder(current)) ...[
-                      _buildFounderIdentityCard(current),
-                      const SizedBox(height: 16),
-                    ],
-                    const SizedBox(height: 6),
-                    _ProfileContentTabs(
-                      controller: _profileTabController,
-                      profile: current,
-                    ),
-                    _buildVisitorsCard(current),
-                    const SizedBox(height: 16),
-                    if (current.founder) ...[
-                      const SizedBox(height: 16),
-                      const _FounderIdentityCard(),
-                    ],
-                    if (current.premium) ...[
-                      const SizedBox(height: 16),
-                      _PremiumIdentityCard(),
-                    ],
-                    const SizedBox(height: 22),
-                    _SectionLabel(title: 'About'),
-                    const SizedBox(height: 10),
-                    _InfoCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+      body: current.privatePreview
+          ? _buildPrivatePreview(current)
+          : SafeArea(
+              child: editing
+                  ? _buildEditor(context, current)
+                  : RefreshIndicator(
+                      onRefresh: load,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
                         children: [
-                          if ((current.bio ?? '').trim().isNotEmpty)
-                            Text(current.bio!, style: theme.textTheme.bodyLarge?.copyWith(height: 1.45)),
-                          if ((current.bio ?? '').trim().isNotEmpty) const SizedBox(height: 14),
-                          _DetailRow(icon: Icons.alternate_email_rounded, label: current.username?.trim().isNotEmpty == true ? '@${current.username!.replaceFirst('@', '')}' : 'Username not set'),
-                          if (current.age != null) const Divider(height: 22),
-                          if (current.age != null) _DetailRow(icon: Icons.cake_outlined, label: '${current.age} years old'),
-                          if ((current.gender ?? '').trim().isNotEmpty) const Divider(height: 22),
-                          if ((current.gender ?? '').trim().isNotEmpty) _DetailRow(icon: Icons.person_outline_rounded, label: current.gender!),
-                          if ((current.location ?? '').trim().isNotEmpty) const Divider(height: 22),
-                          if ((current.location ?? '').trim().isNotEmpty) _DetailRow(icon: Icons.location_on_outlined, label: current.location!),
-                          const Divider(height: 22),
-                          _DetailRow(icon: current.isOnline ? Icons.circle_rounded : Icons.access_time_rounded, label: current.isOnline ? 'Online now' : 'Recently active'),
-                          if (current.createdAt != null) const Divider(height: 22),
-                          if (current.createdAt != null) _DetailRow(icon: Icons.calendar_month_outlined, label: 'Member since ${current.createdAt!.year}'),
+                          ProfileHeader(
+                            name: current.displayName,
+                            username:
+                                current.username == null ||
+                                    current.username!.trim().isEmpty
+                                ? '@dudivo'
+                                : '@${current.username!.replaceFirst('@', '')}',
+                            profileImagePath: current.profileImagePath,
+                            onTap: () {
+                              if (canEdit) {
+                                ProfileStudioSheet.show(
+                                  context,
+                                  current,
+                                  selectedProfileImagePath,
+                                  (path) {
+                                    if (!mounted) return;
+                                    setState(() {
+                                      selectedProfileImagePath = path;
+                                      profileImageChanged = true;
+                                    });
+                                  },
+                                );
+                              }
+                            },
+                            onLongPress: _copyProfileCode,
+                            badge: _profileBadge(current),
+                          ),
+                          const SizedBox(height: 18),
+                          if (FounderService.instance.isFounder(current)) ...[
+                            _buildFounderIdentityCard(current),
+                            const SizedBox(height: 16),
+                          ],
+                          const SizedBox(height: 6),
+                          _ProfileContentTabs(
+                            controller: _profileTabController,
+                            profile: current,
+                          ),
+                          _buildVisitorsCard(current),
+                          const SizedBox(height: 16),
+                          if (current.founder) ...[
+                            const SizedBox(height: 16),
+                            const _FounderIdentityCard(),
+                          ],
+                          if (current.premium) ...[
+                            const SizedBox(height: 16),
+                            _PremiumIdentityCard(),
+                          ],
+                          const SizedBox(height: 22),
+                          _SectionLabel(title: 'About'),
+                          const SizedBox(height: 10),
+                          _InfoCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if ((current.bio ?? '').trim().isNotEmpty)
+                                  Text(
+                                    current.bio!,
+                                    style: theme.textTheme.bodyLarge?.copyWith(
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                if ((current.bio ?? '').trim().isNotEmpty)
+                                  const SizedBox(height: 14),
+                                _DetailRow(
+                                  icon: Icons.alternate_email_rounded,
+                                  label:
+                                      current.username?.trim().isNotEmpty ==
+                                          true
+                                      ? '@${current.username!.replaceFirst('@', '')}'
+                                      : 'Username not set',
+                                ),
+                                if (current.age != null)
+                                  const Divider(height: 22),
+                                if (current.age != null)
+                                  _DetailRow(
+                                    icon: Icons.cake_outlined,
+                                    label: '${current.age} years old',
+                                  ),
+                                if ((current.gender ?? '').trim().isNotEmpty)
+                                  const Divider(height: 22),
+                                if ((current.gender ?? '').trim().isNotEmpty)
+                                  _DetailRow(
+                                    icon: Icons.person_outline_rounded,
+                                    label: current.gender!,
+                                  ),
+                                if ((current.location ?? '').trim().isNotEmpty)
+                                  const Divider(height: 22),
+                                if ((current.location ?? '').trim().isNotEmpty)
+                                  _DetailRow(
+                                    icon: Icons.location_on_outlined,
+                                    label: current.location!,
+                                  ),
+                                const Divider(height: 22),
+                                _DetailRow(
+                                  icon: current.isOnline
+                                      ? Icons.circle_rounded
+                                      : Icons.access_time_rounded,
+                                  label: current.isOnline
+                                      ? 'Online now'
+                                      : 'Recently active',
+                                ),
+                                if (current.createdAt != null)
+                                  const Divider(height: 22),
+                                if (current.createdAt != null)
+                                  _DetailRow(
+                                    icon: Icons.calendar_month_outlined,
+                                    label:
+                                        'Member since ${current.createdAt!.year}',
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (current.interests.isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            _SectionLabel(
+                              title: 'Interests',
+                              trailing: '${current.interests.length}',
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: current.interests
+                                  .map(
+                                    (interest) => Chip(
+                                      avatar: const Icon(
+                                        Icons.interests_outlined,
+                                        size: 17,
+                                      ),
+                                      label: Text(interest),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (current.languages.isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            _SectionLabel(title: 'Languages'),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: current.languages
+                                  .map(
+                                    (language) => Chip(
+                                      avatar: const Icon(
+                                        Icons.translate_rounded,
+                                        size: 17,
+                                      ),
+                                      label: Text(language),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
+                          if (canEdit) ...[
+                            const SizedBox(height: 28),
+                            OutlinedButton.icon(
+                              onPressed: _openSettings,
+                              icon: const Icon(Icons.settings_outlined),
+                              label: const Text('Settings'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
-                    if (current.interests.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      _SectionLabel(
-                        title: 'Interests',
-                        trailing: '${current.interests.length}',
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: current.interests
-                            .map(
-                              (interest) => Chip(
-                                avatar: const Icon(
-                                  Icons.interests_outlined,
-                                  size: 17,
-                                ),
-                                label: Text(interest),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                    if (current.languages.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      _SectionLabel(title: 'Languages'),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: current.languages
-                            .map(
-                              (language) => Chip(
-                                avatar: const Icon(
-                                  Icons.translate_rounded,
-                                  size: 17,
-                                ),
-                                label: Text(language),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                    if (canEdit) ...[
-                      const SizedBox(height: 28),
-                      OutlinedButton.icon(
-                        onPressed: _openSettings,
-                        icon: const Icon(Icons.settings_outlined),
-                        label: const Text('Settings'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-      ),
+            ),
     );
   }
 
@@ -845,7 +1099,6 @@ class _ProfilePageState extends State<ProfilePage>
 
     return 'orbit';
   }
-
 
   Widget _buildVisitorsCard(UserProfile current) {
     final isOwnProfile = current.id == AuthService.instance.currentUser?.uid;
@@ -1151,7 +1404,10 @@ class _ProfileContentTabs extends StatelessWidget {
         isScrollable: false,
         onTap: (index) => _open(context, index),
         labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+        unselectedLabelStyle: const TextStyle(
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
         tabs: const [
           Tab(icon: Icon(Icons.grid_view_rounded, size: 20), text: 'Posts'),
           Tab(icon: Icon(Icons.graphic_eq_rounded, size: 20), text: 'V.R'),
@@ -1206,7 +1462,12 @@ class _ProfileFavouritesTab extends StatelessWidget {
       future: FavouriteService.allFavouritesFor(profile.id),
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()));
+          return const Center(
+            child: Padding(
+              padding: EdgeInsets.all(28),
+              child: CircularProgressIndicator(),
+            ),
+          );
         }
         final ids = snapshot.data ?? const <String>[];
         if (ids.isEmpty) {
@@ -1217,10 +1478,14 @@ class _ProfileFavouritesTab extends StatelessWidget {
           );
         }
         return Column(
-          children: ids.map((userId) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _ProfileUserTile(userId: userId),
-          )).toList(),
+          children: ids
+              .map(
+                (userId) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _ProfileUserTile(userId: userId),
+                ),
+              )
+              .toList(),
         );
       },
     );
@@ -1292,10 +1557,12 @@ class _ProfileFavOfTab extends StatelessWidget {
 
         return Column(
           children: ids
-              .map((userId) => Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _ProfileUserTile(userId: userId),
-                  ))
+              .map(
+                (userId) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _ProfileUserTile(userId: userId),
+                ),
+              )
               .toList(),
         );
       },
@@ -1317,17 +1584,24 @@ class _ProfileUserTile extends StatelessWidget {
             ? profile!.displayName.trim()
             : AppRepository.instance.getUserName(userId);
         return ListTile(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           tileColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           leading: CircleAvatar(
             backgroundImage: profile?.profileImagePath != null
                 ? FileImage(File(profile!.profileImagePath!))
                 : null,
             child: profile?.profileImagePath == null
-                ? Text(label.trim().isEmpty ? '?' : label.trim()[0].toUpperCase())
+                ? Text(
+                    label.trim().isEmpty ? '?' : label.trim()[0].toUpperCase(),
+                  )
                 : null,
           ),
-          title: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+          title: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => ProfileNavigation.open(context, userId),
         );
@@ -1340,7 +1614,11 @@ class _ProfileCollectionPage extends StatelessWidget {
   final String title;
   final UserProfile profile;
   final int type;
-  const _ProfileCollectionPage({required this.title, required this.profile, required this.type});
+  const _ProfileCollectionPage({
+    required this.title,
+    required this.profile,
+    required this.type,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1352,7 +1630,10 @@ class _ProfileCollectionPage extends StatelessWidget {
     };
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [child]),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [child],
+      ),
     );
   }
 }
@@ -1588,14 +1869,6 @@ class _ProfileTabEmptyState extends StatelessWidget {
   }
 }
 
-
-
-
-
-
-
-
-
 class _FounderIdentityCard extends StatelessWidget {
   const _FounderIdentityCard();
 
@@ -1664,8 +1937,6 @@ class _PremiumIdentityCard extends StatelessWidget {
     );
   }
 }
-
-
 
 class _InfoCard extends StatelessWidget {
   final Widget child;

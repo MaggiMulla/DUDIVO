@@ -1,6 +1,6 @@
-enum CircleMembershipLevel { visitor, familiar, regular, member, circleTeam }
+enum VoiceRoomMembershipLevel { visitor, familiar, regular, member, circleTeam }
 
-enum CircleStoryMilestoneType {
+enum VoiceRoomMembershipMilestoneType {
   firstDiscovered,
   placeClaimed,
   memberAnniversary,
@@ -8,17 +8,17 @@ enum CircleStoryMilestoneType {
   becameCircleTeam,
 }
 
-class CircleStoryMilestone {
-  final CircleStoryMilestoneType type;
+class VoiceRoomMembershipMilestone {
+  final VoiceRoomMembershipMilestoneType type;
   final DateTime happenedAt;
 
-  /// Whether this milestone can be shown to other Circle users.
+  /// Whether this milestone can be shown to other Voice Room users.
   ///
-  /// Circle Team role visibility inside a Circle is controlled separately.
-  /// This only controls historical Circle Story visibility.
+  /// Voice Room Team role visibility inside a Voice Room is controlled separately.
+  /// This only controls historical Voice Room Story visibility.
   final bool visible;
 
-  const CircleStoryMilestone({
+  const VoiceRoomMembershipMilestone({
     required this.type,
     required this.happenedAt,
     this.visible = true,
@@ -26,16 +26,16 @@ class CircleStoryMilestone {
 
   String get title {
     switch (type) {
-      case CircleStoryMilestoneType.firstDiscovered:
+      case VoiceRoomMembershipMilestoneType.firstDiscovered:
         return 'First discovered';
-      case CircleStoryMilestoneType.placeClaimed:
+      case VoiceRoomMembershipMilestoneType.placeClaimed:
         return 'Place claimed';
-      case CircleStoryMilestoneType.memberAnniversary:
+      case VoiceRoomMembershipMilestoneType.memberAnniversary:
         return 'Member anniversary';
-      case CircleStoryMilestoneType.firstHostedSession:
+      case VoiceRoomMembershipMilestoneType.firstHostedSession:
         return 'First hosted session';
-      case CircleStoryMilestoneType.becameCircleTeam:
-        return 'Became Circle Team';
+      case VoiceRoomMembershipMilestoneType.becameCircleTeam:
+        return 'Became Voice Room Team';
     }
   }
 
@@ -47,11 +47,11 @@ class CircleStoryMilestone {
     };
   }
 
-  factory CircleStoryMilestone.fromMap(Map<String, dynamic> map) {
+  factory VoiceRoomMembershipMilestone.fromMap(Map<String, dynamic> map) {
     final rawType = map['type'] as String?;
-    final type = CircleStoryMilestoneType.values.firstWhere(
+    final type = VoiceRoomMembershipMilestoneType.values.firstWhere(
       (item) => item.name == rawType,
-      orElse: () => CircleStoryMilestoneType.firstDiscovered,
+      orElse: () => VoiceRoomMembershipMilestoneType.firstDiscovered,
     );
 
     final rawTime = map['happenedAt'];
@@ -65,19 +65,19 @@ class CircleStoryMilestone {
       happenedAt = DateTime.now();
     }
 
-    return CircleStoryMilestone(
+    return VoiceRoomMembershipMilestone(
       type: type,
       happenedAt: happenedAt,
       visible: map['visible'] as bool? ?? true,
     );
   }
 
-  CircleStoryMilestone copyWith({
-    CircleStoryMilestoneType? type,
+  VoiceRoomMembershipMilestone copyWith({
+    VoiceRoomMembershipMilestoneType? type,
     DateTime? happenedAt,
     bool? visible,
   }) {
-    return CircleStoryMilestone(
+    return VoiceRoomMembershipMilestone(
       type: type ?? this.type,
       happenedAt: happenedAt ?? this.happenedAt,
       visible: visible ?? this.visible,
@@ -85,14 +85,14 @@ class CircleStoryMilestone {
   }
 }
 
-class CircleMembership {
+class VoiceRoomMembership {
   final String roomId;
   final String userId;
   final String userName;
 
-  final CircleMembershipLevel level;
+  final VoiceRoomMembershipLevel level;
 
-  /// First meaningful discovery of this Circle.
+  /// First meaningful discovery of this Voice Room.
   final DateTime connectedAt;
 
   final DateTime lastActiveAt;
@@ -112,17 +112,17 @@ class CircleMembership {
   /// Owner-only override:
   ///
   /// If false, the user can still see their own claimed date and the
-  /// Circle Owner can see it, but Admins/others cannot.
+  /// Voice Room Owner can see it, but Admins/others cannot.
   final bool showClaimedDate;
 
-  /// Circle Story history.
-  final List<CircleStoryMilestone> story;
+  /// Voice Room Story history.
+  final List<VoiceRoomMembershipMilestone> story;
 
-  const CircleMembership({
+  const VoiceRoomMembership({
     required this.roomId,
     required this.userId,
     required this.userName,
-    this.level = CircleMembershipLevel.visitor,
+    this.level = VoiceRoomMembershipLevel.visitor,
     required this.connectedAt,
     required this.lastActiveAt,
     this.visits = 0,
@@ -134,45 +134,47 @@ class CircleMembership {
     this.story = const [],
   });
 
-  bool get isVisitor => level == CircleMembershipLevel.visitor;
-  bool get isFamiliar => level == CircleMembershipLevel.familiar;
-  bool get isRegular => level == CircleMembershipLevel.regular;
-  bool get isMember => level == CircleMembershipLevel.member;
-  bool get isCircleTeam => level == CircleMembershipLevel.circleTeam;
+  bool get isVisitor => level == VoiceRoomMembershipLevel.visitor;
+  bool get isFamiliar => level == VoiceRoomMembershipLevel.familiar;
+  bool get isRegular => level == VoiceRoomMembershipLevel.regular;
+  bool get isMember => level == VoiceRoomMembershipLevel.member;
+  bool get isVoiceRoomTeam => level == VoiceRoomMembershipLevel.circleTeam;
 
   bool get hasClaimedPlace => claimedAt != null;
 
   String get levelLabel {
     switch (level) {
-      case CircleMembershipLevel.visitor:
+      case VoiceRoomMembershipLevel.visitor:
         return 'Visitor';
-      case CircleMembershipLevel.familiar:
+      case VoiceRoomMembershipLevel.familiar:
         return 'Familiar';
-      case CircleMembershipLevel.regular:
+      case VoiceRoomMembershipLevel.regular:
         return 'Regular';
-      case CircleMembershipLevel.member:
+      case VoiceRoomMembershipLevel.member:
         return 'Member';
-      case CircleMembershipLevel.circleTeam:
-        return 'Circle Team';
+      case VoiceRoomMembershipLevel.circleTeam:
+        return 'Voice Room Team';
     }
   }
 
   String get levelEmoji {
     switch (level) {
-      case CircleMembershipLevel.visitor:
+      case VoiceRoomMembershipLevel.visitor:
         return '👀';
-      case CircleMembershipLevel.familiar:
+      case VoiceRoomMembershipLevel.familiar:
         return '🫧';
-      case CircleMembershipLevel.regular:
+      case VoiceRoomMembershipLevel.regular:
         return '🪐';
-      case CircleMembershipLevel.member:
+      case VoiceRoomMembershipLevel.member:
         return '❤️';
-      case CircleMembershipLevel.circleTeam:
+      case VoiceRoomMembershipLevel.circleTeam:
         return '🛡️';
     }
   }
 
-  CircleStoryMilestone? milestone(CircleStoryMilestoneType type) {
+  VoiceRoomMembershipMilestone? milestone(
+    VoiceRoomMembershipMilestoneType type,
+  ) {
     for (final item in story) {
       if (item.type == type) {
         return item;
@@ -181,21 +183,21 @@ class CircleMembership {
     return null;
   }
 
-  bool hasMilestone(CircleStoryMilestoneType type) {
+  bool hasMilestone(VoiceRoomMembershipMilestoneType type) {
     return milestone(type) != null;
   }
 
-  List<CircleStoryMilestone> get visibleStory {
+  List<VoiceRoomMembershipMilestone> get visibleStory {
     final items = story.where((item) => item.visible).toList();
     items.sort((a, b) => a.happenedAt.compareTo(b.happenedAt));
     return List.unmodifiable(items);
   }
 
-  CircleMembership copyWith({
+  VoiceRoomMembership copyWith({
     String? roomId,
     String? userId,
     String? userName,
-    CircleMembershipLevel? level,
+    VoiceRoomMembershipLevel? level,
     DateTime? connectedAt,
     DateTime? lastActiveAt,
     int? visits,
@@ -205,9 +207,9 @@ class CircleMembership {
     DateTime? claimedAt,
     bool clearClaimedAt = false,
     bool? showClaimedDate,
-    List<CircleStoryMilestone>? story,
+    List<VoiceRoomMembershipMilestone>? story,
   }) {
-    return CircleMembership(
+    return VoiceRoomMembership(
       roomId: roomId ?? this.roomId,
       userId: userId ?? this.userId,
       userName: userName ?? this.userName,
@@ -242,7 +244,7 @@ class CircleMembership {
     };
   }
 
-  factory CircleMembership.fromMap(Map<String, dynamic> map) {
+  factory VoiceRoomMembership.fromMap(Map<String, dynamic> map) {
     DateTime readDate(dynamic value, DateTime fallback) {
       if (value is int) {
         return DateTime.fromMillisecondsSinceEpoch(value);
@@ -256,9 +258,9 @@ class CircleMembership {
     final now = DateTime.now();
 
     final rawLevel = map['level'] as String?;
-    final level = CircleMembershipLevel.values.firstWhere(
+    final level = VoiceRoomMembershipLevel.values.firstWhere(
       (item) => item.name == rawLevel,
-      orElse: () => CircleMembershipLevel.visitor,
+      orElse: () => VoiceRoomMembershipLevel.visitor,
     );
 
     DateTime? claimedAt;
@@ -271,13 +273,15 @@ class CircleMembership {
     }
 
     final rawStory = map['story'];
-    final story = <CircleStoryMilestone>[];
+    final story = <VoiceRoomMembershipMilestone>[];
 
     if (rawStory is List) {
       for (final item in rawStory) {
         if (item is Map) {
           story.add(
-            CircleStoryMilestone.fromMap(Map<String, dynamic>.from(item)),
+            VoiceRoomMembershipMilestone.fromMap(
+              Map<String, dynamic>.from(item),
+            ),
           );
         }
       }
@@ -288,23 +292,23 @@ class CircleMembership {
       final connectedAt = readDate(map['connectedAt'], now);
 
       story.add(
-        CircleStoryMilestone(
-          type: CircleStoryMilestoneType.firstDiscovered,
+        VoiceRoomMembershipMilestone(
+          type: VoiceRoomMembershipMilestoneType.firstDiscovered,
           happenedAt: connectedAt,
         ),
       );
 
       if (claimedAt != null) {
         story.add(
-          CircleStoryMilestone(
-            type: CircleStoryMilestoneType.placeClaimed,
+          VoiceRoomMembershipMilestone(
+            type: VoiceRoomMembershipMilestoneType.placeClaimed,
             happenedAt: claimedAt,
           ),
         );
       }
     }
 
-    return CircleMembership(
+    return VoiceRoomMembership(
       roomId: map['roomId'] as String? ?? '',
       userId: map['userId'] as String? ?? '',
       userName: map['userName'] as String? ?? '',
@@ -322,12 +326,12 @@ class CircleMembership {
   }
 }
 
-/// Presentation-only Circle identity.
+/// Presentation-only Voice Room identity.
 ///
 /// Engagement counters intentionally do not appear here.
 /// Circle Gravity may use internal counters, but users should not be
 /// turned into engagement statistics.
-class CirclePersonalPlace {
+class VoiceRoomPersonalPlace {
   final String title;
   final String subtitle;
   final String connectionLabel;
@@ -335,7 +339,7 @@ class CirclePersonalPlace {
   final DateTime? claimedAt;
   final bool showClaimedDate;
 
-  const CirclePersonalPlace({
+  const VoiceRoomPersonalPlace({
     required this.title,
     required this.subtitle,
     required this.connectionLabel,
@@ -350,14 +354,14 @@ class CirclePersonalPlace {
 /// Contextual presentation for the Circle Gravity relationship system.
 ///
 /// This is intentionally UI-friendly data. The relationship itself remains
-/// stored in [CircleMembership].
-class CircleGravityPrompt {
+/// stored in [VoiceRoomMembership].
+class VoiceRoomGravityPrompt {
   final String title;
   final String message;
   final String actionLabel;
   final bool eligible;
 
-  const CircleGravityPrompt({
+  const VoiceRoomGravityPrompt({
     required this.title,
     required this.message,
     this.actionLabel = 'CLAIM YOUR PLACE',
@@ -365,4 +369,4 @@ class CircleGravityPrompt {
   });
 }
 
-/// Circle identity intentionally avoids visible engagement counters.
+/// Voice Room identity intentionally avoids visible engagement counters.

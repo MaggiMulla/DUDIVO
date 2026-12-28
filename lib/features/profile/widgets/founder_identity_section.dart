@@ -10,10 +10,7 @@ import 'founder_badge.dart';
 class FounderIdentitySection extends StatelessWidget {
   final UserProfile profile;
 
-  const FounderIdentitySection({
-    super.key,
-    required this.profile,
-  });
+  const FounderIdentitySection({super.key, required this.profile});
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +44,7 @@ class FounderIdentitySection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            identity.description,
-            style: theme.textTheme.bodyMedium,
-          ),
+          Text(identity.description, style: theme.textTheme.bodyMedium),
         ],
       ),
     );

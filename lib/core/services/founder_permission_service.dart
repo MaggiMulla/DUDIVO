@@ -9,8 +9,7 @@ import 'founder_service.dart';
 class FounderPermissionService {
   FounderPermissionService._();
 
-  static final FounderPermissionService instance =
-      FounderPermissionService._();
+  static final FounderPermissionService instance = FounderPermissionService._();
 
   final FounderService _founder = FounderService.instance;
 
@@ -25,7 +24,7 @@ class FounderPermissionService {
   /// Founder identity can access product-level Founder tools.
   ///
   /// This intentionally does NOT grant:
-  /// - automatic Circle moderation
+  /// - automatic Voice Room moderation
   /// - bypassing participant hierarchy
   /// - bypassing blocks
   /// - bypassing reports
@@ -41,8 +40,8 @@ class FounderPermissionService {
   /// Founder status alone must never override reporting/safety workflows.
   bool canBypassSafety(UserProfile profile) => false;
 
-  /// Circle moderation remains controlled by the live Circle authority model.
-  bool canBypassCircleModeration(UserProfile profile) => false;
+  /// Voice Room moderation remains controlled by the live Voice Room authority model.
+  bool canBypassVoiceRoomModeration(UserProfile profile) => false;
 
   /// Founder tools should not be treated as universal administrator powers.
   bool hasUniversalAdminAccess(UserProfile profile) => false;

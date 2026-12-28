@@ -19,11 +19,11 @@ class RoomModerationService {
     return room.canManageCallMods(moderatorId);
   }
 
-  bool canEndCircle(VoiceRoom room, String moderatorId) {
-    return room.canEndCircle(moderatorId);
+  bool canEndVoiceRoom(VoiceRoom room, String moderatorId) {
+    return room.canEndVoiceRoom(moderatorId);
   }
 
-  /// Official DUDIVO Circle moderation terminology.
+  /// Official DUDIVO Voice Room moderation terminology.
   String moderationRoleLabel(VoiceRoomRole role) {
     switch (role) {
       case VoiceRoomRole.owner:

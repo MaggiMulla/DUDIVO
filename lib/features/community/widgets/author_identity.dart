@@ -7,7 +7,11 @@ class AuthorIdentity extends StatefulWidget {
   final String userId;
   final Widget Function(BuildContext context, UserProfile? profile) builder;
 
-  const AuthorIdentity({super.key, required this.userId, required this.builder});
+  const AuthorIdentity({
+    super.key,
+    required this.userId,
+    required this.builder,
+  });
 
   @override
   State<AuthorIdentity> createState() => _AuthorIdentityState();
@@ -57,9 +61,12 @@ class IdentityAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initial = fallbackName.trim().isEmpty ? '?' : fallbackName.trim()[0].toUpperCase();
-    final hasImage = profileImagePath != null && profileImagePath!.trim().isNotEmpty;
-    
+    final initial = fallbackName.trim().isEmpty
+        ? '?'
+        : fallbackName.trim()[0].toUpperCase();
+    final hasImage =
+        profileImagePath != null && profileImagePath!.trim().isNotEmpty;
+
     return Container(
       width: radius * 2,
       height: radius * 2,

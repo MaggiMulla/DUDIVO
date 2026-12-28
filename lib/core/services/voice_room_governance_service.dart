@@ -1,43 +1,73 @@
-import '../models/circle_governance.dart';
-import '../models/circle_moderation.dart'
-    show CircleModerationStatus, CircleModerationActionType, CircleAppealStatus;
+import '../models/voice_room_governance.dart';
+import '../models/voice_room_moderation.dart'
+    show
+        VoiceRoomModerationStatus,
+        VoiceRoomModerationActionType,
+        VoiceRoomAppealStatus;
 
-class CircleGovernanceService {
-  CircleGovernanceService._();
+class VoiceRoomGovernanceService {
+  VoiceRoomGovernanceService._();
 
-  static final CircleGovernanceService instance = CircleGovernanceService._();
+  static final VoiceRoomGovernanceService instance =
+      VoiceRoomGovernanceService._();
 
-  final Map<String, CircleModerationProfile> _moderation = {};
-  final List<CircleModerationRecord> _records = [];
-  final List<CircleBanAppeal> _appeals = [];
+  final Map<String, VoiceRoomModerationProfile> _moderation = {};
+  final List<VoiceRoomGovernanceRecord> _records = [];
+  final List<VoiceRoomBanAppeal> _appeals = [];
 
-  final Map<String, CircleAuthority> _permanentAuthorities = {};
-  final Map<String, CircleAuthority> _sessionAuthorities = {};
+  final Map<String, VoiceRoomAuthority> _permanentAuthorities = {};
+  final Map<String, VoiceRoomAuthority> _sessionAuthorities = {};
 
-  final Map<String, CircleStoryPrivacy> _storyPrivacy = {};
+  final Map<String, VoiceRoomStoryPrivacy> _storyPrivacy = {};
 
-  final Map<String, List<CircleModerationRecord>> _banNotifications = {};
+  final Map<String, List<VoiceRoomGovernanceRecord>> _banNotifications = {};
 
   String _key(String roomId, String userId) => '$roomId::$userId';
 
-  CircleAuthority authority({required String roomId, required String userId}) {
+  VoiceRoomAuthority authority({
+    required String roomId,
+    required String userId,
+  }) {
     final key = _key(roomId, userId);
 
     return _permanentAuthorities[key] ??
         _sessionAuthorities[key] ??
-        CircleAuthority.normal;
+        VoiceRoomAuthority.normal;
   }
 
   void setPermanentAuthority({
     required String roomId,
     required String userId,
-    required CircleAuthority authority,
+    required VoiceRoomAuthority authority,
   }) {
     final key = _key(roomId, userId);
 
-    if (authority == CircleAuthority.owner ||
-        authority == CircleAuthority.admin) {
+    if (authority == VoiceRoomAuthority.owner ||
+        authority == VoiceRoomAuthority.admin) {
       _permanentAuthorities[key] = authority;
+      _sessionAuthorities.remove(key);
+    }
+  }
+
+  /// Rebuilds permanent authority from the current room record.
+  /// Call Mods remain session-only.
+  void syncPermanentAuthorities({
+    required String roomId,
+    required String ownerId,
+    required Iterable<String> adminIds,
+  }) {
+    final prefix = '$roomId::';
+    _permanentAuthorities.removeWhere((key, _) => key.startsWith(prefix));
+
+    final ownerKey = _key(roomId, ownerId);
+    _permanentAuthorities[ownerKey] = VoiceRoomAuthority.owner;
+    _sessionAuthorities.remove(ownerKey);
+
+    for (final userId in adminIds) {
+      if (userId.isEmpty || userId == ownerId) continue;
+      final key = _key(roomId, userId);
+      _permanentAuthorities[key] = VoiceRoomAuthority.admin;
+      _sessionAuthorities.remove(key);
     }
   }
 
@@ -47,37 +77,38 @@ class CircleGovernanceService {
   }) {
     final role = authority(roomId: roomId, userId: userId);
 
-    return role == CircleAuthority.owner || role == CircleAuthority.admin;
+    return role == VoiceRoomAuthority.owner || role == VoiceRoomAuthority.admin;
   }
 
   bool isOwner({required String roomId, required String userId}) {
-    return authority(roomId: roomId, userId: userId) == CircleAuthority.owner;
+    return authority(roomId: roomId, userId: userId) ==
+        VoiceRoomAuthority.owner;
   }
 
   bool canSessionModerate({required String roomId, required String userId}) {
     final role = authority(roomId: roomId, userId: userId);
 
-    return role == CircleAuthority.owner ||
-        role == CircleAuthority.admin ||
-        role == CircleAuthority.callMod;
+    return role == VoiceRoomAuthority.owner ||
+        role == VoiceRoomAuthority.admin ||
+        role == VoiceRoomAuthority.callMod;
   }
 
-  int authorityRank(CircleAuthority authority) {
+  int authorityRank(VoiceRoomAuthority authority) {
     switch (authority) {
-      case CircleAuthority.normal:
+      case VoiceRoomAuthority.normal:
         return 0;
-      case CircleAuthority.callMod:
+      case VoiceRoomAuthority.callMod:
         return 1;
-      case CircleAuthority.admin:
+      case VoiceRoomAuthority.admin:
         return 2;
-      case CircleAuthority.owner:
+      case VoiceRoomAuthority.owner:
         return 3;
     }
   }
 
   bool outranks({
-    required CircleAuthority actor,
-    required CircleAuthority target,
+    required VoiceRoomAuthority actor,
+    required VoiceRoomAuthority target,
   }) {
     return authorityRank(actor) > authorityRank(target);
   }
@@ -122,6 +153,13 @@ class CircleGovernanceService {
     required String actorId,
     required String targetUserId,
   }) {
+    if (roomId.trim().isEmpty ||
+        actorId.trim().isEmpty ||
+        targetUserId.trim().isEmpty ||
+        actorId == targetUserId) {
+      return false;
+    }
+
     if (!canManagePermanentModeration(roomId: roomId, userId: actorId)) {
       return false;
     }
@@ -133,7 +171,7 @@ class CircleGovernanceService {
       return false;
     }
 
-    _sessionAuthorities[targetKey] = CircleAuthority.callMod;
+    _sessionAuthorities[targetKey] = VoiceRoomAuthority.callMod;
     return true;
   }
 
@@ -142,11 +180,23 @@ class CircleGovernanceService {
     required String actorId,
     required String targetUserId,
   }) {
+    if (roomId.trim().isEmpty ||
+        actorId.trim().isEmpty ||
+        targetUserId.trim().isEmpty ||
+        actorId == targetUserId) {
+      return false;
+    }
+
     if (!canManagePermanentModeration(roomId: roomId, userId: actorId)) {
       return false;
     }
 
-    _sessionAuthorities.remove(_key(roomId, targetUserId));
+    final targetKey = _key(roomId, targetUserId);
+    if (_sessionAuthorities[targetKey] != VoiceRoomAuthority.callMod) {
+      return false;
+    }
+
+    _sessionAuthorities.remove(targetKey);
     return true;
   }
 
@@ -161,12 +211,12 @@ class CircleGovernanceService {
   // MODERATION STATUS
   // ---------------------------------------------------------------------------
 
-  CircleModerationProfile moderationProfile({
+  VoiceRoomModerationProfile moderationProfile({
     required String roomId,
     required String userId,
   }) {
     return _moderation[_key(roomId, userId)] ??
-        CircleModerationProfile(roomId: roomId, userId: userId);
+        VoiceRoomModerationProfile(roomId: roomId, userId: userId);
   }
 
   bool isBanned({required String roomId, required String userId}) {
@@ -196,18 +246,18 @@ class CircleGovernanceService {
 
   String _recordId() => 'moderation_${DateTime.now().microsecondsSinceEpoch}';
 
-  CircleModerationRecord _createRecord({
+  VoiceRoomGovernanceRecord _createRecord({
     required String roomId,
     required String userId,
     required String userName,
-    required CircleModerationActionType action,
+    required VoiceRoomModerationActionType action,
     required String reason,
     required String actorId,
     required String actorName,
-    required CircleAuthority actorAuthority,
+    required VoiceRoomAuthority actorAuthority,
     List<String> relevantMessageIds = const [],
   }) {
-    final record = CircleModerationRecord(
+    final record = VoiceRoomGovernanceRecord(
       id: _recordId(),
       roomId: roomId,
       userId: userId,
@@ -247,7 +297,7 @@ class CircleGovernanceService {
     if (current.isBanned) return false;
 
     _moderation[_key(roomId, targetUserId)] = current.copyWith(
-      status: CircleModerationStatus.revoked,
+      status: VoiceRoomModerationStatus.revoked,
       revokedAt: DateTime.now(),
       reason: reason.trim(),
       moderatedById: actorId,
@@ -258,7 +308,7 @@ class CircleGovernanceService {
       roomId: roomId,
       userId: targetUserId,
       userName: targetUserName,
-      action: CircleModerationActionType.revoke,
+      action: VoiceRoomModerationActionType.revoke,
       reason: reason.trim(),
       actorId: actorId,
       actorName: actorName,
@@ -285,7 +335,7 @@ class CircleGovernanceService {
     if (!current.isRevoked) return false;
 
     _moderation[_key(roomId, targetUserId)] = current.copyWith(
-      status: CircleModerationStatus.normal,
+      status: VoiceRoomModerationStatus.normal,
       clearRevokedAt: true,
       clearReason: true,
       clearModerator: true,
@@ -295,7 +345,7 @@ class CircleGovernanceService {
       roomId: roomId,
       userId: targetUserId,
       userName: targetUserName,
-      action: CircleModerationActionType.unrevoke,
+      action: VoiceRoomModerationActionType.unrevoke,
       reason: 'Participation restriction removed.',
       actorId: actorId,
       actorName: actorName,
@@ -305,7 +355,7 @@ class CircleGovernanceService {
     return true;
   }
 
-  CircleModerationRecord? ban({
+  VoiceRoomGovernanceRecord? ban({
     required String roomId,
     required String targetUserId,
     required String targetUserName,
@@ -323,7 +373,7 @@ class CircleGovernanceService {
     final current = moderationProfile(roomId: roomId, userId: targetUserId);
 
     _moderation[_key(roomId, targetUserId)] = current.copyWith(
-      status: CircleModerationStatus.banned,
+      status: VoiceRoomModerationStatus.banned,
       bannedAt: DateTime.now(),
       reason: reason.trim(),
       moderatedById: actorId,
@@ -334,7 +384,7 @@ class CircleGovernanceService {
       roomId: roomId,
       userId: targetUserId,
       userName: targetUserName,
-      action: CircleModerationActionType.ban,
+      action: VoiceRoomModerationActionType.ban,
       reason: reason.trim(),
       actorId: actorId,
       actorName: actorName,
@@ -363,7 +413,7 @@ class CircleGovernanceService {
     if (!current.isBanned) return false;
 
     _moderation[_key(roomId, targetUserId)] = current.copyWith(
-      status: CircleModerationStatus.normal,
+      status: VoiceRoomModerationStatus.normal,
       clearBannedAt: true,
       clearReason: true,
       clearModerator: true,
@@ -373,8 +423,8 @@ class CircleGovernanceService {
       roomId: roomId,
       userId: targetUserId,
       userName: targetUserName,
-      action: CircleModerationActionType.unban,
-      reason: 'Circle ban removed.',
+      action: VoiceRoomModerationActionType.unban,
+      reason: 'Voice Room ban removed.',
       actorId: actorId,
       actorName: actorName,
       actorAuthority: authority(roomId: roomId, userId: actorId),
@@ -383,13 +433,13 @@ class CircleGovernanceService {
     return true;
   }
 
-  List<CircleModerationProfile> revokedUsers(String roomId) {
+  List<VoiceRoomModerationProfile> revokedUsers(String roomId) {
     return _moderation.values
         .where((profile) => profile.roomId == roomId && profile.isRevoked)
         .toList();
   }
 
-  List<CircleModerationProfile> bannedUsers(String roomId) {
+  List<VoiceRoomModerationProfile> bannedUsers(String roomId) {
     return _moderation.values
         .where((profile) => profile.roomId == roomId && profile.isBanned)
         .toList();
@@ -399,7 +449,7 @@ class CircleGovernanceService {
   // MODERATION LOGS
   // ---------------------------------------------------------------------------
 
-  List<CircleModerationRecord> moderationLogs({
+  List<VoiceRoomGovernanceRecord> moderationLogs({
     required String roomId,
     String? userId,
   }) {
@@ -439,7 +489,7 @@ class CircleGovernanceService {
   // BAN NOTIFICATION FOUNDATION
   // ---------------------------------------------------------------------------
 
-  List<CircleModerationRecord> banNotificationsFor(String userId) {
+  List<VoiceRoomGovernanceRecord> banNotificationsFor(String userId) {
     return List.unmodifiable(_banNotifications[userId] ?? const []);
   }
 
@@ -449,7 +499,7 @@ class CircleGovernanceService {
 
   String _appealId() => 'appeal_${DateTime.now().microsecondsSinceEpoch}';
 
-  CircleBanAppeal? submitAppeal({
+  VoiceRoomBanAppeal? submitAppeal({
     required String roomId,
     required String roomName,
     required String userId,
@@ -461,7 +511,7 @@ class CircleGovernanceService {
     if (text.isEmpty) return null;
 
     final ban = moderationLogs(roomId: roomId, userId: userId)
-        .where((record) => record.action == CircleModerationActionType.ban)
+        .where((record) => record.action == VoiceRoomModerationActionType.ban)
         .toList();
 
     if (ban.isEmpty) return null;
@@ -470,12 +520,12 @@ class CircleGovernanceService {
       (appeal) =>
           appeal.roomId == roomId &&
           appeal.userId == userId &&
-          appeal.status == CircleAppealStatus.pending,
+          appeal.status == VoiceRoomAppealStatus.pending,
     );
 
     if (existingPending) return null;
 
-    final appeal = CircleBanAppeal(
+    final appeal = VoiceRoomBanAppeal(
       id: _appealId(),
       roomId: roomId,
       roomName: roomName,
@@ -491,7 +541,7 @@ class CircleGovernanceService {
     return appeal;
   }
 
-  List<CircleBanAppeal> appeals({required String roomId}) {
+  List<VoiceRoomBanAppeal> appeals({required String roomId}) {
     return _appeals.where((appeal) => appeal.roomId == roomId).toList()
       ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
   }
@@ -501,14 +551,14 @@ class CircleGovernanceService {
     required String appealId,
     required String actorId,
     required String actorName,
-    required CircleAppealStatus status,
+    required VoiceRoomAppealStatus status,
     String reviewNote = '',
   }) {
     if (!canManagePermanentModeration(roomId: roomId, userId: actorId)) {
       return false;
     }
 
-    if (status == CircleAppealStatus.pending) {
+    if (status == VoiceRoomAppealStatus.pending) {
       return false;
     }
 
@@ -535,11 +585,11 @@ class CircleGovernanceService {
   // CIRCLE STORY PRIVACY
   // ---------------------------------------------------------------------------
 
-  CircleStoryPrivacy storyPrivacy({
+  VoiceRoomStoryPrivacy storyPrivacy({
     required String roomId,
     required String userId,
   }) {
-    return _storyPrivacy[_key(roomId, userId)] ?? const CircleStoryPrivacy();
+    return _storyPrivacy[_key(roomId, userId)] ?? const VoiceRoomStoryPrivacy();
   }
 
   void updateStoryPrivacy({
@@ -560,7 +610,7 @@ class CircleGovernanceService {
   bool canViewStoryGroup({
     required String roomId,
     required String targetUserId,
-    required CircleStoryPrivacyGroup group,
+    required VoiceRoomGovernancePrivacyGroup group,
   }) {
     return storyPrivacy(roomId: roomId, userId: targetUserId).visible(group);
   }

@@ -1,24 +1,24 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/models/circle_membership.dart';
+import '../../../core/models/voice_room_membership.dart';
 
-class CircleIdentityPrivacySheet extends StatefulWidget {
-  final CircleMembership membership;
+class VoiceRoomIdentityPrivacySheet extends StatefulWidget {
+  final VoiceRoomMembership membership;
   final ValueChanged<bool> onChanged;
 
-  const CircleIdentityPrivacySheet({
+  const VoiceRoomIdentityPrivacySheet({
     super.key,
     required this.membership,
     required this.onChanged,
   });
 
   @override
-  State<CircleIdentityPrivacySheet> createState() =>
-      _CircleIdentityPrivacySheetState();
+  State<VoiceRoomIdentityPrivacySheet> createState() =>
+      _VoiceRoomIdentityPrivacySheetState();
 }
 
-class _CircleIdentityPrivacySheetState
-    extends State<CircleIdentityPrivacySheet> {
+class _VoiceRoomIdentityPrivacySheetState
+    extends State<VoiceRoomIdentityPrivacySheet> {
   late bool showClaimedDate;
 
   @override

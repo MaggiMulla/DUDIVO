@@ -4,7 +4,7 @@ import 'user_profile.dart';
 ///
 /// This model intentionally separates identity from operational permissions.
 /// Being a Founder does not automatically bypass user safety controls,
-/// blocking rules, reporting systems, or Circle moderation boundaries.
+/// blocking rules, reporting systems, or Voice Room moderation boundaries.
 class FounderIdentity {
   final String userId;
   final String displayName;

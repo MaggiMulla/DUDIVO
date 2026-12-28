@@ -23,20 +23,73 @@
     "users": {
       "$userId": {
         ".read": "auth != null && auth.uid === $userId",
-        ".write": "auth != null && auth.uid === $userId",
         "sessions": {
           "$deviceId": {
             ".read": "auth != null && auth.uid == $userId",
             ".write": "auth != null && auth.uid == $userId",
-            ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $userId"
+            ".validate": "newData.hasChildren(['userId', 'deviceId', 'lastActiveAt']) && newData.child('userId').val() == $userId && newData.child('deviceId').val() == $deviceId"
           }
         },
         "security_events": {
           "$eventId": {
-            ".read": "auth != null && (auth.uid == $userId || (root.child('users').child(auth.uid).child('role').val() == 'moderator') || (root.child('users').child(auth.uid).child('role').val() == 'admin'))",
+            ".read": "auth != null && (auth.uid == $userId || (auth.token.moderator == true || auth.token.admin == true))",
             ".write": "auth != null && auth.uid == $userId",
             ".validate": "newData.exists()"
           }
+        },
+        "displayName": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "name": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "username": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "bio": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "age": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "gender": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "location": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "avatarUrl": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "profileImagePath": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "languages": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "interests": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "online": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "isOnline": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "availableForCalls": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "lastActive": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "updatedAt": {
+          ".write": "auth != null && auth.uid == $userId"
+        },
+        "createdAt": {
+          ".write": "auth != null && auth.uid == $userId && !data.exists()"
+        },
+        "profileCode": {
+          ".write": "auth != null && auth.uid == $userId && (!data.exists() || data.val() == newData.val())"
         }
       }
     },
@@ -46,31 +99,40 @@
         "reportedUserId",
         "createdAt"
       ],
+      ".read": "auth != null && ((query.orderByChild == 'reporterId' && query.equalTo == auth.uid) || auth.token.moderator == true || auth.token.admin == true)",
       "$reportId": {
-        ".read": "auth != null && (data.child('reporterId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))",
-        ".write": "auth != null && (( !data.exists() && newData.child('reporterId').val() == auth.uid && newData.child('reportedUserId').val() != null && newData.child('reportedUserId').val() != auth.uid) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
-        ".validate": "newData.hasChildren(['reporterId', 'reportedUserId', 'reason', 'createdAt']) && newData.child('reporterId').isString() && newData.child('reportedUserId').isString() && newData.child('reason').isString() && newData.child('createdAt').val() != null"
+        ".read": "auth != null && (data.child('reporterId').val() == auth.uid || auth.token.moderator == true || auth.token.admin == true)",
+        ".write": "auth != null && ((!data.exists() && newData.child('reporterId').val() == auth.uid && newData.child('reportedUserId').val() != auth.uid) || (data.exists() && (auth.token.moderator == true || auth.token.admin == true) && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'reviewing' || newData.child('status').val() == 'resolved' || newData.child('status').val() == 'dismissed') && newData.child('reviewedBy').val() == auth.uid && newData.child('updatedAt').isString() && newData.child('id').val() == data.child('id').val() && newData.child('reporterId').val() == data.child('reporterId').val() && newData.child('reportedUserId').val() == data.child('reportedUserId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('description').val() == data.child('description').val() && newData.child('createdAt').val() == data.child('createdAt').val()))",
+        ".validate": "newData.hasChildren(['id','reporterId','reportedUserId','reason','status','createdAt']) && newData.child('id').val() == $reportId && newData.child('reporterId').isString() && newData.child('reportedUserId').isString() && newData.child('reason').isString() && newData.child('status').isString() && newData.child('createdAt').isString() && (!newData.child('description').exists() || newData.child('description').isString()) && ((!data.exists() && newData.child('reporterId').val() == auth.uid && newData.child('reportedUserId').val() != auth.uid && newData.child('status').val() == 'pending') || (data.exists() && newData.child('id').val() == data.child('id').val() && newData.child('reporterId').val() == data.child('reporterId').val() && newData.child('reportedUserId').val() == data.child('reportedUserId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('description').val() == data.child('description').val() && newData.child('createdAt').val() == data.child('createdAt').val() && (newData.child('status').val() == 'pending' || newData.child('status').val() == 'reviewing' || newData.child('status').val() == 'resolved' || newData.child('status').val() == 'dismissed') && newData.child('reviewedBy').val() == auth.uid && newData.child('updatedAt').isString()))"
       }
     },
     "moderator_actions": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
+      ".read": "auth != null && (auth.token.moderator == true || auth.token.admin == true)",
       "$actionId": {
-        ".validate": "newData.hasChildren(['moderatorId', 'action', 'createdAt']) && newData.child('moderatorId').val() == auth.uid"
+        ".write": "auth != null && (auth.token.moderator == true || auth.token.admin == true) && !data.exists() && newData.child('moderatorId').val() == auth.uid",
+        ".validate": "newData.hasChildren(['id','moderatorId','action','createdAt']) && newData.child('id').val() == $actionId && newData.child('moderatorId').val() == auth.uid && newData.child('action').isString() && newData.child('createdAt').isString()"
       }
     },
     "permanent_bans": {
+      ".indexOn": [
+        "userId"
+      ],
+      ".read": "auth != null && ((query.orderByChild == 'userId' && query.equalTo == auth.uid) || auth.token.moderator == true || auth.token.admin == true)",
       "$id": {
-        ".read": "auth != null && (auth.uid == $id || root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
-        ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $id"
+        ".read": "auth != null && (data.child('userId').val() == auth.uid || auth.token.moderator == true || auth.token.admin == true)",
+        ".write": "auth != null && ((!data.exists() && (auth.token.moderator == true || auth.token.admin == true) && newData.child('userId').val() != auth.uid) || (data.exists() && data.child('active').val() == true && (auth.token.moderator == true || auth.token.admin == true) && newData.child('active').val() == false && newData.child('revokedBy').val() == auth.uid && newData.child('revokedAt').isString() && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('moderatorId').val() == data.child('moderatorId').val() && newData.child('reportId').val() == data.child('reportId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val()))",
+        ".validate": "newData.hasChildren(['id','userId','moderatorId','createdAt','active']) && newData.child('id').val() == $id && newData.child('userId').isString() && newData.child('moderatorId').isString() && newData.child('createdAt').isString() && newData.child('active').isBoolean() && ((!data.exists() && newData.child('moderatorId').val() == auth.uid && newData.child('active').val() == true) || (data.exists() && data.child('active').val() == true && newData.child('active').val() == false && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('moderatorId').val() == data.child('moderatorId').val() && newData.child('reportId').val() == data.child('reportId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val() && newData.child('revokedBy').val() == auth.uid && newData.child('revokedAt').isString()))"
       }
     },
     "temporary_bans": {
+      ".indexOn": [
+        "userId"
+      ],
+      ".read": "auth != null && ((query.orderByChild == 'userId' && query.equalTo == auth.uid) || auth.token.moderator == true || auth.token.admin == true)",
       "$id": {
-        ".read": "auth != null && (auth.uid == $id || root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')",
-        ".validate": "newData.hasChildren(['userId']) && newData.child('userId').val() == $id"
+        ".read": "auth != null && (data.child('userId').val() == auth.uid || auth.token.moderator == true || auth.token.admin == true)",
+        ".write": "auth != null && ((!data.exists() && (auth.token.moderator == true || auth.token.admin == true) && newData.child('userId').val() != auth.uid) || (data.exists() && data.child('active').val() == true && (auth.token.moderator == true || auth.token.admin == true) && newData.child('active').val() == false && newData.child('liftedBy').val() == auth.uid && newData.child('liftedAt').isString() && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('moderatorId').val() == data.child('moderatorId').val() && newData.child('reportId').val() == data.child('reportId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val() && newData.child('expiresAt').val() == data.child('expiresAt').val()))",
+        ".validate": "newData.hasChildren(['id','userId','moderatorId','createdAt','expiresAt','active']) && newData.child('id').val() == $id && newData.child('userId').isString() && newData.child('moderatorId').isString() && newData.child('createdAt').isString() && newData.child('expiresAt').isString() && newData.child('active').isBoolean() && ((!data.exists() && newData.child('moderatorId').val() == auth.uid && newData.child('active').val() == true) || (data.exists() && data.child('active').val() == true && newData.child('active').val() == false && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('moderatorId').val() == data.child('moderatorId').val() && newData.child('reportId').val() == data.child('reportId').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val() && newData.child('expiresAt').val() == data.child('expiresAt').val() && newData.child('liftedBy').val() == auth.uid && newData.child('liftedAt').isString()))"
       }
     },
     "ban_appeals": {
@@ -80,15 +142,16 @@
         "createdAt",
         "status"
       ],
+      ".read": "auth != null && ((query.orderByChild == 'userId' && query.equalTo == auth.uid) || auth.token.moderator == true || auth.token.admin == true)",
       "$appealId": {
-        ".read": "auth != null && (data.child('userId').val() == auth.uid || data.child('appellantId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))",
-        ".write": "auth != null && ((!data.exists() && (newData.child('userId').val() == auth.uid || newData.child('appellantId').val() == auth.uid)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
-        ".validate": "newData.hasChildren(['createdAt']) && (newData.child('userId').val() == auth.uid || newData.child('appellantId').val() == auth.uid || auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin'))"
+        ".read": "auth != null && (data.child('userId').val() == auth.uid || auth.token.moderator == true || auth.token.admin == true)",
+        ".write": "auth != null && ((!data.exists() && newData.child('userId').val() == auth.uid) || (data.exists() && (auth.token.moderator == true || auth.token.admin == true) && data.child('status').val() == 'pending' && (newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected') && newData.child('reviewedBy').val() == auth.uid && newData.child('reviewedAt').isString() && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('banId').val() == data.child('banId').val() && newData.child('banType').val() == data.child('banType').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val()))",
+        ".validate": "newData.hasChildren(['id','userId','banId','banType','reason','status','createdAt']) && newData.child('id').val() == $appealId && newData.child('userId').isString() && newData.child('banId').isString() && newData.child('banType').isString() && newData.child('reason').isString() && newData.child('createdAt').isString() && ((!data.exists() && newData.child('userId').val() == auth.uid && newData.child('status').val() == 'pending') || (data.exists() && newData.child('id').val() == data.child('id').val() && newData.child('userId').val() == data.child('userId').val() && newData.child('banId').val() == data.child('banId').val() && newData.child('banType').val() == data.child('banType').val() && newData.child('reason').val() == data.child('reason').val() && newData.child('createdAt').val() == data.child('createdAt').val() && (newData.child('status').val() == 'approved' || newData.child('status').val() == 'rejected') && newData.child('reviewedBy').val() == auth.uid && newData.child('reviewedAt').isString() && (!newData.child('reviewNote').exists() || newData.child('reviewNote').isString())))"
       }
     },
     "sessions": {
-      ".read": "auth != null && (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin') || data.child('userId').val() == auth.uid)",
-      ".write": "auth != null && ((!data.exists() && newData.child('userId').val() == auth.uid) || (data.exists() && data.child('userId').val() == auth.uid && newData.child('userId').val() == auth.uid) || (auth != null && (root.child('users').child(auth.uid).child('role').val() == 'moderator' || root.child('users').child(auth.uid).child('role').val() == 'admin')))",
+      ".read": "auth != null && (auth.token.moderator == true || auth.token.admin == true || data.child('userId').val() == auth.uid)",
+      ".write": "auth != null && ((!data.exists() && newData.child('userId').val() == auth.uid) || (data.exists() && data.child('userId').val() == auth.uid && newData.child('userId').val() == auth.uid) || auth.token.moderator == true || auth.token.admin == true)",
       "$sessionId": {
         ".validate": "newData.hasChildren(['userId']) && newData.child('userId').isString()"
       }

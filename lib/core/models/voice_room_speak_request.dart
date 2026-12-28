@@ -1,8 +1,4 @@
-enum VoiceRoomSpeakRequestStatus {
-  pending,
-  approved,
-  rejected,
-}
+enum VoiceRoomSpeakRequestStatus { pending, approved, rejected }
 
 class VoiceRoomSpeakRequest {
   final String id;
@@ -21,9 +17,7 @@ class VoiceRoomSpeakRequest {
     this.status = VoiceRoomSpeakRequestStatus.pending,
   });
 
-  VoiceRoomSpeakRequest copyWith({
-    VoiceRoomSpeakRequestStatus? status,
-  }) {
+  VoiceRoomSpeakRequest copyWith({VoiceRoomSpeakRequestStatus? status}) {
     return VoiceRoomSpeakRequest(
       id: id,
       roomId: roomId,

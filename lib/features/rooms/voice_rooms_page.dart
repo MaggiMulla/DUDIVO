@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
 import '../../core/models/voice_room.dart';
-import '../../core/models/circle_membership.dart';
+import '../../core/models/voice_room_membership.dart';
 import '../../core/services/voice_room_service.dart';
 import 'voice_room_page.dart';
 
@@ -30,12 +30,12 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
     _refresh();
   }
 
-  Future<void> _createCircle() async {
+  Future<void> _createVoiceRoom() async {
     final titleController = TextEditingController();
     final descriptionController = TextEditingController();
     bool isPrivate = false;
 
-    final result = await showModalBottomSheet<_CircleDraft>(
+    final result = await showModalBottomSheet<_VoiceRoomDraft>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -171,7 +171,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                                 }
 
                                 Navigator.of(context).pop(
-                                  _CircleDraft(
+                                  _VoiceRoomDraft(
                                     title: title,
                                     description: descriptionController.text
                                         .trim(),
@@ -232,7 +232,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _createCircle,
+        onPressed: _createVoiceRoom,
         icon: const Icon(Icons.add_rounded),
         label: const Text(
           'Create V.R',
@@ -371,7 +371,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
               if (rooms.isEmpty)
                 SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _EmptyCircles(onCreate: _createCircle),
+                  child: _EmptyVoiceRooms(onCreate: _createVoiceRoom),
                 )
               else
                 SliverPadding(
@@ -379,7 +379,7 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
                   sliver: SliverList.builder(
                     itemCount: rooms.length,
                     itemBuilder: (context, index) {
-                      return _CircleCard(
+                      return _VoiceRoomCard(
                         room: rooms[index],
                         service: _service,
                         onTap: () => _openRoom(rooms[index]),
@@ -395,24 +395,24 @@ class _VoiceRoomsPageState extends State<VoiceRoomsPage> {
   }
 }
 
-class _CircleDraft {
+class _VoiceRoomDraft {
   final String title;
   final String description;
   final bool isPrivate;
 
-  const _CircleDraft({
+  const _VoiceRoomDraft({
     required this.title,
     required this.description,
     required this.isPrivate,
   });
 }
 
-class _CircleCard extends StatelessWidget {
+class _VoiceRoomCard extends StatelessWidget {
   final VoiceRoom room;
   final VoiceRoomService service;
   final VoidCallback onTap;
 
-  const _CircleCard({
+  const _VoiceRoomCard({
     required this.room,
     required this.service,
     required this.onTap,
@@ -450,10 +450,10 @@ class _CircleCard extends StatelessWidget {
     final relationshipLevel = service.relationshipLevelFor(room.id, userId);
     final relationshipLabel = service.relationshipLabelFor(room.id, userId);
 
-    final gravity = service.circleGravityPrompt(
+    final gravity = service.voiceRoomGravityPrompt(
       roomId: room.id,
       userId: userId,
-      circleName: room.title,
+      voiceRoomName: room.title,
     );
 
     final shouldOfferClaim = service.shouldOfferClaimYourPlace(
@@ -463,9 +463,9 @@ class _CircleCard extends StatelessWidget {
 
     final isMember =
         membership?.isMember == true ||
-        relationshipLevel == CircleMembershipLevel.member;
+        relationshipLevel == VoiceRoomMembershipLevel.member;
 
-    final isTeam = relationshipLevel == CircleMembershipLevel.circleTeam;
+    final isTeam = relationshipLevel == VoiceRoomMembershipLevel.circleTeam;
 
     final visits = membership?.visits ?? 0;
     final connections = service.membershipCount(room.id);
@@ -476,11 +476,11 @@ class _CircleCard extends StatelessWidget {
       orbitText = connections == 1
           ? '1 person has kept this V.R close'
           : '$connections people have kept this V.R close';
-    } else if (relationshipLevel == CircleMembershipLevel.regular) {
+    } else if (relationshipLevel == VoiceRoomMembershipLevel.regular) {
       orbitText = visits > 0
           ? 'You have found your way back $visits times'
           : 'This V.R is becoming familiar';
-    } else if (relationshipLevel == CircleMembershipLevel.familiar) {
+    } else if (relationshipLevel == VoiceRoomMembershipLevel.familiar) {
       orbitText = visits > 1
           ? 'You have returned $visits times'
           : 'You have started a connection here';
@@ -904,10 +904,10 @@ class _Stat extends StatelessWidget {
   }
 }
 
-class _EmptyCircles extends StatelessWidget {
+class _EmptyVoiceRooms extends StatelessWidget {
   final VoidCallback onCreate;
 
-  const _EmptyCircles({required this.onCreate});
+  const _EmptyVoiceRooms({required this.onCreate});
 
   @override
   Widget build(BuildContext context) {

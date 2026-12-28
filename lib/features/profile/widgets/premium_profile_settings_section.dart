@@ -150,7 +150,7 @@ class _PremiumProfileSettingsSectionState
               ),
               value: profile.circlePasswordProtection,
               onChanged: (enabled) {
-                _premium.setCircleProtection(
+                _premium.setVoiceRoomProtection(
                   userId: widget.userId,
                   enabled: enabled,
                 );

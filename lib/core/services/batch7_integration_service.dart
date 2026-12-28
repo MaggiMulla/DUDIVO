@@ -19,7 +19,7 @@ import 'premium_access_service.dart';
 ///
 /// Important safety rule:
 /// Founder identity and Premium entitlement never bypass blocking,
-/// reporting, Circle moderation hierarchy, or other safety restrictions.
+/// reporting, Voice Room moderation hierarchy, or other safety restrictions.
 class Batch7IntegrationService {
   Batch7IntegrationService._();
 
@@ -104,8 +104,8 @@ class Batch7IntegrationService {
     return false;
   }
 
-  /// Batch 7 never grants Circle moderation bypass.
-  bool canBypassCircleModeration(UserProfile profile) {
+  /// Batch 7 never grants Voice Room moderation bypass.
+  bool canBypassVoiceRoomModeration(UserProfile profile) {
     return false;
   }
 

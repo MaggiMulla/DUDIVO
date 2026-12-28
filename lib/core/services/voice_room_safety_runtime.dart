@@ -18,10 +18,10 @@ import 'dart:collection';
 /// - Moderator-safe permission checks.
 /// ===============================================================
 
-enum CircleSessionRestrictionType { none, panel, speaking, removed }
+enum VoiceRoomSessionRestrictionType { none, panel, speaking, removed }
 
-class CircleSessionSafetyState {
-  const CircleSessionSafetyState({
+class VoiceRoomSessionSafetyState {
+  const VoiceRoomSessionSafetyState({
     this.panelRestricted = false,
     this.speakingRestricted = false,
     this.removed = false,
@@ -37,7 +37,7 @@ class CircleSessionSafetyState {
 
   bool get hasRestriction => panelRestricted || speakingRestricted || removed;
 
-  CircleSessionSafetyState copyWith({
+  VoiceRoomSessionSafetyState copyWith({
     bool? panelRestricted,
     bool? speakingRestricted,
     bool? removed,
@@ -45,7 +45,7 @@ class CircleSessionSafetyState {
     bool clearReason = false,
     DateTime? updatedAt,
   }) {
-    return CircleSessionSafetyState(
+    return VoiceRoomSessionSafetyState(
       panelRestricted: panelRestricted ?? this.panelRestricted,
       speakingRestricted: speakingRestricted ?? this.speakingRestricted,
       removed: removed ?? this.removed,
@@ -57,28 +57,27 @@ class CircleSessionSafetyState {
 
 /// In-memory session safety runtime.
 ///
-/// Safety actions are scoped to the current Circle session.
-/// Ending a Circle clears its runtime moderation state.
-class CircleBatch6SafetyRuntime {
-  CircleBatch6SafetyRuntime._();
+/// Safety actions are scoped to the current Voice Room session.
+/// Ending a Voice Room clears its runtime moderation state.
+class VoiceRoomSafetyRuntime {
+  VoiceRoomSafetyRuntime._();
 
-  static final CircleBatch6SafetyRuntime instance =
-      CircleBatch6SafetyRuntime._();
+  static final VoiceRoomSafetyRuntime instance = VoiceRoomSafetyRuntime._();
 
-  final Map<String, Map<String, CircleSessionSafetyState>> _states = {};
+  final Map<String, Map<String, VoiceRoomSessionSafetyState>> _states = {};
 
-  Map<String, CircleSessionSafetyState> _roomStates(String roomId) {
+  Map<String, VoiceRoomSessionSafetyState> _roomStates(String roomId) {
     return _states.putIfAbsent(
       roomId,
-      () => <String, CircleSessionSafetyState>{},
+      () => <String, VoiceRoomSessionSafetyState>{},
     );
   }
 
-  CircleSessionSafetyState stateFor({
+  VoiceRoomSessionSafetyState stateFor({
     required String roomId,
     required String userId,
   }) {
-    return _states[roomId]?[userId] ?? const CircleSessionSafetyState();
+    return _states[roomId]?[userId] ?? const VoiceRoomSessionSafetyState();
   }
 
   bool isRemoved({required String roomId, required String userId}) {
@@ -105,9 +104,9 @@ class CircleBatch6SafetyRuntime {
     return !isPanelRestricted(roomId: roomId, userId: userId);
   }
 
-  /// Marks a user as removed from the current live Circle session.
+  /// Marks a user as removed from the current live Voice Room session.
   ///
-  /// This is session-scoped only. It does not alter permanent Circle
+  /// This is session-scoped only. It does not alter permanent Voice Room
   /// membership, friendship, account state, or persistent governance data.
   void removeFromSession({
     required String roomId,
@@ -139,7 +138,7 @@ class CircleBatch6SafetyRuntime {
     String? reason,
   }) {
     final states = _roomStates(roomId);
-    final current = states[userId] ?? const CircleSessionSafetyState();
+    final current = states[userId] ?? const VoiceRoomSessionSafetyState();
 
     states[userId] = current.copyWith(
       panelRestricted: true,
@@ -176,7 +175,7 @@ class CircleBatch6SafetyRuntime {
     String? reason,
   }) {
     final states = _roomStates(roomId);
-    final current = states[userId] ?? const CircleSessionSafetyState();
+    final current = states[userId] ?? const VoiceRoomSessionSafetyState();
 
     states[userId] = current.copyWith(
       speakingRestricted: true,
@@ -233,12 +232,12 @@ class CircleBatch6SafetyRuntime {
     _states.clear();
   }
 
-  UnmodifiableMapView<String, CircleSessionSafetyState> statesForRoom(
+  UnmodifiableMapView<String, VoiceRoomSessionSafetyState> statesForRoom(
     String roomId,
   ) {
     return UnmodifiableMapView(
-      Map<String, CircleSessionSafetyState>.from(
-        _states[roomId] ?? const <String, CircleSessionSafetyState>{},
+      Map<String, VoiceRoomSessionSafetyState>.from(
+        _states[roomId] ?? const <String, VoiceRoomSessionSafetyState>{},
       ),
     );
   }
@@ -246,7 +245,7 @@ class CircleBatch6SafetyRuntime {
   void _storeOrClear({
     required String roomId,
     required String userId,
-    required CircleSessionSafetyState state,
+    required VoiceRoomSessionSafetyState state,
   }) {
     if (!state.hasRestriction) {
       final states = _states[roomId];

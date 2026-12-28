@@ -9,7 +9,7 @@ import '../rooms/voice_room_page.dart';
 
 /// Unified DUDIVO activity center.
 ///
-/// Pulse combines Circle activity, social activity, achievements,
+/// Pulse combines Voice Room activity, social activity, achievements,
 /// notifications, and important system events into one live feed.
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -78,6 +78,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
           builder: (_) => VoiceRoomPage(
             title: item.data['roomTitle']?.toString().trim().isNotEmpty == true
                 ? item.data['roomTitle'].toString()
+                : item.data['circleTitle']?.toString().trim().isNotEmpty == true
+                ? item.data['circleTitle'].toString()
                 : 'V.R',
             roomId: roomId,
           ),

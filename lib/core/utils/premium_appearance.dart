@@ -6,9 +6,7 @@ import '../services/premium_state_service.dart';
 class PremiumAppearance {
   PremiumAppearance._();
 
-  static BorderRadius avatarBorderRadius(
-    PremiumAvatarShape shape,
-  ) {
+  static BorderRadius avatarBorderRadius(PremiumAvatarShape shape) {
     switch (shape) {
       case PremiumAvatarShape.circle:
         return BorderRadius.circular(999);

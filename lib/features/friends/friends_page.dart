@@ -14,7 +14,37 @@ class FriendsPage extends StatefulWidget {
 }
 
 class _FriendsPageState extends State<FriendsPage> {
+  bool _loading = true;
+  bool _busy = false;
+
   String get currentUserId => AppRepository.currentUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<void> _refresh() async {
+    try {
+      await EchoRequestService.refreshCurrentUser();
+    } catch (error) {
+      _message('Could not refresh Echoes: $error');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
+    }
+  }
 
   String _displayName(String userId) {
     for (final person in AppRepository.instance.discoverUsers) {
@@ -22,31 +52,70 @@ class _FriendsPageState extends State<FriendsPage> {
         return person.name.isEmpty ? userId : person.name;
       }
     }
-
     return userId;
   }
 
   String _username(String userId) {
     for (final person in AppRepository.instance.discoverUsers) {
-      if (person.id == userId) {
-        return person.username;
-      }
+      if (person.id == userId) return person.username;
     }
-
     return '';
   }
 
-  void _accept(EchoRequest request) {
-    final accepted = EchoRequestService.accept(request.id);
+  Future<void> _accept(EchoRequest request) async {
+    if (_busy) return;
+    setState(() => _busy = true);
 
-    if (accepted) {
-      setState(() {});
+    try {
+      final accepted = await EchoRequestService.accept(request.id);
+      if (accepted) {
+        _message('Echo request accepted.');
+      }
+    } catch (error) {
+      _message('Could not accept request: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _decline(EchoRequest request) {
-    EchoRequestService.decline(request.id);
-    setState(() {});
+  Future<void> _decline(EchoRequest request) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+
+    try {
+      await EchoRequestService.decline(request.id);
+    } catch (error) {
+      _message('Could not dismiss request: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel(EchoRequest request) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+
+    try {
+      await EchoRequestService.cancel(request.id);
+    } catch (error) {
+      _message('Could not cancel request: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _remove(String userId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+
+    try {
+      await EchoService.remove(currentUserId, userId);
+      _message('Echo connection removed.');
+    } catch (error) {
+      _message('Could not remove Echo: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _openProfile(String userId) async {
@@ -66,141 +135,146 @@ class _FriendsPageState extends State<FriendsPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (incoming.isNotEmpty) ...[
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (_loading &&
+                incoming.isEmpty &&
+                outgoing.isEmpty &&
+                echoIds.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(28),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+
+            if (incoming.isNotEmpty) ...[
+              const Text(
+                'Fav Of requests',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              ...incoming.map(
+                (request) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.graphic_eq_rounded),
+                    ),
+                    title: Text(
+                      _displayName(request.senderId),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      _username(request.senderId).isEmpty
+                          ? 'Sent you a Fav Of Request'
+                          : '@${_username(request.senderId)}',
+                    ),
+                    onTap: () => _openProfile(request.senderId),
+                    trailing: Wrap(
+                      children: [
+                        IconButton(
+                          tooltip: 'Accept Fav Of',
+                          onPressed: _busy ? null : () => _accept(request),
+                          icon: const Icon(Icons.check_rounded),
+                        ),
+                        IconButton(
+                          tooltip: 'Dismiss',
+                          onPressed: _busy ? null : () => _decline(request),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            if (outgoing.isNotEmpty) ...[
+              const Text(
+                'Sent requests',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              ...outgoing.map(
+                (request) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.hourglass_top_rounded),
+                    ),
+                    title: Text(
+                      _displayName(request.receiverId),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: const Text('Fav Of Request pending'),
+                    onTap: () => _openProfile(request.receiverId),
+                    trailing: TextButton(
+                      onPressed: _busy ? null : () => _cancel(request),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
             const Text(
-              'Fav Of requests',
+              'Your Fav Of',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
 
-            ...incoming.map(
-              (request) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.graphic_eq_rounded),
-                  ),
-                  title: Text(
-                    _displayName(request.senderId),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    _username(request.senderId).isEmpty
-                        ? 'Sent you a Fav Of Request'
-                        : '@${_username(request.senderId)}',
-                  ),
-                  onTap: () => _openProfile(request.senderId),
-                  trailing: Wrap(
+            if (echoIds.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Column(
                     children: [
-                      IconButton(
-                        tooltip: 'Accept Fav Of',
-                        onPressed: () => _accept(request),
-                        icon: const Icon(Icons.check_rounded),
+                      Icon(Icons.graphic_eq_rounded, size: 46),
+                      SizedBox(height: 12),
+                      Text(
+                        'No Fav Of yet',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      IconButton(
-                        tooltip: 'Dismiss',
-                        onPressed: () => _decline(request),
-                        icon: const Icon(Icons.close_rounded),
+                      SizedBox(height: 6),
+                      Text(
+                        'Connect with people and build your Fav Of list.',
+                        textAlign: TextAlign.center,
                       ),
                     ],
                   ),
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-          ],
-
-          if (outgoing.isNotEmpty) ...[
-            const Text(
-              'Sent requests',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-
-            ...outgoing.map(
-              (request) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.hourglass_top_rounded),
-                  ),
-                  title: Text(
-                    _displayName(request.receiverId),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: const Text('Fav Of Request pending'),
-                  onTap: () => _openProfile(request.receiverId),
-                  trailing: TextButton(
-                    onPressed: () {
-                      EchoRequestService.cancel(request.id);
-                      setState(() {});
-                    },
-                    child: const Text('Cancel'),
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-          ],
-
-          const Text(
-            'Your Fav Of',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-
-          const SizedBox(height: 10),
-
-          if (echoIds.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: Column(
-                  children: [
-                    Icon(Icons.graphic_eq_rounded, size: 46),
-                    SizedBox(height: 12),
-                    Text(
-                      'No Fav Of yet',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+              )
+            else
+              ...echoIds.map(
+                (userId) => Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.graphic_eq_rounded),
                     ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Connect with people and build your Fav Of list.',
-                      textAlign: TextAlign.center,
+                    title: Text(
+                      _displayName(userId),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  ],
+                    subtitle: _username(userId).isEmpty
+                        ? const Text('Fav Of connected')
+                        : Text('@${_username(userId)}'),
+                    trailing: IconButton(
+                      tooltip: 'Remove Fav Of',
+                      icon: const Icon(Icons.more_horiz_rounded),
+                      onPressed: _busy ? null : () => _showEchoOptions(userId),
+                    ),
+                    onTap: () => _openProfile(userId),
+                  ),
                 ),
               ),
-            )
-          else
-            ...echoIds.map(
-              (userId) => Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.graphic_eq_rounded),
-                  ),
-                  title: Text(
-                    _displayName(userId),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: _username(userId).isEmpty
-                      ? const Text('Fav Of connected')
-                      : Text('@${_username(userId)}'),
-                  trailing: IconButton(
-                    tooltip: 'Remove Fav Of',
-                    icon: const Icon(Icons.more_horiz_rounded),
-                    onPressed: () => _showEchoOptions(userId),
-                  ),
-                  onTap: () => _openProfile(userId),
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -230,10 +304,7 @@ class _FriendsPageState extends State<FriendsPage> {
                   title: Text('Remove $name'),
                   onTap: () {
                     Navigator.pop(sheetContext);
-
-                    EchoService.remove(currentUserId, userId);
-
-                    setState(() {});
+                    _remove(userId);
                   },
                 ),
               ],

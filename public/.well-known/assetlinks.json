@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.dudivo.app",
+      "sha256_cert_fingerprints": [
+        "77:13:40:B2:02:43:82:82:20:B6:11:A5:6F:0A:A5:56:42:19:7E:DB:A8:34:43:0F:14:7B:47:D7:A7:FC:C0:34"
+      ]
+    }
+  }
+]

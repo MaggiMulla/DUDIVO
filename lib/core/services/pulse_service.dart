@@ -209,7 +209,7 @@ class PulseService {
 
   /// Adds a Pulse item to a specific user's feed.
   ///
-  /// This is used for recipient-targeted events such as Circle activity,
+  /// This is used for recipient-targeted events such as Voice Room activity,
   /// friend activity, achievements, and future social notifications.
   Future<void> addForUser({
     required String userId,

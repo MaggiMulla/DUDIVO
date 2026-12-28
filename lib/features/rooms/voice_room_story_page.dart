@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
-import '../../core/models/circle_membership.dart';
-import '../../core/services/circle_governance_service.dart';
+import '../../core/models/voice_room_membership.dart';
+import '../../core/services/voice_room_governance_service.dart';
 
-class CircleStoryPage extends StatefulWidget {
+class VoiceRoomStoryPage extends StatefulWidget {
   final String roomId;
   final String roomName;
 
   final String userId;
   final String userName;
 
-  final CircleMembership? membership;
+  final VoiceRoomMembership? membership;
 
   final bool isOwnStory;
 
-  const CircleStoryPage({
+  const VoiceRoomStoryPage({
     super.key,
     required this.roomId,
     required this.roomName,
@@ -25,11 +25,11 @@ class CircleStoryPage extends StatefulWidget {
   });
 
   @override
-  State<CircleStoryPage> createState() => _CircleStoryPageState();
+  State<VoiceRoomStoryPage> createState() => _VoiceRoomStoryPageState();
 }
 
-class _CircleStoryPageState extends State<CircleStoryPage> {
-  final governance = CircleGovernanceService.instance;
+class _VoiceRoomStoryPageState extends State<VoiceRoomStoryPage> {
+  final governance = VoiceRoomGovernanceService.instance;
 
   String _date(DateTime value) {
     final dd = value.day.toString().padLeft(2, '0');
@@ -54,7 +54,8 @@ class _CircleStoryPageState extends State<CircleStoryPage> {
     final contributionVisible =
         widget.isOwnStory || privacy.showContributionMilestones;
 
-    final milestones = membership?.story ?? const <CircleStoryMilestone>[];
+    final milestones =
+        membership?.story ?? const <VoiceRoomMembershipMilestone>[];
 
     return Scaffold(
       appBar: AppBar(title: const Text('V.R STORY')),
@@ -158,7 +159,7 @@ class _CircleStoryPageState extends State<CircleStoryPage> {
   }
 
   Widget _milestoneList(
-    List<CircleStoryMilestone> items, {
+    List<VoiceRoomMembershipMilestone> items, {
     required String empty,
   }) {
     if (items.isEmpty) {

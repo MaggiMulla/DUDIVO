@@ -6,8 +6,8 @@ class AppConstants {
   static const boxName = 'dudivo_data';
 }
 
-const String circleOwnerLabel = 'Owner';
-const String circleAdminLabel = 'Admin';
-const String circleCallModLabel = 'Call Mod';
-const String circleSpeakerLabel = 'Speaker';
-const String circleListenerLabel = 'Listener';
+const String voiceRoomOwnerLabel = 'Owner';
+const String voiceRoomAdminLabel = 'Admin';
+const String voiceRoomCallModLabel = 'Call Mod';
+const String voiceRoomSpeakerLabel = 'Speaker';
+const String voiceRoomListenerLabel = 'Listener';

@@ -4,20 +4,18 @@ import 'package:firebase_database/firebase_database.dart';
 
 import '../models/voice_room.dart';
 import '../models/voice_room_speak_request.dart';
-import '../models/circle_membership.dart';
+import '../models/voice_room_membership.dart';
 
-/// Firebase-backed persistence layer for DUDIVO Circles.
+/// Firebase-backed persistence layer for DUDIVO Voice Rooms.
 ///
 /// This service intentionally exposes a small, stable API consumed by
-/// [VoiceRoomService]. All Circle state is stored under:
+/// [VoiceRoomService]. All Voice Room state is stored under:
 ///
 /// voiceRooms/{roomId}
 /// voiceRooms/{roomId}/participants/{userId}
 /// voiceRooms/{roomId}/messages/{messageId}
 /// voiceRooms/{roomId}/requests/{requestId}
 class FirebaseVoiceRoomService {
-  StreamSubscription<dynamic>? _liveRoomsSubscription;
-
   FirebaseVoiceRoomService._();
 
   static final FirebaseVoiceRoomService instance = FirebaseVoiceRoomService._();
@@ -26,19 +24,11 @@ class FirebaseVoiceRoomService {
 
   DatabaseReference get _roomsRef => _database.ref('voiceRooms');
 
-  Future<void> start() async {
-    await _liveRoomsSubscription?.cancel();
+  // Lifecycle methods retained for compatibility.
+  // VoiceRoomService owns the actual global room subscription.
+  Future<void> start() async {}
 
-    _liveRoomsSubscription = liveRoomsStream().listen(
-      (_) {},
-      onError: (_, _) {},
-    );
-  }
-
-  Future<void> dispose() async {
-    await _liveRoomsSubscription?.cancel();
-    _liveRoomsSubscription = null;
-  }
+  Future<void> dispose() async {}
 
   Stream<List<VoiceRoom>> liveRoomsStream() {
     return _roomsRef.onValue.map((event) {
@@ -76,26 +66,93 @@ class FirebaseVoiceRoomService {
     List<VoiceRoomParticipant>? initialParticipants,
   ]) async {
     final roomRef = _roomsRef.child(room.id);
-
-    await roomRef.set(_roomToMap(room));
-
+    final data = _roomToMap(room);
     final participants = initialParticipants ?? <VoiceRoomParticipant>[];
 
     if (participants.isNotEmpty) {
-      final updates = <String, dynamic>{};
+      data['participants'] = {
+        for (final participant in participants)
+          participant.userId: _participantToMap(participant),
+      };
+    }
 
-      for (final participant in participants) {
-        updates['participants/${participant.userId}'] = _participantToMap(
-          participant,
-        );
+    final result = await roomRef.runTransaction((currentData) {
+      if (currentData != null) {
+        // A previous attempt may have committed while its confirmation
+        // was lost. Treat the same creation as an idempotent retry.
+        if (currentData is Map &&
+            currentData['id']?.toString() == room.id &&
+            currentData['hostId']?.toString() == room.hostId &&
+            currentData['createdAt'] == room.createdAt.millisecondsSinceEpoch) {
+          return Transaction.success(currentData);
+        }
+
+        // Never overwrite a different room occupying this ID.
+        return Transaction.abort();
       }
 
-      await roomRef.update(updates);
+      return Transaction.success(data);
+    });
+
+    if (!result.committed) {
+      throw StateError('Voice Room ID already exists: ${room.id}');
     }
   }
 
   Future<void> updateRoom(VoiceRoom room) async {
     await _roomsRef.child(room.id).update(_roomToMap(room));
+  }
+
+  Future<void> updateRoomCounts({
+    required String roomId,
+    required List<String> speakerIds,
+    required List<String> listenerIds,
+    required List<String> coHostIds,
+    required List<String> coOwnerIds,
+    required List<String> callModIds,
+  }) async {
+    await _roomsRef.child(roomId).update({
+      'speakerIds': speakerIds,
+      'listenerIds': listenerIds,
+      'coHostIds': coHostIds,
+      'coOwnerIds': coOwnerIds,
+      'callModIds': callModIds,
+    });
+  }
+
+  Future<void> updateRoomSlowChat({
+    required String roomId,
+    required bool enabled,
+  }) async {
+    await _roomsRef.child(roomId).update({'slowChatEnabled': enabled});
+  }
+
+  Future<void> updateRoomDetails({
+    required String roomId,
+    String? title,
+    String? description,
+    bool? isPrivate,
+  }) async {
+    final updates = <String, dynamic>{};
+
+    if (title != null) updates['title'] = title;
+    if (description != null) updates['description'] = description;
+    if (isPrivate != null) updates['isPrivate'] = isPrivate;
+
+    if (updates.isNotEmpty) {
+      await _roomsRef.child(roomId).update(updates);
+    }
+  }
+
+  Future<void> updateRoomHost({
+    required String roomId,
+    required String hostId,
+    required String hostName,
+  }) async {
+    await _roomsRef.child(roomId).update({
+      'hostId': hostId,
+      'hostName': hostName,
+    });
   }
 
   Future<void> upsertParticipant(
@@ -109,13 +166,12 @@ class FirebaseVoiceRoomService {
         .set(_participantToMap(participant));
   }
 
-
   // ================================================================
   // Phase 5 — Batch 7B
   // Moderation-safe participant enforcement
   // ================================================================
 
-  /// Removes a participant from Firebase when permanent Circle moderation
+  /// Removes a participant from Firebase when permanent Voice Room moderation
   /// requires immediate session enforcement.
   Future<void> enforceParticipantRemoval({
     required String roomId,
@@ -123,7 +179,6 @@ class FirebaseVoiceRoomService {
   }) async {
     await removeParticipant(roomId, userId);
   }
-
 
   Future<void> removeParticipant(String roomId, String userId) async {
     await _roomsRef.child(roomId).child('participants').child(userId).remove();
@@ -252,12 +307,9 @@ class FirebaseVoiceRoomService {
   //
   // These methods intentionally provide the API consumed by
   // VoiceRoomService. The aliases keep Firebase implementation details
-  // isolated from the rest of the DUDIVO Circle system.
+  // isolated from the rest of the DUDIVO Voice Room system.
 
-  Future<void> stop() async {
-    await _liveRoomsSubscription?.cancel();
-    _liveRoomsSubscription = null;
-  }
+  Future<void> stop() async {}
 
   Stream<List<VoiceRoom>> watchLiveRooms() => liveRoomsStream();
 
@@ -274,15 +326,15 @@ class FirebaseVoiceRoomService {
     return _roomsRef.child(roomId).onValue.map((event) {
       final raw = event.snapshot.value;
 
-      if (raw is! Map) {
+      if (raw == null) {
         return null;
       }
 
-      try {
-        return _roomFromMap(roomId, Map<String, dynamic>.from(raw));
-      } catch (_) {
-        return null;
+      if (raw is! Map) {
+        throw const FormatException('Invalid Voice Room snapshot.');
       }
+
+      return _roomFromMap(roomId, Map<String, dynamic>.from(raw));
     });
   }
 
@@ -320,23 +372,25 @@ class FirebaseVoiceRoomService {
     required String roomId,
     required String userId,
     required VoiceRoomRole role,
+    bool? muted,
+    bool handRaised = false,
   }) async {
-    final participant = await _fetchParticipant(roomId, userId);
+    final updates = <String, dynamic>{
+      'role': role.name,
+      'handRaised': handRaised,
+    };
 
-    if (participant == null) {
-      return;
+    if (muted != null) {
+      updates['muted'] = muted;
+    } else if (role == VoiceRoomRole.listener) {
+      updates['muted'] = true;
     }
 
-    await updateParticipant(
-      roomId: roomId,
-      participant: participant.copyWith(
-        role: role,
-        handRaised: role == VoiceRoomRole.listener
-            ? participant.handRaised
-            : false,
-        muted: role == VoiceRoomRole.listener ? true : participant.muted,
-      ),
-    );
+    await _roomsRef
+        .child(roomId)
+        .child('participants')
+        .child(userId)
+        .update(updates);
   }
 
   Future<void> setMuted({
@@ -344,16 +398,12 @@ class FirebaseVoiceRoomService {
     required String userId,
     required bool muted,
   }) async {
-    final participant = await _fetchParticipant(roomId, userId);
-
-    if (participant == null) {
-      return;
-    }
-
-    await updateParticipant(
-      roomId: roomId,
-      participant: participant.copyWith(muted: muted),
-    );
+    await _roomsRef
+        .child(roomId)
+        .child('participants')
+        .child(userId)
+        .child('muted')
+        .set(muted);
   }
 
   Future<void> setHandRaised({
@@ -361,39 +411,12 @@ class FirebaseVoiceRoomService {
     required String userId,
     required bool handRaised,
   }) async {
-    final participant = await _fetchParticipant(roomId, userId);
-
-    if (participant == null) {
-      return;
-    }
-
-    await updateParticipant(
-      roomId: roomId,
-      participant: participant.copyWith(handRaised: handRaised),
-    );
-  }
-
-  Future<VoiceRoomParticipant?> _fetchParticipant(
-    String roomId,
-    String userId,
-  ) async {
-    final snapshot = await _roomsRef
+    await _roomsRef
         .child(roomId)
         .child('participants')
         .child(userId)
-        .get();
-
-    final raw = snapshot.value;
-
-    if (raw is! Map) {
-      return null;
-    }
-
-    try {
-      return _participantFromMap(userId, Map<String, dynamic>.from(raw));
-    } catch (_) {
-      return null;
-    }
+        .child('handRaised')
+        .set(handRaised);
   }
 
   Future<void> createSpeakRequest(VoiceRoomSpeakRequest request) =>
@@ -415,44 +438,36 @@ class FirebaseVoiceRoomService {
     required String userId,
     required String emoji,
   }) async {
-    final messageRef = _roomsRef
+    final reactionsRef = _roomsRef
         .child(roomId)
         .child('messages')
-        .child(messageId);
+        .child(messageId)
+        .child('reactions');
 
-    final snapshot = await messageRef.get();
+    await reactionsRef.runTransaction((currentData) {
+      final reactions = currentData is Map
+          ? Map<String, dynamic>.from(currentData)
+          : <String, dynamic>{};
 
-    if (snapshot.value is! Map) {
-      return;
-    }
+      final rawUsers = reactions[emoji];
+      final users = rawUsers is List
+          ? rawUsers.whereType<String>().toList()
+          : <String>[];
 
-    final message = _messageFromMap(
-      messageId,
-      roomId,
-      Map<String, dynamic>.from(snapshot.value as Map),
-    );
+      if (users.contains(userId)) {
+        users.removeWhere((id) => id == userId);
+      } else {
+        users.add(userId);
+      }
 
-    final reactions = <String, List<String>>{};
+      if (users.isEmpty) {
+        reactions.remove(emoji);
+      } else {
+        reactions[emoji] = users;
+      }
 
-    for (final entry in message.reactions.entries) {
-      reactions[entry.key] = List<String>.from(entry.value);
-    }
-
-    final users = List<String>.from(reactions[emoji] ?? const []);
-
-    if (users.contains(userId)) {
-      users.remove(userId);
-    } else {
-      users.add(userId);
-    }
-
-    if (users.isEmpty) {
-      reactions.remove(emoji);
-    } else {
-      reactions[emoji] = users;
-    }
-
-    await updateMessage(message.copyWith(reactions: reactions));
+      return Transaction.success(reactions.isEmpty ? null : reactions);
+    });
   }
 
   Future<void> closeRoom(String roomId) => endRoom(roomId);
@@ -461,15 +476,15 @@ class FirebaseVoiceRoomService {
   // CIRCLE MEMBERSHIP API
   // ================================================================
 
-  Stream<List<CircleMembership>> membershipsStream(String roomId) {
+  Stream<List<VoiceRoomMembership>> membershipsStream(String roomId) {
     return _roomsRef.child(roomId).child('members').onValue.map((event) {
       final raw = event.snapshot.value;
 
       if (raw is! Map) {
-        return <CircleMembership>[];
+        return <VoiceRoomMembership>[];
       }
 
-      final memberships = <CircleMembership>[];
+      final memberships = <VoiceRoomMembership>[];
 
       for (final entry in raw.entries) {
         if (entry.value is Map) {
@@ -493,10 +508,10 @@ class FirebaseVoiceRoomService {
     });
   }
 
-  Stream<List<CircleMembership>> watchMemberships(String roomId) =>
+  Stream<List<VoiceRoomMembership>> watchMemberships(String roomId) =>
       membershipsStream(roomId);
 
-  Stream<CircleMembership?> watchMembership(String roomId, String userId) {
+  Stream<VoiceRoomMembership?> watchMembership(String roomId, String userId) {
     return _roomsRef.child(roomId).child('members').child(userId).onValue.map((
       event,
     ) {
@@ -518,7 +533,7 @@ class FirebaseVoiceRoomService {
     });
   }
 
-  Future<CircleMembership?> fetchMembership(
+  Future<VoiceRoomMembership?> fetchMembership(
     String roomId,
     String userId,
   ) async {
@@ -541,7 +556,7 @@ class FirebaseVoiceRoomService {
     }
   }
 
-  Future<void> upsertMembership(CircleMembership membership) async {
+  Future<void> upsertMembership(VoiceRoomMembership membership) async {
     await _roomsRef
         .child(membership.roomId)
         .child('members')
@@ -549,7 +564,7 @@ class FirebaseVoiceRoomService {
         .set(_membershipToMap(membership));
   }
 
-  Future<void> updateMembership(CircleMembership membership) async {
+  Future<void> updateMembership(VoiceRoomMembership membership) async {
     await _roomsRef
         .child(membership.roomId)
         .child('members')
@@ -564,7 +579,7 @@ class FirebaseVoiceRoomService {
     await _roomsRef.child(roomId).child('members').child(userId).remove();
   }
 
-  // Legacy aliases used by earlier Circle code.
+  // Legacy aliases used by earlier Voice Room code.
   Stream<List<VoiceRoom>> get liveRooms => liveRoomsStream();
 
   Stream<List<VoiceRoomParticipant>> participants(String roomId) =>
@@ -576,7 +591,7 @@ class FirebaseVoiceRoomService {
   Stream<List<VoiceRoomSpeakRequest>> speakRequests(String roomId) =>
       requestsStream(roomId);
 
-  Map<String, dynamic> _membershipToMap(CircleMembership membership) {
+  Map<String, dynamic> _membershipToMap(VoiceRoomMembership membership) {
     return {
       'roomId': membership.roomId,
       'userId': membership.userId,
@@ -585,34 +600,57 @@ class FirebaseVoiceRoomService {
       'explicitlyBelongs': membership.isMember,
       'connectedAt': membership.connectedAt.millisecondsSinceEpoch,
       'lastActiveAt': membership.lastActiveAt.millisecondsSinceEpoch,
+      'visits': membership.visits,
       'sessionsJoined': membership.sessionsJoined,
       'messagesSent': membership.messagesSent,
       'speakingSessions': membership.speakingSessions,
+      'claimedAt': membership.claimedAt?.millisecondsSinceEpoch,
+      'showClaimedDate': membership.showClaimedDate,
+      'story': membership.story.map((item) => item.toMap()).toList(),
     };
   }
 
-  CircleMembership _membershipFromMap(
+  VoiceRoomMembership _membershipFromMap(
     String roomId,
     String userId,
     Map<String, dynamic> data,
   ) {
-    return CircleMembership(
+    final story = <VoiceRoomMembershipMilestone>[];
+    final rawStory = data['story'];
+
+    if (rawStory is List) {
+      for (final item in rawStory) {
+        if (item is Map) {
+          story.add(
+            VoiceRoomMembershipMilestone.fromMap(
+              Map<String, dynamic>.from(item),
+            ),
+          );
+        }
+      }
+    }
+
+    return VoiceRoomMembership(
       roomId: data['roomId']?.toString() ?? roomId,
       userId: data['userId']?.toString() ?? userId,
       userName: data['userName']?.toString() ?? 'DUDIE',
       level: _membershipLevel(data['level']),
       connectedAt: _date(data['connectedAt']),
       lastActiveAt: _date(data['lastActiveAt']),
+      visits: _intValue(data['visits']),
       sessionsJoined: _intValue(data['sessionsJoined']),
       messagesSent: _intValue(data['messagesSent']),
       speakingSessions: _intValue(data['speakingSessions']),
+      claimedAt: data['claimedAt'] == null ? null : _date(data['claimedAt']),
+      showClaimedDate: data['showClaimedDate'] != false,
+      story: story,
     );
   }
 
-  CircleMembershipLevel _membershipLevel(dynamic value) {
+  VoiceRoomMembershipLevel _membershipLevel(dynamic value) {
     final name = value?.toString();
 
-    for (final level in CircleMembershipLevel.values) {
+    for (final level in VoiceRoomMembershipLevel.values) {
       if (level.name == name) {
         return level;
       }
@@ -620,14 +658,14 @@ class FirebaseVoiceRoomService {
 
     // Legacy compatibility.
     if (name == 'core') {
-      return CircleMembershipLevel.regular;
+      return VoiceRoomMembershipLevel.regular;
     }
 
     if (name == 'member') {
-      return CircleMembershipLevel.member;
+      return VoiceRoomMembershipLevel.member;
     }
 
-    return CircleMembershipLevel.familiar;
+    return VoiceRoomMembershipLevel.familiar;
   }
 
   int _intValue(dynamic value) {

@@ -13,7 +13,7 @@ class PulseItem {
   final String? actorId;
   final String? actorName;
 
-  /// Optional Circle / room connection.
+  /// Optional Voice Room / room connection.
   final String? roomId;
 
   /// Optional deep-link target.

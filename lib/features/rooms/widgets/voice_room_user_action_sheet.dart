@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/models/circle_governance.dart';
-import '../../../core/services/circle_governance_service.dart';
+import '../../../core/models/voice_room_governance.dart';
+import '../../../core/services/voice_room_governance_service.dart';
 import '../../../core/services/safety_service.dart';
 
-class CircleUserActionSheet extends StatelessWidget {
+class VoiceRoomUserActionSheet extends StatelessWidget {
   final String roomId;
   final String roomName;
 
@@ -18,7 +18,7 @@ class CircleUserActionSheet extends StatelessWidget {
 
   final VoidCallback? onMoveToListeners;
 
-  const CircleUserActionSheet({
+  const VoiceRoomUserActionSheet({
     super.key,
     required this.roomId,
     required this.roomName,
@@ -32,7 +32,7 @@ class CircleUserActionSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final governance = CircleGovernanceService.instance;
+    final governance = VoiceRoomGovernanceService.instance;
     final safety = SafetyService.instance;
 
     final authority = governance.authority(roomId: roomId, userId: actorId);
@@ -159,18 +159,27 @@ class CircleUserActionSheet extends StatelessWidget {
             ),
           ],
 
-          if (authority == CircleAuthority.owner ||
-              authority == CircleAuthority.admin)
+          if (authority == VoiceRoomAuthority.owner ||
+              authority == VoiceRoomAuthority.admin)
             ListTile(
               leading: const Icon(Icons.shield_outlined),
               title: const Text('Assign Call Mod'),
               onTap: () {
-                governance.assignCallMod(
+                final assigned = governance.assignCallMod(
                   roomId: roomId,
                   actorId: actorId,
                   targetUserId: targetUserId,
                 );
                 Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      assigned
+                          ? 'Call Mod assigned.'
+                          : 'Unable to assign Call Mod.',
+                    ),
+                  ),
+                );
               },
             ),
 
@@ -246,7 +255,7 @@ class CircleUserActionSheet extends StatelessWidget {
                         });
 
                         try {
-                          await safety.reportCircleUser(
+                          await safety.reportVoiceRoomUser(
                             userId: actorId,
                             reportedUserId: targetUserId,
                             reason: selectedReason,

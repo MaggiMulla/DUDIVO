@@ -1,26 +1,26 @@
-import 'circle_moderation.dart';
+import 'voice_room_moderation.dart';
 
-enum CircleStoryPrivacyGroup { relationship, contribution }
+enum VoiceRoomGovernancePrivacyGroup { relationship, contribution }
 
-enum CircleAuthority { normal, callMod, admin, owner }
+enum VoiceRoomAuthority { normal, callMod, admin, owner }
 
-class CircleModerationRecord {
+class VoiceRoomGovernanceRecord {
   final String id;
   final String roomId;
   final String userId;
   final String userName;
 
-  final CircleModerationActionType action;
+  final VoiceRoomModerationActionType action;
   final String reason;
 
   final String performedById;
   final String performedByName;
-  final CircleAuthority performedByAuthority;
+  final VoiceRoomAuthority performedByAuthority;
 
   final DateTime createdAt;
   final List<String> relevantMessageIds;
 
-  const CircleModerationRecord({
+  const VoiceRoomGovernanceRecord({
     required this.id,
     required this.roomId,
     required this.userId,
@@ -37,11 +37,11 @@ class CircleModerationRecord {
   bool get isExpired => DateTime.now().difference(createdAt).inDays >= 30;
 }
 
-class CircleModerationProfile {
+class VoiceRoomModerationProfile {
   final String roomId;
   final String userId;
 
-  final CircleModerationStatus status;
+  final VoiceRoomModerationStatus status;
 
   final DateTime? revokedAt;
   final DateTime? bannedAt;
@@ -50,10 +50,10 @@ class CircleModerationProfile {
   final String? moderatedById;
   final String? moderatedByName;
 
-  const CircleModerationProfile({
+  const VoiceRoomModerationProfile({
     required this.roomId,
     required this.userId,
-    this.status = CircleModerationStatus.normal,
+    this.status = VoiceRoomModerationStatus.normal,
     this.revokedAt,
     this.bannedAt,
     this.reason,
@@ -61,12 +61,12 @@ class CircleModerationProfile {
     this.moderatedByName,
   });
 
-  bool get isNormal => status == CircleModerationStatus.normal;
-  bool get isRevoked => status == CircleModerationStatus.revoked;
-  bool get isBanned => status == CircleModerationStatus.banned;
+  bool get isNormal => status == VoiceRoomModerationStatus.normal;
+  bool get isRevoked => status == VoiceRoomModerationStatus.revoked;
+  bool get isBanned => status == VoiceRoomModerationStatus.banned;
 
-  CircleModerationProfile copyWith({
-    CircleModerationStatus? status,
+  VoiceRoomModerationProfile copyWith({
+    VoiceRoomModerationStatus? status,
     DateTime? revokedAt,
     DateTime? bannedAt,
     String? reason,
@@ -77,7 +77,7 @@ class CircleModerationProfile {
     bool clearReason = false,
     bool clearModerator = false,
   }) {
-    return CircleModerationProfile(
+    return VoiceRoomModerationProfile(
       roomId: roomId,
       userId: userId,
       status: status ?? this.status,
@@ -94,7 +94,7 @@ class CircleModerationProfile {
   }
 }
 
-class CircleBanAppeal {
+class VoiceRoomBanAppeal {
   final String id;
   final String roomId;
   final String roomName;
@@ -107,14 +107,14 @@ class CircleBanAppeal {
 
   final DateTime submittedAt;
 
-  final CircleAppealStatus status;
+  final VoiceRoomAppealStatus status;
 
   final DateTime? reviewedAt;
   final String? reviewedById;
   final String? reviewedByName;
   final String? reviewNote;
 
-  const CircleBanAppeal({
+  const VoiceRoomBanAppeal({
     required this.id,
     required this.roomId,
     required this.roomName,
@@ -123,21 +123,21 @@ class CircleBanAppeal {
     required this.banRecordId,
     required this.explanation,
     required this.submittedAt,
-    this.status = CircleAppealStatus.pending,
+    this.status = VoiceRoomAppealStatus.pending,
     this.reviewedAt,
     this.reviewedById,
     this.reviewedByName,
     this.reviewNote,
   });
 
-  CircleBanAppeal copyWith({
-    CircleAppealStatus? status,
+  VoiceRoomBanAppeal copyWith({
+    VoiceRoomAppealStatus? status,
     DateTime? reviewedAt,
     String? reviewedById,
     String? reviewedByName,
     String? reviewNote,
   }) {
-    return CircleBanAppeal(
+    return VoiceRoomBanAppeal(
       id: id,
       roomId: roomId,
       roomName: roomName,
@@ -155,29 +155,29 @@ class CircleBanAppeal {
   }
 }
 
-class CircleStoryPrivacy {
+class VoiceRoomStoryPrivacy {
   final bool showRelationshipMilestones;
   final bool showContributionMilestones;
 
-  const CircleStoryPrivacy({
+  const VoiceRoomStoryPrivacy({
     this.showRelationshipMilestones = true,
     this.showContributionMilestones = true,
   });
 
-  bool visible(CircleStoryPrivacyGroup group) {
+  bool visible(VoiceRoomGovernancePrivacyGroup group) {
     switch (group) {
-      case CircleStoryPrivacyGroup.relationship:
+      case VoiceRoomGovernancePrivacyGroup.relationship:
         return showRelationshipMilestones;
-      case CircleStoryPrivacyGroup.contribution:
+      case VoiceRoomGovernancePrivacyGroup.contribution:
         return showContributionMilestones;
     }
   }
 
-  CircleStoryPrivacy copyWith({
+  VoiceRoomStoryPrivacy copyWith({
     bool? showRelationshipMilestones,
     bool? showContributionMilestones,
   }) {
-    return CircleStoryPrivacy(
+    return VoiceRoomStoryPrivacy(
       showRelationshipMilestones:
           showRelationshipMilestones ?? this.showRelationshipMilestones,
       showContributionMilestones:
@@ -186,16 +186,16 @@ class CircleStoryPrivacy {
   }
 }
 
-class CircleSessionRole {
+class VoiceRoomSessionRole {
   final String roomId;
   final String userId;
-  final CircleAuthority authority;
+  final VoiceRoomAuthority authority;
 
-  const CircleSessionRole({
+  const VoiceRoomSessionRole({
     required this.roomId,
     required this.userId,
     required this.authority,
   });
 
-  bool get isCallMod => authority == CircleAuthority.callMod;
+  bool get isCallMod => authority == VoiceRoomAuthority.callMod;
 }

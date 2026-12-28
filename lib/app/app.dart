@@ -11,6 +11,7 @@ import '../core/services/call_request_service.dart';
 import '../core/services/firebase_bootstrap.dart';
 import '../core/services/navigation_service.dart';
 import '../core/services/profile_service.dart';
+import '../core/services/public_link_service.dart';
 import '../features/auth/account_setup_page.dart';
 import '../features/auth/auth_page.dart';
 import '../features/auth/dudivo_intro_page.dart';
@@ -93,11 +94,11 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _handleDeepLink(link);
+      unawaited(_handleDeepLink(link));
     });
   }
 
-  void _handleDeepLink(String rawLink) {
+  Future<void> _handleDeepLink(String rawLink) async {
     final uri = Uri.tryParse(rawLink);
     if (uri == null) return;
 
@@ -117,35 +118,53 @@ class _DUDIVOAppState extends State<DUDIVOApp> {
       return;
     }
 
-    if (code.isEmpty) return;
+    if (code.isEmpty || !mounted) return;
 
-    if (type == 'post') {
-      final topic = repository.findCommunityTopicByShareCode(code);
+    try {
+      if (type == 'post') {
+        final topic = await PublicLinkService.instance.resolvePost(code);
 
-      if (topic == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('That DUDIVO post is unavailable.')),
+        if (!mounted) return;
+
+        if (topic == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('That DUDIVO post is unavailable.')),
+          );
+          return;
+        }
+
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)),
         );
         return;
       }
 
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => CommunityTopicPage(topic: topic)),
-      );
-      return;
-    }
+      if (type == 'profile') {
+        final profile = await PublicLinkService.instance.resolveProfile(code);
 
-    if (type == 'profile') {
-      final person = repository.findPersonByProfileCode(code);
+        if (!mounted) return;
 
-      if (person == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('That DUDIVO profile is unavailable.')),
-        );
-        return;
+        if (profile == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('That DUDIVO profile is unavailable.'),
+            ),
+          );
+          return;
+        }
+
+        await ProfileNavigation.openProfile(context, profile);
       }
+    } catch (error) {
+      debugPrint('DUDIVO shared link could not be opened -> $error');
 
-      ProfileNavigation.open(context, person.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open this DUDIVO link right now.'),
+          ),
+        );
+      }
     }
   }
 

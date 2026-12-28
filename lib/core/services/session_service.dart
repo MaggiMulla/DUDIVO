@@ -283,7 +283,7 @@ class SessionService {
     final existing = await ref.get();
 
     final data = <String, Object?>{
-      'uid': user.uid,
+      'userId': user.uid,
       'deviceId': deviceId,
       'lastActiveAt': now,
     };
@@ -311,7 +311,7 @@ class SessionService {
     await FirebaseDatabase.instance
         .ref('users/${user.uid}/sessions/$deviceId')
         .update(<String, Object?>{
-          'uid': user.uid,
+          'userId': user.uid,
           'deviceId': deviceId,
           'lastActiveAt': now,
         });

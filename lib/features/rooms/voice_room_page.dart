@@ -1,15 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
-import '../../core/models/circle_membership.dart';
+import '../../core/models/voice_room_membership.dart';
 import '../../core/models/voice_room.dart';
 import '../../core/services/voice_room_service.dart';
 
-import '../../core/models/circle_governance.dart';
-import '../../core/services/circle_governance_service.dart';
-import 'widgets/circle_user_action_sheet.dart';
-import 'widgets/circle_unread_chat_overlay.dart';
-import '../../core/services/circle_batch5_runtime.dart';
+import '../../core/models/voice_room_governance.dart';
+import '../../core/services/voice_room_governance_service.dart';
+import 'widgets/voice_room_user_action_sheet.dart';
+import 'widgets/voice_room_unread_chat_overlay.dart';
+import '../../core/services/voice_room_batch5_runtime.dart';
 
 class VoiceRoomPage extends StatefulWidget {
   final String roomId;
@@ -28,9 +30,12 @@ class VoiceRoomPage extends StatefulWidget {
 }
 
 class _VoiceRoomPageState extends State<VoiceRoomPage> {
+  StreamSubscription<VoiceRoom?>? _remoteRoomSubscription;
+  bool _roomEndHandled = false;
+
   int _circleUnreadChatCount = 0;
 
-  void _recordIncomingCircleChat({required String senderId}) {
+  void _recordIncomingVoiceRoomChat({required String senderId}) {
     if (!mounted || chatOpen || senderId == currentUserId) {
       return;
     }
@@ -40,7 +45,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     });
   }
 
-  void _openCircleChat() {
+  void _openVoiceRoomChat() {
     if (!mounted) return;
 
     setState(() {
@@ -50,19 +55,20 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
   }
 
   final service = VoiceRoomService.instance;
-  final governance = CircleGovernanceService.instance;
+  final governance = VoiceRoomGovernanceService.instance;
   final messageController = TextEditingController();
   final scrollController = ScrollController();
 
-  final Set<String> _seenCircleMessageIds = <String>{};
+  final Set<String> _seenVoiceRoomMessageIds = <String>{};
 
   String get currentUserId => AppRepository.currentUserId;
-  String get currentUserName => AppRepository.instance.getUserName(currentUserId);
+  String get currentUserName =>
+      AppRepository.instance.getUserName(currentUserId);
 
-  CircleAuthority authorityOf(String userId) =>
+  VoiceRoomAuthority authorityOf(String userId) =>
       governance.authority(roomId: widget.roomId, userId: userId);
 
-  bool get canManageCircle => governance.canManagePermanentModeration(
+  bool get canManageVoiceRoom => governance.canManagePermanentModeration(
     roomId: widget.roomId,
     userId: currentUserId,
   );
@@ -81,10 +87,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
   }
 
-  CircleGravityPrompt get circleGravity => service.circleGravityPrompt(
+  VoiceRoomGravityPrompt get voiceRoomGravity => service.voiceRoomGravityPrompt(
     roomId: widget.roomId,
     userId: currentUserId,
-    circleName: widget.title,
+    voiceRoomName: widget.title,
   );
 
   void claimYourPlace() {
@@ -105,20 +111,6 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
   @override
   void initState() {
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        final userId = currentUserId;
-        if (userId.isNotEmpty) {
-          await CircleBatch5Runtime.instance.recordDiscovery(
-            roomId: widget.roomId,
-            userId: userId,
-          );
-        }
-      } catch (_) {
-        // Discovery history must never prevent entering a Circle.
-      }
-    });
-
     super.initState();
 
     if (!governance.canEnter(roomId: widget.roomId, userId: currentUserId)) {
@@ -130,26 +122,91 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
             content: Text('You cannot enter this V.R because you are banned.'),
           ),
         );
-
         Navigator.of(context).maybePop();
       });
       return;
     }
 
-    service.joinAsListener(
+    final joined = service.joinAsListener(
       roomId: widget.roomId,
       userId: currentUserId,
       userName: currentUserName,
     );
+
+    if (!joined) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This V.R is no longer available or you cannot join it.',
+            ),
+          ),
+        );
+        Navigator.of(context).maybePop();
+      });
+      return;
+    }
+
+    _remoteRoomSubscription = service
+        .watchRemoteVoiceRoom(widget.roomId)
+        .listen(
+          (room) {
+            if (room == null) {
+              _handleRoomEnd('This V.R is no longer available.');
+            } else if (room.status == VoiceRoomStatus.ended) {
+              _handleRoomEnd('V.R ended.');
+            }
+          },
+          onError: (_) {
+            // A temporary stream error must not force the user out.
+          },
+        );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+
+      try {
+        final userId = currentUserId;
+        if (userId.isNotEmpty) {
+          await VoiceRoomBatch5Runtime.instance.recordDiscovery(
+            roomId: widget.roomId,
+            userId: userId,
+          );
+        }
+      } catch (_) {
+        // Discovery history must never prevent entering a Voice Room.
+      }
+    });
+  }
+
+  void _handleRoomEnd(String message) {
+    if (!mounted || _roomEndHandled) return;
+
+    _roomEndHandled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      Navigator.of(context).maybePop();
+    });
   }
 
   @override
   void dispose() {
+    final subscription = _remoteRoomSubscription;
+    _remoteRoomSubscription = null;
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
+
     final room = service.find(widget.roomId);
     if (room == null || room.hostId != currentUserId) {
       service.leave(roomId: widget.roomId, userId: currentUserId);
     }
-    governance.clearSessionRoles(widget.roomId);
 
     messageController.dispose();
     scrollController.dispose();
@@ -217,7 +274,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     refresh();
   }
 
-  Future<void> _leaveCircle() async {
+  Future<void> _leaveVoiceRoom() async {
     final shouldLeave = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -247,7 +304,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     }
   }
 
-  Future<void> _closeCircle() async {
+  Future<void> _closeVoiceRoom() async {
     if (!viewerIsOwner && !isOwnerOrCoOwner) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -288,7 +345,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
 
     if (shouldClose != true || !mounted) return;
 
-    final closed = service.closeCircle(
+    final closed = service.closeVoiceRoom(
       roomId: widget.roomId,
       userId: currentUserId,
     );
@@ -303,22 +360,16 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     }
 
     try {
-      await service.closeCircleRemotely(widget.roomId);
+      await service.closeVoiceRoomRemotely(widget.roomId);
     } catch (_) {
       // Local closure already succeeded. Remote synchronization can recover
       // through the existing Firebase room lifecycle.
     }
 
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('V.R ended.')));
-
-    Navigator.of(context).pop();
+    _handleRoomEnd('V.R ended.');
   }
 
-  Future<void> _showCircleMenu() async {
+  Future<void> _showVoiceRoomMenu() async {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -344,7 +395,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                   title: const Text('Leave V.R'),
                   onTap: () {
                     Navigator.pop(sheetContext);
-                    _leaveCircle();
+                    _leaveVoiceRoom();
                   },
                 ),
                 if (viewerIsOwner || isOwnerOrCoOwner)
@@ -360,7 +411,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                     subtitle: const Text('Ends the live session for everyone'),
                     onTap: () {
                       Navigator.pop(sheetContext);
-                      _closeCircle();
+                      _closeVoiceRoom();
                     },
                   ),
               ],
@@ -374,7 +425,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final gravity = circleGravity;
+    final gravity = voiceRoomGravity;
     final people = service.participants(widget.roomId);
 
     final panel = people
@@ -394,10 +445,10 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
     final messages = service.messages(widget.roomId);
 
     for (final message in messages) {
-      if (_seenCircleMessageIds.add(message.id) &&
+      if (_seenVoiceRoomMessageIds.add(message.id) &&
           message.userId != currentUserId) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          _recordIncomingCircleChat(senderId: message.userId);
+          _recordIncomingVoiceRoomChat(senderId: message.userId);
         });
       }
     }
@@ -418,7 +469,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
         actions: [
           IconButton(
             tooltip: 'V.R options',
-            onPressed: _showCircleMenu,
+            onPressed: _showVoiceRoomMenu,
             icon: const Icon(Icons.more_horiz_rounded),
           ),
           IconButton(
@@ -431,7 +482,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                   speakers: panel,
                   listeners: listeners,
                   currentUserId: currentUserId,
-                  canManage: canManageCircle,
+                  canManage: canManageVoiceRoom,
                   canSessionModerate: (userId) => governance.canSessionModerate(
                     roomId: widget.roomId,
                     userId: userId,
@@ -447,6 +498,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                     if (approved) {
                       service.approveSpeaker(
                         roomId: widget.roomId,
+                        actorId: currentUserId,
                         userId: userId,
                       );
                     }
@@ -539,7 +591,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                             showModalBottomSheet(
                               context: context,
                               showDragHandle: true,
-                              builder: (_) => CircleUserActionSheet(
+                              builder: (_) => VoiceRoomUserActionSheet(
                                 roomId: widget.roomId,
                                 roomName: widget.title,
                                 actorId: currentUserId,
@@ -587,7 +639,7 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                             showModalBottomSheet(
                               context: context,
                               showDragHandle: true,
-                              builder: (_) => CircleUserActionSheet(
+                              builder: (_) => VoiceRoomUserActionSheet(
                                 roomId: widget.roomId,
                                 roomName: widget.title,
                                 actorId: currentUserId,
@@ -644,9 +696,9 @@ class _VoiceRoomPageState extends State<VoiceRoomPage> {
                   Positioned(
                     right: 16,
                     bottom: 88,
-                    child: CircleUnreadChatOverlay(
+                    child: VoiceRoomUnreadChatOverlay(
                       unreadCount: _circleUnreadChatCount,
-                      onTap: _openCircleChat,
+                      onTap: _openVoiceRoomChat,
                     ),
                   ),
 
@@ -684,7 +736,7 @@ class _PeopleSheet extends StatelessWidget {
   final String currentUserId;
   final bool canManage;
   final bool Function(String userId) canSessionModerate;
-  final CircleAuthority Function(String userId) authorityOf;
+  final VoiceRoomAuthority Function(String userId) authorityOf;
   final ValueChanged<String> onApprove;
   final ValueChanged<String> onMoveToListeners;
   final ValueChanged<String> onRemoveParticipant;
@@ -724,22 +776,22 @@ class _PeopleSheet extends StatelessWidget {
     final actorAuthority = authorityOf(currentUserId);
     final targetAuthority = authorityOf(person.userId);
 
-    if (targetAuthority == CircleAuthority.owner) {
+    if (targetAuthority == VoiceRoomAuthority.owner) {
       return false;
     }
 
-    if (actorAuthority == CircleAuthority.owner) {
+    if (actorAuthority == VoiceRoomAuthority.owner) {
       return true;
     }
 
-    if (actorAuthority == CircleAuthority.admin) {
-      return targetAuthority != CircleAuthority.admin &&
-          targetAuthority != CircleAuthority.owner;
+    if (actorAuthority == VoiceRoomAuthority.admin) {
+      return targetAuthority != VoiceRoomAuthority.admin &&
+          targetAuthority != VoiceRoomAuthority.owner;
     }
 
     return canSessionModerate(currentUserId) &&
-        targetAuthority != CircleAuthority.owner &&
-        targetAuthority != CircleAuthority.admin;
+        targetAuthority != VoiceRoomAuthority.owner &&
+        targetAuthority != VoiceRoomAuthority.admin;
   }
 
   @override

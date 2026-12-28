@@ -1,42 +1,42 @@
-import 'circle_membership.dart';
+import 'voice_room_membership.dart';
 
-enum CircleIdentity { visitor, familiar, regular, member, circleTeam }
+enum VoiceRoomIdentity { visitor, familiar, regular, member, circleTeam }
 
-class CircleIdentityInfo {
-  final CircleIdentity identity;
+class VoiceRoomIdentityInfo {
+  final VoiceRoomIdentity identity;
   final String label;
   final String emoji;
   final DateTime? placeClaimedAt;
-  final bool isCircleTeam;
+  final bool isVoiceRoomTeam;
   final bool isOwner;
   final bool isAdmin;
   final bool isCallMod;
 
-  const CircleIdentityInfo({
+  const VoiceRoomIdentityInfo({
     required this.identity,
     required this.label,
     required this.emoji,
     this.placeClaimedAt,
-    this.isCircleTeam = false,
+    this.isVoiceRoomTeam = false,
     this.isOwner = false,
     this.isAdmin = false,
     this.isCallMod = false,
   });
 
-  factory CircleIdentityInfo.fromMembership({
-    required CircleMembership? membership,
+  factory VoiceRoomIdentityInfo.fromMembership({
+    required VoiceRoomMembership? membership,
     required bool isOwner,
     required bool isAdmin,
     required bool isCallMod,
   }) {
-    // Owner/Admin are permanent Circle authority.
+    // Owner/Admin are permanent Voice Room authority.
     if (isOwner || isAdmin) {
-      return CircleIdentityInfo(
-        identity: CircleIdentity.circleTeam,
-        label: 'Circle Team',
+      return VoiceRoomIdentityInfo(
+        identity: VoiceRoomIdentity.circleTeam,
+        label: 'Voice Room Team',
         emoji: '🛡️',
         placeClaimedAt: membership?.claimedAt,
-        isCircleTeam: true,
+        isVoiceRoomTeam: true,
         isOwner: isOwner,
         isAdmin: isAdmin,
         isCallMod: false,
@@ -44,21 +44,21 @@ class CircleIdentityInfo {
     }
 
     // Call Mod is session-only. It is intentionally NOT treated as
-    // a permanent Circle Story / Circle Team milestone.
+    // a permanent Voice Room Story / Voice Room Team milestone.
     if (isCallMod) {
-      return CircleIdentityInfo(
-        identity: CircleIdentity.circleTeam,
+      return VoiceRoomIdentityInfo(
+        identity: VoiceRoomIdentity.circleTeam,
         label: 'Call Mod',
         emoji: '🟣',
         placeClaimedAt: membership?.claimedAt,
-        isCircleTeam: true,
+        isVoiceRoomTeam: true,
         isCallMod: true,
       );
     }
 
     if (membership?.claimedAt != null) {
-      return CircleIdentityInfo(
-        identity: CircleIdentity.member,
+      return VoiceRoomIdentityInfo(
+        identity: VoiceRoomIdentity.member,
         label: 'Member',
         emoji: '❤️',
         placeClaimedAt: membership!.claimedAt,
@@ -68,23 +68,23 @@ class CircleIdentityInfo {
     final visits = membership?.visits ?? 0;
 
     if (visits >= 5) {
-      return const CircleIdentityInfo(
-        identity: CircleIdentity.regular,
+      return const VoiceRoomIdentityInfo(
+        identity: VoiceRoomIdentity.regular,
         label: 'Regular',
         emoji: '🪐',
       );
     }
 
     if (visits >= 2) {
-      return const CircleIdentityInfo(
-        identity: CircleIdentity.familiar,
+      return const VoiceRoomIdentityInfo(
+        identity: VoiceRoomIdentity.familiar,
         label: 'Familiar',
         emoji: '🫧',
       );
     }
 
-    return const CircleIdentityInfo(
-      identity: CircleIdentity.visitor,
+    return const VoiceRoomIdentityInfo(
+      identity: VoiceRoomIdentity.visitor,
       label: 'Visitor',
       emoji: '👀',
     );

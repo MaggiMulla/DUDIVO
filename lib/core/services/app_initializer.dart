@@ -4,20 +4,19 @@ import '../data/app_repository.dart';
 import 'storage_service.dart';
 import 'block_service.dart';
 import 'friend_request_service.dart';
-import 'friend_service.dart';
 import 'notification_service.dart';
 import 'pulse_service.dart';
 import 'presence_service.dart';
 import 'privacy_service.dart';
 import 'session_service.dart';
-import 'circle_batch5_runtime.dart';
+import 'voice_room_batch5_runtime.dart';
 
 class AppInitializer {
   static const Duration _timeout = Duration(seconds: 10);
 
   static Future<void> initialize() async {
     // Batch 5: remove expired moderation context and stale session data.
-    await CircleBatch5Runtime.instance.runMaintenance();
+    await VoiceRoomBatch5Runtime.instance.runMaintenance();
     // These are local/essential startup operations.
     await _run(
       'StorageService.initialize',
@@ -44,11 +43,6 @@ class AppInitializer {
     _runBackground(
       'PrivacyService.initializeCurrentUser',
       () => PrivacyService.initializeCurrentUser(),
-    );
-
-    _runBackground(
-      'FriendService.initializeCurrentUser',
-      () => FriendService.initializeCurrentUser(),
     );
 
     _runBackground(

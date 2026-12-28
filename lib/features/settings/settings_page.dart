@@ -7,6 +7,7 @@ import 'muted_posts_page.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/permission_service.dart';
 import '../../core/services/privacy_service.dart';
+import '../../core/services/public_link_service.dart';
 import '../../core/services/settings_service.dart';
 import '../../core/widgets/section_title.dart';
 import '../premium/monetization_page.dart';
@@ -26,6 +27,67 @@ class _SettingsPageState extends State<SettingsPage> {
   final AppRepository repository = AppRepository.instance;
 
   bool _busy = false;
+  bool _privacyLoaded = false;
+  bool _privacySaving = false;
+  bool _discoverable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadServerPrivacy();
+  }
+
+  Future<void> _loadServerPrivacy() async {
+    try {
+      final value = await PublicLinkService.instance
+          .getCurrentProfileDiscoverability();
+
+      await repository.updateProfileSettings(discoverable: value);
+
+      if (!mounted) return;
+      setState(() {
+        _discoverable = value;
+        _privacyLoaded = true;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _discoverable = false;
+        _privacyLoaded = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not verify profile privacy. Discovery remains disabled: $error',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _saveDiscoverability(bool value) async {
+    if (!_privacyLoaded || _privacySaving) return;
+
+    setState(() => _privacySaving = true);
+    try {
+      await PublicLinkService.instance.publishCurrentProfile(
+        discoverable: value,
+      );
+
+      await repository.updateProfileSettings(discoverable: value);
+
+      if (!mounted) return;
+      setState(() => _discoverable = value);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update privacy setting: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _privacySaving = false);
+    }
+  }
 
   Future<void> _logout() async {
     final confirmed = await _confirm(
@@ -241,16 +303,15 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   SettingsSwitchTile(
                     title: 'Allow people to find me',
-                    subtitle:
-                        'When off, your profile is hidden from discovery.',
-                    value: settings.discoverable,
-                    onChanged: (value) async {
-                      await repository.updateProfileSettings(
-                        discoverable: value,
-                      );
-                      if (mounted) {
-                        setState(() {});
-                      }
+                    subtitle: !_privacyLoaded
+                        ? 'Privacy setting unavailable. Discovery stays disabled.'
+                        : _privacySaving
+                        ? 'Saving privacy setting...'
+                        : 'When off, your profile is hidden from discovery.',
+                    value: _privacyLoaded && _discoverable,
+                    onChanged: (value) {
+                      if (!_privacyLoaded || _privacySaving) return;
+                      _saveDiscoverability(value);
                     },
                   ),
                   SettingsSwitchTile(
@@ -291,12 +352,15 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   SettingsSwitchTile(
                     title: 'Available for voice calls',
-                    subtitle: 'Let people discover you for voice conversations.',
+                    subtitle:
+                        'Let people discover you for voice conversations.',
                     value: repository.currentProfile?.availableForCalls ?? true,
                     onChanged: (value) async {
                       final current = repository.currentProfile;
                       if (current == null) return;
-                      await repository.saveProfile(current.copyWith(availableForCalls: value));
+                      await repository.saveProfile(
+                        current.copyWith(availableForCalls: value),
+                      );
                       if (mounted) setState(() {});
                     },
                   ),
@@ -329,7 +393,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     icon: Icons.visibility_outlined,
                     title: 'Visitors',
                     subtitle: 'See who visited your profile',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VisitorsPage(userId: AppRepository.currentUserId))),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            VisitorsPage(userId: AppRepository.currentUserId),
+                      ),
+                    ),
                   ),
                   SettingsTile(
                     icon: Icons.block_outlined,

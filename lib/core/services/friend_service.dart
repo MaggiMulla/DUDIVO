@@ -14,12 +14,8 @@ class FriendService {
     return EchoService.allFor(userId);
   }
 
-  static void add(String userId, String friendId) {
-    EchoService.add(userId, friendId);
-  }
-
-  static void remove(String userId, String friendId) {
-    EchoService.remove(userId, friendId);
+  static Future<void> remove(String userId, String friendId) {
+    return EchoService.remove(userId, friendId);
   }
 
   static Future<void> initializeCurrentUser() {

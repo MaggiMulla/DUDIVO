@@ -1,30 +1,30 @@
 import 'package:firebase_database/firebase_database.dart';
 
-import '../models/circle_story.dart';
+import '../models/voice_room_story.dart';
 
-class CircleStoryService {
-  CircleStoryService._();
+class VoiceRoomStoryService {
+  VoiceRoomStoryService._();
 
-  static final CircleStoryService instance = CircleStoryService._();
+  static final VoiceRoomStoryService instance = VoiceRoomStoryService._();
 
   final FirebaseDatabase _database = FirebaseDatabase.instance;
 
-  DatabaseReference _storiesRef(String circleId, String userId) {
-    return _database.ref('circleStories/$circleId/$userId/milestones');
+  DatabaseReference _storiesRef(String voiceRoomId, String userId) {
+    return _database.ref('circleStories/$voiceRoomId/$userId/milestones');
   }
 
-  DatabaseReference _privacyRef(String circleId, String userId) {
-    return _database.ref('circleStories/$circleId/$userId/privacy');
+  DatabaseReference _privacyRef(String voiceRoomId, String userId) {
+    return _database.ref('circleStories/$voiceRoomId/$userId/privacy');
   }
 
-  Future<List<CircleStoryMilestone>> milestones({
-    required String circleId,
+  Future<List<VoiceRoomStoryMilestone>> milestones({
+    required String voiceRoomId,
     required String userId,
   }) async {
-    final snapshot = await _storiesRef(circleId, userId).get();
+    final snapshot = await _storiesRef(voiceRoomId, userId).get();
 
     if (!snapshot.exists || snapshot.value is! Map) {
-      return const <CircleStoryMilestone>[];
+      return const <VoiceRoomStoryMilestone>[];
     }
 
     final raw = Map<dynamic, dynamic>.from(snapshot.value as Map);
@@ -33,7 +33,7 @@ class CircleStoryService {
         .whereType<Map>()
         .map(
           (item) =>
-              CircleStoryMilestone.fromMap(Map<dynamic, dynamic>.from(item)),
+              VoiceRoomStoryMilestone.fromMap(Map<dynamic, dynamic>.from(item)),
         )
         .toList();
 
@@ -43,24 +43,24 @@ class CircleStoryService {
   }
 
   Future<void> addMilestone({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
-    required CircleStoryMilestoneType type,
+    required VoiceRoomStoryMilestoneType type,
     DateTime? createdAt,
   }) async {
-    final existing = await milestones(circleId: circleId, userId: userId);
+    final existing = await milestones(voiceRoomId: voiceRoomId, userId: userId);
 
     // Prevent duplicate one-time milestones.
     final duplicate = existing.any((item) => item.type == type);
 
-    if (duplicate && type != CircleStoryMilestoneType.memberAnniversary) {
+    if (duplicate && type != VoiceRoomStoryMilestoneType.memberAnniversary) {
       return;
     }
 
-    final ref = _storiesRef(circleId, userId).push();
-    final milestone = CircleStoryMilestone(
+    final ref = _storiesRef(voiceRoomId, userId).push();
+    final milestone = VoiceRoomStoryMilestone(
       id: ref.key ?? '${type.name}_${DateTime.now().millisecondsSinceEpoch}',
-      circleId: circleId,
+      circleId: voiceRoomId,
       userId: userId,
       type: type,
       createdAt: createdAt ?? DateTime.now(),
@@ -70,58 +70,58 @@ class CircleStoryService {
   }
 
   Future<void> recordFirstDiscovery({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
   }) {
     return addMilestone(
-      circleId: circleId,
+      voiceRoomId: voiceRoomId,
       userId: userId,
-      type: CircleStoryMilestoneType.firstDiscovered,
+      type: VoiceRoomStoryMilestoneType.firstDiscovered,
     );
   }
 
   Future<void> recordPlaceClaimed({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
     DateTime? claimedAt,
   }) {
     return addMilestone(
-      circleId: circleId,
+      voiceRoomId: voiceRoomId,
       userId: userId,
-      type: CircleStoryMilestoneType.placeClaimed,
+      type: VoiceRoomStoryMilestoneType.placeClaimed,
       createdAt: claimedAt,
     );
   }
 
   Future<void> recordFirstHosted({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
   }) {
     return addMilestone(
-      circleId: circleId,
+      voiceRoomId: voiceRoomId,
       userId: userId,
-      type: CircleStoryMilestoneType.firstHosted,
+      type: VoiceRoomStoryMilestoneType.firstHosted,
     );
   }
 
-  Future<void> recordBecameCircleTeam({
-    required String circleId,
+  Future<void> recordBecameVoiceRoomTeam({
+    required String voiceRoomId,
     required String userId,
   }) {
     return addMilestone(
-      circleId: circleId,
+      voiceRoomId: voiceRoomId,
       userId: userId,
-      type: CircleStoryMilestoneType.becameCircleTeam,
+      type: VoiceRoomStoryMilestoneType.becameCircleTeam,
     );
   }
 
   Future<bool> isPrivacyGroupVisible({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
-    required CircleStoryPrivacyGroup group,
+    required VoiceRoomStoryPrivacyGroup group,
   }) async {
     final snapshot = await _privacyRef(
-      circleId,
+      voiceRoomId,
       userId,
     ).child(group.name).get();
 
@@ -133,22 +133,22 @@ class CircleStoryService {
   }
 
   Future<void> setPrivacyGroupVisible({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
-    required CircleStoryPrivacyGroup group,
+    required VoiceRoomStoryPrivacyGroup group,
     required bool visible,
   }) async {
-    await _privacyRef(circleId, userId).child(group.name).set(visible);
+    await _privacyRef(voiceRoomId, userId).child(group.name).set(visible);
   }
 
   Future<bool> isPlaceClaimDateVisible({
-    required String circleId,
+    required String voiceRoomId,
     required String userId,
   }) {
     return isPrivacyGroupVisible(
-      circleId: circleId,
+      voiceRoomId: voiceRoomId,
       userId: userId,
-      group: CircleStoryPrivacyGroup.relationship,
+      group: VoiceRoomStoryPrivacyGroup.relationship,
     );
   }
 }

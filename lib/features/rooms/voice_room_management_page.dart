@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../core/models/circle_governance.dart';
-import '../../core/services/circle_governance_service.dart';
-import '../../core/models/circle_moderation.dart';
+import '../../core/models/voice_room_governance.dart';
+import '../../core/services/voice_room_governance_service.dart';
+import '../../core/models/voice_room_moderation.dart';
 
-class CircleManagementPage extends StatefulWidget {
+class VoiceRoomManagementPage extends StatefulWidget {
   final String roomId;
   final String roomName;
 
   final String actorId;
   final String actorName;
 
-  const CircleManagementPage({
+  const VoiceRoomManagementPage({
     super.key,
     required this.roomId,
     required this.roomName,
@@ -20,11 +20,12 @@ class CircleManagementPage extends StatefulWidget {
   });
 
   @override
-  State<CircleManagementPage> createState() => _CircleManagementPageState();
+  State<VoiceRoomManagementPage> createState() =>
+      _VoiceRoomManagementPageState();
 }
 
-class _CircleManagementPageState extends State<CircleManagementPage> {
-  final governance = CircleGovernanceService.instance;
+class _VoiceRoomManagementPageState extends State<VoiceRoomManagementPage> {
+  final governance = VoiceRoomGovernanceService.instance;
 
   bool get canManage => governance.canManagePermanentModeration(
     roomId: widget.roomId,
@@ -102,8 +103,8 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
                     Text('Status: ${appeal.status.name.toUpperCase()}'),
                   ],
                 ),
-                trailing: appeal.status == CircleAppealStatus.pending
-                    ? PopupMenuButton<CircleAppealStatus>(
+                trailing: appeal.status == VoiceRoomAppealStatus.pending
+                    ? PopupMenuButton<VoiceRoomAppealStatus>(
                         onSelected: (status) {
                           governance.reviewAppeal(
                             roomId: widget.roomId,
@@ -117,15 +118,15 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
                         },
                         itemBuilder: (_) => const [
                           PopupMenuItem(
-                            value: CircleAppealStatus.reviewed,
+                            value: VoiceRoomAppealStatus.reviewed,
                             child: Text('Mark reviewed'),
                           ),
                           PopupMenuItem(
-                            value: CircleAppealStatus.accepted,
+                            value: VoiceRoomAppealStatus.accepted,
                             child: Text('Accept'),
                           ),
                           PopupMenuItem(
-                            value: CircleAppealStatus.rejected,
+                            value: VoiceRoomAppealStatus.rejected,
                             child: Text('Reject'),
                           ),
                         ],
@@ -201,7 +202,7 @@ class _CircleManagementPageState extends State<CircleManagementPage> {
 
   Widget _moderationTile(
     BuildContext context,
-    CircleModerationProfile profile, {
+    VoiceRoomModerationProfile profile, {
     bool revoked = false,
     bool banned = false,
   }) {

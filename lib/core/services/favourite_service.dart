@@ -4,8 +4,7 @@ import 'package:firebase_database/firebase_database.dart';
 class FavouriteService {
   FavouriteService._();
 
-  static final FirebaseDatabase _database =
-      FirebaseDatabase.instance;
+  static final FirebaseDatabase _database = FirebaseDatabase.instance;
 
   static DatabaseReference _favouritesRef(String userId) {
     return _database.ref('favourites/$userId');
@@ -15,10 +14,7 @@ class FavouriteService {
     return _database.ref('favOf/$userId');
   }
 
-  static Future<bool> isFavourite(
-    String ownerId,
-    String targetId,
-  ) async {
+  static Future<bool> isFavourite(String ownerId, String targetId) async {
     final owner = ownerId.trim();
     final target = targetId.trim();
 
@@ -27,18 +23,14 @@ class FavouriteService {
     }
 
     try {
-      final snapshot =
-          await _favouritesRef(owner).child(target).get();
+      final snapshot = await _favouritesRef(owner).child(target).get();
       return snapshot.value == true;
     } catch (_) {
       return false;
     }
   }
 
-  static Future<bool> isFavOf(
-    String ownerId,
-    String targetId,
-  ) async {
+  static Future<bool> isFavOf(String ownerId, String targetId) async {
     final owner = ownerId.trim();
     final target = targetId.trim();
 
@@ -47,36 +39,28 @@ class FavouriteService {
     }
 
     try {
-      final snapshot =
-          await _favOfRef(owner).child(target).get();
+      final snapshot = await _favOfRef(owner).child(target).get();
       return snapshot.value == true;
     } catch (_) {
       return false;
     }
   }
 
-  static Future<bool> isCurrentUserFavouriteOf(
-    String targetId,
-  ) async {
+  static Future<bool> isCurrentUserFavouriteOf(String targetId) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return false;
 
     return isFavourite(user.uid, targetId);
   }
 
-  static Future<bool> isCurrentUserFavOf(
-    String targetId,
-  ) async {
+  static Future<bool> isCurrentUserFavOf(String targetId) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return false;
 
     return isFavOf(user.uid, targetId);
   }
 
-  static Future<void> setFavourite(
-    String targetUserId,
-    bool value,
-  ) async {
+  static Future<void> setFavourite(String targetUserId, bool value) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
@@ -94,17 +78,14 @@ class FavouriteService {
   }
 
   static Future<bool> toggle(String targetUserId) async {
-    final current =
-        await isCurrentUserFavouriteOf(targetUserId);
+    final current = await isCurrentUserFavouriteOf(targetUserId);
 
     await setFavourite(targetUserId, !current);
 
     return !current;
   }
 
-  static Future<List<String>> allFavouritesFor(
-    String userId,
-  ) async {
+  static Future<List<String>> allFavouritesFor(String userId) async {
     final id = userId.trim();
     if (id.isEmpty) return const <String>[];
 
@@ -113,8 +94,7 @@ class FavouriteService {
       final result = <String>[];
 
       if (snapshot.value is Map) {
-        final raw =
-            Map<Object?, Object?>.from(snapshot.value as Map);
+        final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
         for (final entry in raw.entries) {
           if (entry.value == true && entry.key != null) {
@@ -130,9 +110,7 @@ class FavouriteService {
     }
   }
 
-  static Future<List<String>> allFavOfFor(
-    String userId,
-  ) async {
+  static Future<List<String>> allFavOfFor(String userId) async {
     final id = userId.trim();
     if (id.isEmpty) return const <String>[];
 
@@ -141,8 +119,7 @@ class FavouriteService {
       final result = <String>[];
 
       if (snapshot.value is Map) {
-        final raw =
-            Map<Object?, Object?>.from(snapshot.value as Map);
+        final raw = Map<Object?, Object?>.from(snapshot.value as Map);
 
         for (final entry in raw.entries) {
           if (entry.value == true && entry.key != null) {

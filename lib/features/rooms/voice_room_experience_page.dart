@@ -1,29 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../../core/data/app_repository.dart';
-import '../../core/models/circle_governance.dart';
-import '../../core/models/circle_membership.dart';
+import '../../core/models/voice_room_governance.dart';
+import '../../core/models/voice_room_membership.dart';
 import '../../core/models/voice_room.dart';
-import '../../core/services/circle_governance_service.dart';
+import '../../core/services/voice_room_governance_service.dart';
 import '../../core/services/firebase_message_service.dart';
 import '../../core/services/safety_service.dart';
 import '../../core/services/voice_room_service.dart';
 import '../chat/chat_page.dart';
 import '../profile/profile_page.dart';
-import 'circle_management_page.dart';
-import 'circle_story_page.dart';
+import 'voice_room_management_page.dart';
+import 'voice_room_story_page.dart';
 
-class CircleExperiencePage extends StatefulWidget {
+class VoiceRoomExperiencePage extends StatefulWidget {
   final String roomId;
-  const CircleExperiencePage({super.key, required this.roomId});
+  const VoiceRoomExperiencePage({super.key, required this.roomId});
 
   @override
-  State<CircleExperiencePage> createState() => _CircleExperiencePageState();
+  State<VoiceRoomExperiencePage> createState() =>
+      _VoiceRoomExperiencePageState();
 }
 
-class _CircleExperiencePageState extends State<CircleExperiencePage> {
+class _VoiceRoomExperiencePageState extends State<VoiceRoomExperiencePage> {
   final VoiceRoomService service = VoiceRoomService.instance;
-  final CircleGovernanceService governance = CircleGovernanceService.instance;
+  final VoiceRoomGovernanceService governance =
+      VoiceRoomGovernanceService.instance;
   final FirebaseMessageService messages = FirebaseMessageService.instance;
   final TextEditingController chatController = TextEditingController();
   final TextEditingController dmController = TextEditingController();
@@ -63,7 +65,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
   void dispose() {
     final current = room;
     if (current?.status == VoiceRoomStatus.live) {
-      service.exitLiveCircleSession(roomId: widget.roomId, userId: userId);
+      service.exitLiveVoiceRoomSession(roomId: widget.roomId, userId: userId);
     }
     chatController.dispose();
     dmController.dispose();
@@ -120,7 +122,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
   Future<void> _openStory({
     String? targetId,
     String? targetName,
-    CircleMembership? membership,
+    VoiceRoomMembership? membership,
     bool own = false,
   }) async {
     final current = room;
@@ -129,7 +131,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => CircleStoryPage(
+        builder: (_) => VoiceRoomStoryPage(
           roomId: current.id,
           roomName: current.title,
           userId: targetId ?? userId,
@@ -275,21 +277,24 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
               ),
               if (canSession &&
                   person.userId != userId &&
-                  actorAuthority != CircleAuthority.normal) ...[
+                  actorAuthority != VoiceRoomAuthority.normal) ...[
                 if (person.role == VoiceRoomRole.listener)
                   ListTile(
                     leading: const Icon(Icons.mic_rounded),
                     title: const Text('Approve to speak'),
                     onTap: () {
-                      service.canApproveParticipant(
+                      final canApprove = service.canApproveParticipant(
                         roomId: current.id,
                         actorId: userId,
                         targetUserId: person.userId,
                       );
-                      service.approveSpeaker(
-                        roomId: current.id,
-                        userId: person.userId,
-                      );
+                      if (canApprove) {
+                        service.approveSpeaker(
+                          roomId: current.id,
+                          actorId: userId,
+                          userId: person.userId,
+                        );
+                      }
                       Navigator.pop(sheetContext);
                       refresh();
                     },
@@ -324,37 +329,48 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
               ],
               if (canPermanent &&
                   person.userId != userId &&
-                  authority != CircleAuthority.owner &&
-                  authority != CircleAuthority.admin) ...[
+                  authority != VoiceRoomAuthority.owner &&
+                  authority != VoiceRoomAuthority.admin) ...[
                 ListTile(
                   leading: const Icon(Icons.shield_outlined),
                   title: Text(
-                    authority == CircleAuthority.callMod
+                    authority == VoiceRoomAuthority.callMod
                         ? 'Remove Call Mod'
                         : 'Assign Call Mod',
                   ),
                   onTap: () {
-                    if (authority == CircleAuthority.callMod) {
-                      governance.removeCallMod(
-                        roomId: current.id,
-                        actorId: userId,
-                        targetUserId: person.userId,
-                      );
-                    } else {
-                      governance.assignCallMod(
-                        roomId: current.id,
-                        actorId: userId,
-                        targetUserId: person.userId,
-                      );
-                    }
+                    final isRemoving = authority == VoiceRoomAuthority.callMod;
+                    final updated = isRemoving
+                        ? governance.removeCallMod(
+                            roomId: current.id,
+                            actorId: userId,
+                            targetUserId: person.userId,
+                          )
+                        : governance.assignCallMod(
+                            roomId: current.id,
+                            actorId: userId,
+                            targetUserId: person.userId,
+                          );
                     Navigator.pop(sheetContext);
-                    refresh();
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          updated
+                              ? isRemoving
+                                    ? 'Call Mod role removed.'
+                                    : 'Call Mod assigned.'
+                              : 'Unable to update Call Mod role.',
+                        ),
+                      ),
+                    );
+                    if (updated) refresh();
                   },
                 ),
               ],
               if (canPermanent &&
                   person.userId != userId &&
-                  authority != CircleAuthority.owner) ...[
+                  authority != VoiceRoomAuthority.owner) ...[
                 ListTile(
                   leading: const Icon(Icons.block_outlined),
                   title: const Text('Ban from V.R'),
@@ -415,7 +431,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                     return;
                   }
                   try {
-                    await SafetyService.instance.reportCircleUser(
+                    await SafetyService.instance.reportVoiceRoomUser(
                       userId: userId,
                       reportedUserId: person.userId,
                       reason: reason,
@@ -532,7 +548,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                   Navigator.pop(sheetContext);
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => CircleManagementPage(
+                      builder: (_) => VoiceRoomManagementPage(
                         roomId: current.id,
                         roomName: current.title,
                         actorId: userId,
@@ -572,10 +588,10 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
         .toList();
     final chat = service.messages(current.id);
     final membership = service.membership(current.id, userId);
-    final gravity = service.circleGravityPrompt(
+    final gravity = service.voiceRoomGravityPrompt(
       roomId: current.id,
       userId: userId,
-      circleName: current.title,
+      voiceRoomName: current.title,
     );
     final live = current.status == VoiceRoomStatus.live;
     final dmUnread = AppRepository.instance
@@ -724,7 +740,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
                     action: 'MANAGE V.R',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) => CircleManagementPage(
+                        builder: (_) => VoiceRoomManagementPage(
                           roomId: current.id,
                           roomName: current.title,
                           actorId: userId,
@@ -821,7 +837,7 @@ class _CircleExperiencePageState extends State<CircleExperiencePage> {
 class _IdentityCard extends StatelessWidget {
   final VoiceRoom room;
   final bool live;
-  final CircleMembership? membership;
+  final VoiceRoomMembership? membership;
   const _IdentityCard({
     required this.room,
     required this.live,
@@ -1420,12 +1436,13 @@ class _PublicMessage extends StatelessWidget {
 }
 
 class _StoryPreview extends StatelessWidget {
-  final CircleMembership? membership;
+  final VoiceRoomMembership? membership;
   final VoidCallback onTap;
   const _StoryPreview({required this.membership, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    final items = membership?.visibleStory ?? const <CircleStoryMilestone>[];
+    final items =
+        membership?.visibleStory ?? const <VoiceRoomMembershipMilestone>[];
     return Material(
       color: Theme.of(
         context,

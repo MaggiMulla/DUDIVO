@@ -202,7 +202,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 contentPadding: EdgeInsets.zero,
                 value: profile.circlePasswordProtection,
                 onChanged: (value) {
-                  premium.setCirclePasswordProtection(value);
+                  premium.setVoiceRoomPasswordProtection(value);
                   setState(() {});
                 },
                 title: const Text('V.R password protection'),

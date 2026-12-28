@@ -26,7 +26,7 @@ class Batch7IntegrationAuditService {
       'safety': <String, bool>{
         'blockBypass': _integration.canBypassUserBlock(profile),
         'safetyBypass': _integration.canBypassSafety(profile),
-        'circleModerationBypass': _integration.canBypassCircleModeration(
+        'circleModerationBypass': _integration.canBypassVoiceRoomModeration(
           profile,
         ),
         'universalAdminAccess': _integration.hasUniversalAdminAccess(profile),
@@ -37,7 +37,7 @@ class Batch7IntegrationAuditService {
   bool passesSafetyBoundaryAudit(UserProfile profile) {
     return !_integration.canBypassUserBlock(profile) &&
         !_integration.canBypassSafety(profile) &&
-        !_integration.canBypassCircleModeration(profile) &&
+        !_integration.canBypassVoiceRoomModeration(profile) &&
         !_integration.hasUniversalAdminAccess(profile);
   }
 }

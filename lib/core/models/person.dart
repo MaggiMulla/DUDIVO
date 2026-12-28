@@ -45,8 +45,7 @@ class Person {
       bio: bio ?? this.bio,
       interests: interests ?? this.interests,
       language: language ?? this.language,
-      availableForCalls:
-          availableForCalls ?? this.availableForCalls,
+      availableForCalls: availableForCalls ?? this.availableForCalls,
       rating: rating ?? this.rating,
     );
   }

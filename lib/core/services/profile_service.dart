@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import '../models/user_profile.dart';
+import 'public_link_service.dart';
 
 class ProfileService {
   ProfileService._();
@@ -20,26 +21,34 @@ class ProfileService {
   }
 
   Stream<UserProfile?> watchProfile(String userId) {
+    final ownerId = currentUserId;
+
+    if (ownerId == null || ownerId != userId) {
+      return Stream<UserProfile?>.fromFuture(getProfile(userId));
+    }
+
     return userRef(userId).onValue.map((event) {
       final value = event.snapshot.value;
-
-      if (value is! Map) {
-        return null;
-      }
+      if (value is! Map) return null;
 
       return UserProfile.fromMap(userId, Map<dynamic, dynamic>.from(value));
     });
   }
 
   Future<UserProfile?> getProfile(String userId) async {
-    final snapshot = await userRef(userId).get();
-    final value = snapshot.value;
+    final id = userId.trim();
+    if (id.isEmpty) return null;
 
-    if (value is! Map) {
-      return null;
+    if (currentUserId == id) {
+      final snapshot = await userRef(id).get();
+      final value = snapshot.value;
+
+      if (value is! Map) return null;
+
+      return UserProfile.fromMap(id, Map<dynamic, dynamic>.from(value));
     }
 
-    return UserProfile.fromMap(userId, Map<dynamic, dynamic>.from(value));
+    return PublicLinkService.instance.getProfileByUserId(id);
   }
 
   Future<UserProfile> ensureProfile({String? displayName}) async {
@@ -56,7 +65,8 @@ class ProfileService {
           ? displayName!.trim()
           : (user.displayName?.trim() ?? '');
       final existingName = existing.displayName.trim();
-      final generic = existingName.isEmpty ||
+      final generic =
+          existingName.isEmpty ||
           existingName.toLowerCase() == 'user' ||
           existingName.toLowerCase() == 'dudivo user';
 
@@ -83,7 +93,15 @@ class ProfileService {
       availableForCalls: true,
     );
 
-    await userRef(user.uid).set(profile.toMap());
+    final initialData = profile.toMap();
+    initialData.remove('id');
+    initialData.remove('premium');
+    initialData.remove('founder');
+    initialData.remove('rating');
+    initialData.remove('badges');
+    initialData.remove('echoCount');
+
+    await userRef(user.uid).update(initialData);
 
     return profile;
   }
@@ -101,7 +119,16 @@ class ProfileService {
 
     final updated = profile.copyWith(updatedAt: DateTime.now());
 
-    await userRef(profile.id).set(updated.toMap());
+    final profileData = updated.toMap();
+    profileData.remove('id');
+    profileData.remove('createdAt');
+    profileData.remove('premium');
+    profileData.remove('founder');
+    profileData.remove('rating');
+    profileData.remove('badges');
+    profileData.remove('echoCount');
+
+    await userRef(profile.id).update(profileData);
 
     if (user.displayName != updated.displayName) {
       await user.updateDisplayName(updated.displayName);

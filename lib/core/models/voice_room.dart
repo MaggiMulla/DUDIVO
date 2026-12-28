@@ -54,7 +54,6 @@ class VoiceRoom {
       ...listenerIds,
       ...coHostIds,
       ...coOwnerIds,
-      ...callModIds,
     };
     return ids.length;
   }
@@ -86,10 +85,6 @@ class VoiceRoom {
       return VoiceRoomRole.admin;
     }
 
-    if (callModIds.contains(userId)) {
-      return VoiceRoomRole.callMod;
-    }
-
     if (speakerIds.contains(userId)) {
       return VoiceRoomRole.speaker;
     }
@@ -118,9 +113,7 @@ class VoiceRoom {
 
   bool canModerateCall(String userId) {
     final role = roleFor(userId);
-    return role == VoiceRoomRole.owner ||
-        role == VoiceRoomRole.admin ||
-        role == VoiceRoomRole.callMod;
+    return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
   }
 
   bool canManageParticipants(String userId) {
@@ -137,7 +130,7 @@ class VoiceRoom {
     return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
   }
 
-  bool canEndCircle(String userId) {
+  bool canEndVoiceRoom(String userId) {
     final role = roleFor(userId);
     return role == VoiceRoomRole.owner || role == VoiceRoomRole.admin;
   }
@@ -146,7 +139,8 @@ class VoiceRoom {
 
   bool isAdmin(String userId) => adminIds.contains(userId);
 
-  bool isCallMod(String userId) => callModIds.contains(userId);
+  // Call Mod authority is session-scoped and resolved by governance.
+  bool isCallMod(String userId) => false;
 
   VoiceRoom copyWith({
     String? title,

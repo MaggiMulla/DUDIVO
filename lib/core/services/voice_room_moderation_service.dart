@@ -1,11 +1,12 @@
 import 'package:firebase_database/firebase_database.dart';
 
-import '../models/circle_moderation.dart';
+import '../models/voice_room_moderation.dart';
 
-class CircleModerationService {
-  CircleModerationService._();
+class VoiceRoomModerationService {
+  VoiceRoomModerationService._();
 
-  static final CircleModerationService instance = CircleModerationService._();
+  static final VoiceRoomModerationService instance =
+      VoiceRoomModerationService._();
 
   static const Duration logRetention = Duration(days: 30);
 
@@ -20,17 +21,17 @@ class CircleModerationService {
   DatabaseReference _logsRef(String roomId) =>
       _database.ref('circleModeration/$roomId/logs');
 
-  Stream<List<CircleModerationRecord>> recordsStream(String roomId) {
+  Stream<List<VoiceRoomModerationRecord>> recordsStream(String roomId) {
     return _recordsRef(roomId).onValue.map((event) {
       final value = event.snapshot.value;
 
       if (value is! Map) {
-        return <CircleModerationRecord>[];
+        return <VoiceRoomModerationRecord>[];
       }
 
       final raw = Map<Object?, Object?>.from(value);
 
-      final items = <CircleModerationRecord>[];
+      final items = <VoiceRoomModerationRecord>[];
 
       for (final entry in raw.entries) {
         if (entry.value is! Map) {
@@ -38,7 +39,7 @@ class CircleModerationService {
         }
 
         items.add(
-          CircleModerationRecord.fromMap(
+          VoiceRoomModerationRecord.fromMap(
             entry.key.toString(),
             Map<Object?, Object?>.from(entry.value as Map),
           ),
@@ -51,19 +52,19 @@ class CircleModerationService {
     });
   }
 
-  Stream<List<CircleModerationRecord>> revokedStream(String roomId) {
+  Stream<List<VoiceRoomModerationRecord>> revokedStream(String roomId) {
     return recordsStream(
       roomId,
     ).map((items) => items.where((item) => item.isRevoked).toList());
   }
 
-  Stream<List<CircleModerationRecord>> bannedStream(String roomId) {
+  Stream<List<VoiceRoomModerationRecord>> bannedStream(String roomId) {
     return recordsStream(
       roomId,
     ).map((items) => items.where((item) => item.isBanned).toList());
   }
 
-  Future<CircleModerationRecord?> record({
+  Future<VoiceRoomModerationRecord?> record({
     required String roomId,
     required String userId,
   }) async {
@@ -73,18 +74,18 @@ class CircleModerationService {
       return null;
     }
 
-    return CircleModerationRecord.fromMap(
+    return VoiceRoomModerationRecord.fromMap(
       userId,
       Map<Object?, Object?>.from(snapshot.value as Map),
     );
   }
 
-  Future<CircleModerationStatus> statusFor({
+  Future<VoiceRoomModerationStatus> statusFor({
     required String roomId,
     required String userId,
   }) async {
     return (await record(roomId: roomId, userId: userId))?.status ??
-        CircleModerationStatus.normal;
+        VoiceRoomModerationStatus.normal;
   }
 
   Future<bool> isBanned({
@@ -92,7 +93,7 @@ class CircleModerationService {
     required String userId,
   }) async {
     return await statusFor(roomId: roomId, userId: userId) ==
-        CircleModerationStatus.banned;
+        VoiceRoomModerationStatus.banned;
   }
 
   Future<bool> isRevoked({
@@ -100,13 +101,13 @@ class CircleModerationService {
     required String userId,
   }) async {
     return await statusFor(roomId: roomId, userId: userId) ==
-        CircleModerationStatus.revoked;
+        VoiceRoomModerationStatus.revoked;
   }
 
-  Future<CircleModerationRecord> setStatus({
+  Future<VoiceRoomModerationRecord> setStatus({
     required String roomId,
     required String userId,
-    required CircleModerationStatus status,
+    required VoiceRoomModerationStatus status,
     String? reason,
     required String moderatorId,
     required String moderatorName,
@@ -117,7 +118,7 @@ class CircleModerationService {
     final existing = await record(roomId: roomId, userId: userId);
 
     final item = existing == null
-        ? CircleModerationRecord(
+        ? VoiceRoomModerationRecord(
             id: userId,
             roomId: roomId,
             userId: userId,
@@ -138,19 +139,19 @@ class CircleModerationService {
 
     await _recordsRef(roomId).child(userId).set(item.toMap());
 
-    CircleModerationActionType? action;
+    VoiceRoomModerationActionType? action;
 
     switch (status) {
-      case CircleModerationStatus.normal:
-        action = existing?.status == CircleModerationStatus.banned
-            ? CircleModerationActionType.unban
-            : existing?.status == CircleModerationStatus.revoked
-            ? CircleModerationActionType.unrevoke
+      case VoiceRoomModerationStatus.normal:
+        action = existing?.status == VoiceRoomModerationStatus.banned
+            ? VoiceRoomModerationActionType.unban
+            : existing?.status == VoiceRoomModerationStatus.revoked
+            ? VoiceRoomModerationActionType.unrevoke
             : null;
-      case CircleModerationStatus.revoked:
-        action = CircleModerationActionType.revoke;
-      case CircleModerationStatus.banned:
-        action = CircleModerationActionType.ban;
+      case VoiceRoomModerationStatus.revoked:
+        action = VoiceRoomModerationActionType.revoke;
+      case VoiceRoomModerationStatus.banned:
+        action = VoiceRoomModerationActionType.ban;
     }
 
     if (action != null) {
@@ -168,7 +169,7 @@ class CircleModerationService {
     return item;
   }
 
-  Future<CircleModerationRecord> revoke({
+  Future<VoiceRoomModerationRecord> revoke({
     required String roomId,
     required String userId,
     required String reason,
@@ -179,7 +180,7 @@ class CircleModerationService {
     return setStatus(
       roomId: roomId,
       userId: userId,
-      status: CircleModerationStatus.revoked,
+      status: VoiceRoomModerationStatus.revoked,
       reason: reason,
       moderatorId: moderatorId,
       moderatorName: moderatorName,
@@ -187,7 +188,7 @@ class CircleModerationService {
     );
   }
 
-  Future<CircleModerationRecord> ban({
+  Future<VoiceRoomModerationRecord> ban({
     required String roomId,
     required String userId,
     required String reason,
@@ -198,7 +199,7 @@ class CircleModerationService {
     return setStatus(
       roomId: roomId,
       userId: userId,
-      status: CircleModerationStatus.banned,
+      status: VoiceRoomModerationStatus.banned,
       reason: reason,
       moderatorId: moderatorId,
       moderatorName: moderatorName,
@@ -206,7 +207,7 @@ class CircleModerationService {
     );
   }
 
-  Future<CircleModerationRecord> unrevoke({
+  Future<VoiceRoomModerationRecord> unrevoke({
     required String roomId,
     required String userId,
     required String moderatorId,
@@ -215,13 +216,13 @@ class CircleModerationService {
     return setStatus(
       roomId: roomId,
       userId: userId,
-      status: CircleModerationStatus.normal,
+      status: VoiceRoomModerationStatus.normal,
       moderatorId: moderatorId,
       moderatorName: moderatorName,
     );
   }
 
-  Future<CircleModerationRecord> unban({
+  Future<VoiceRoomModerationRecord> unban({
     required String roomId,
     required String userId,
     required String moderatorId,
@@ -230,23 +231,23 @@ class CircleModerationService {
     return setStatus(
       roomId: roomId,
       userId: userId,
-      status: CircleModerationStatus.normal,
+      status: VoiceRoomModerationStatus.normal,
       moderatorId: moderatorId,
       moderatorName: moderatorName,
     );
   }
 
-  Stream<List<CircleAppeal>> appealsStream(String roomId) {
+  Stream<List<VoiceRoomAppeal>> appealsStream(String roomId) {
     return _appealsRef(roomId).onValue.map((event) {
       final value = event.snapshot.value;
 
       if (value is! Map) {
-        return <CircleAppeal>[];
+        return <VoiceRoomAppeal>[];
       }
 
       final raw = Map<Object?, Object?>.from(value);
 
-      final items = <CircleAppeal>[];
+      final items = <VoiceRoomAppeal>[];
 
       for (final entry in raw.entries) {
         if (entry.value is! Map) {
@@ -254,7 +255,7 @@ class CircleModerationService {
         }
 
         items.add(
-          CircleAppeal.fromMap(
+          VoiceRoomAppeal.fromMap(
             entry.key.toString(),
             Map<Object?, Object?>.from(entry.value as Map),
           ),
@@ -267,7 +268,7 @@ class CircleModerationService {
     });
   }
 
-  Future<CircleAppeal> submitAppeal({
+  Future<VoiceRoomAppeal> submitAppeal({
     required String roomId,
     required String userId,
     required String moderationRecordId,
@@ -285,7 +286,7 @@ class CircleModerationService {
 
     final ref = _appealsRef(roomId).push();
 
-    final appeal = CircleAppeal(
+    final appeal = VoiceRoomAppeal(
       id: ref.key ?? DateTime.now().microsecondsSinceEpoch.toString(),
       roomId: roomId,
       userId: userId,
@@ -302,12 +303,12 @@ class CircleModerationService {
   Future<void> reviewAppeal({
     required String roomId,
     required String appealId,
-    required CircleAppealStatus status,
+    required VoiceRoomAppealStatus status,
     required String reviewerId,
     required String reviewerName,
     String? reviewNote,
   }) async {
-    if (status == CircleAppealStatus.pending) {
+    if (status == VoiceRoomAppealStatus.pending) {
       throw ArgumentError('Appeal review must move beyond pending status.');
     }
 
@@ -318,7 +319,7 @@ class CircleModerationService {
       throw StateError('Appeal not found.');
     }
 
-    final current = CircleAppeal.fromMap(
+    final current = VoiceRoomAppeal.fromMap(
       appealId,
       Map<Object?, Object?>.from(snapshot.value as Map),
     );
@@ -334,24 +335,24 @@ class CircleModerationService {
     await ref.set(updated.toMap());
   }
 
-  Stream<List<CircleModerationLog>> logsStream(String roomId) {
+  Stream<List<VoiceRoomModerationLog>> logsStream(String roomId) {
     return _logsRef(roomId).onValue.map((event) {
       final value = event.snapshot.value;
 
       if (value is! Map) {
-        return <CircleModerationLog>[];
+        return <VoiceRoomModerationLog>[];
       }
 
       final raw = Map<Object?, Object?>.from(value);
 
-      final items = <CircleModerationLog>[];
+      final items = <VoiceRoomModerationLog>[];
 
       for (final entry in raw.entries) {
         if (entry.value is! Map) {
           continue;
         }
 
-        final log = CircleModerationLog.fromMap(
+        final log = VoiceRoomModerationLog.fromMap(
           entry.key.toString(),
           Map<Object?, Object?>.from(entry.value as Map),
         );
@@ -382,7 +383,7 @@ class CircleModerationService {
         continue;
       }
 
-      final log = CircleModerationLog.fromMap(
+      final log = VoiceRoomModerationLog.fromMap(
         entry.key.toString(),
         Map<Object?, Object?>.from(entry.value as Map),
       );
@@ -407,7 +408,7 @@ class CircleModerationService {
   Future<void> _addLog({
     required String roomId,
     required String targetUserId,
-    required CircleModerationActionType action,
+    required VoiceRoomModerationActionType action,
     String? reason,
     required String moderatorId,
     required String moderatorName,
@@ -416,7 +417,7 @@ class CircleModerationService {
     final now = DateTime.now();
     final ref = _logsRef(roomId).push();
 
-    final log = CircleModerationLog(
+    final log = VoiceRoomModerationLog(
       id: ref.key ?? now.microsecondsSinceEpoch.toString(),
       roomId: roomId,
       targetUserId: targetUserId,
