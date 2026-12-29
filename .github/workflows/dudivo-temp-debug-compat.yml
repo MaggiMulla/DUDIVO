@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout current DUDIVO source
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -23,45 +23,83 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.49.0-0.1.pre'
+          flutter-version: '3.48.0-0.5.pre'
           channel: master
           cache: true
 
-      - name: Restore old DUDIVO debug keystore
+      - name: Restore original DUDIVO signing key
         env:
           KEYSTORE_B64: ${{ secrets.DUDIVO_TEMP_DEBUG_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_B64" || { echo "Missing legacy keystore secret"; exit 1; }
           mkdir -p android/app/debug-signing
           printf '%s' "$KEYSTORE_B64" | base64 --decode > android/app/debug-signing/dudivo-debug.keystore
+          test -s android/app/debug-signing/dudivo-debug.keystore
+          chmod 600 android/app/debug-signing/dudivo-debug.keystore
 
       - name: Create temporary signing properties
         env:
           DEBUG_PASSWORD: ${{ secrets.DUDIVO_TEMP_DEBUG_PASSWORD }}
         run: |
-          cat > android/key.properties <<EOF
-          storePassword=$DEBUG_PASSWORD
-          keyPassword=$DEBUG_PASSWORD
-          keyAlias=dudivo
-          storeFile=debug-signing/dudivo-debug.keystore
-          EOF
+          set -euo pipefail
+          test -n "$DEBUG_PASSWORD" || { echo "Missing legacy signing password secret"; exit 1; }
+          umask 077
+          {
+            printf 'storePassword=%s\n' "$DEBUG_PASSWORD"
+            printf 'keyPassword=%s\n' "$DEBUG_PASSWORD"
+            printf 'keyAlias=dudivo\n'
+            printf 'storeFile=debug-signing/dudivo-debug.keystore\n'
+          } > android/key.properties
 
-      - name: Get dependencies
+      - name: Get Flutter dependencies
         run: flutter pub get
+
+      - name: Flutter analyze
+        run: flutter analyze
 
       - name: Build compatibility APK
         run: flutter build apk --release
 
-      - name: Verify APK signature
+      - name: Verify APK signature and require installed-app certificate
+        shell: bash
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/app/outputs/flutter-apk/app-release.apk
+          set -euo pipefail
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -x "$APKSIGNER"
+          test -s "$APK"
+
+          "$APKSIGNER" verify --verbose "$APK"
+          CERT_OUTPUT=$("$APKSIGNER" verify --print-certs "$APK")
+          printf '%s\n' "$CERT_OUTPUT"
+
+          ACTUAL=$(printf '%s\n' "$CERT_OUTPUT" | sed -n 's/.*certificate SHA-256 digest: *//Ip' | head -n 1 | tr -d ':' | tr '[:lower:]' '[:upper:]')
+          EXPECTED="2D824D11E74D58CCADA570F0E169B643C5035FA69ED8C4E1867C86B7BFF3A5B5"
+
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "ERROR: APK certificate does not match the certificate on the installed DUDIVO app."
+            echo "Build will not be published."
+            exit 1
+          fi
+
+          echo "Verified: APK signing certificate matches the installed DUDIVO app."
 
       - name: Create temporary prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           TAG="temp-debug-compat-${GITHUB_RUN_ID}"
           gh release create "$TAG" \
-            build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/flutter-apk/app-release.apk#DUDIVO-Compatibility-APK \
+            --repo "$GITHUB_REPOSITORY" \
             --prerelease \
             --title "DUDIVO Temporary Debug Compatibility ${GITHUB_RUN_ID}" \
-            --notes "Temporary compatibility APK. Signed with the legacy DUDIVO debug key to update an existing debug-signed installation."
+            --notes "Temporary compatibility APK built from current main source and signed with the legacy DUDIVO debug key."
+
+      - name: Remove temporary signing files
+        if: always()
+        run: |
+          rm -f android/app/debug-signing/dudivo-debug.keystore
+          rm -f android/key.properties
